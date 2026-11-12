@@ -331,7 +331,9 @@ function resetLaunch() {
 // ---------- attract mode ----------
 
 function attract(now) {
-  if (!config.attractAfter || games.length < 2 || state.busy || state.playing || stage.dragging) return;
+  // A zero for either setting switches attract mode off (a zero interval would otherwise step every frame).
+  if (!(config.attractAfter > 0) || !(config.attractEvery > 0)) return;
+  if (games.length < 2 || state.busy || state.playing || stage.dragging) return;
   if (now - state.lastInput < config.attractAfter * 1000 || now < state.nextAttract) return;
   state.nextAttract = now + config.attractEvery * 1000;
   state.attracting = true;
