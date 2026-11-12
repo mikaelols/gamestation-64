@@ -90,10 +90,14 @@ button {
   inset: 0;
 }
 
+/* The built-in CSS room is only a stand-in for when there is no photo (or it fails to load). */
 .room-fallback {
+  display: none;
   /* flat shapes need less blur than a photo to read as a room */
   filter: blur(calc(var(--room-blur) * 0.6)) brightness(calc(var(--room-brightness) + 0.22)) saturate(1.15);
-  transition: visibility 0s 1.3s;
+}
+body.no-photo .room-fallback {
+  display: block;
 }
 
 .room-photo {
@@ -106,9 +110,6 @@ button {
 
 body.has-photo .room-photo {
   opacity: 1;
-}
-body.has-photo .room-fallback {
-  visibility: hidden;
 }
 
 /* time of day (set from the visitor's clock) */

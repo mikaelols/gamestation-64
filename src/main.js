@@ -462,6 +462,9 @@ async function boot() {
     stage.frame(now);
     room.update(stage.tiltY.x, stage.tiltX.x);
   }
+  // Bring the shelf in together with the room photo, rather than over an empty backdrop.
+  // If the photo is slow (3 s), go ahead anyway and let it fade in when it arrives.
+  await Promise.race([room.loaded, wait(3000)]);
   requestAnimationFrame((now) => {
     body.classList.add('ready');
     loop(now);

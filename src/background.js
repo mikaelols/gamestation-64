@@ -39,18 +39,35 @@ export function initRoom(roomImage) {
     );
   };
 
-  setGlows(FALLBACK_GLOWS);
+  // The CSS bedroom (and its lights) only appears when there is no photo, or the photo fails to load.
+  const useFallback = () => {
+    document.body.classList.add('no-photo');
+    setGlows(FALLBACK_GLOWS);
+  };
+
+  let loaded = Promise.resolve(false);
   if (roomImage) {
-    const img = new Image();
-    img.onload = () => {
-      photo.style.backgroundImage = `url("${roomImage}")`;
-      document.body.classList.add('has-photo');
-      setGlows(bg.glows || []);
-    };
-    img.src = roomImage;
+    loaded = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        photo.style.backgroundImage = `url("${roomImage}")`;
+        document.body.classList.add('has-photo');
+        setGlows(bg.glows || []);
+        resolve(true);
+      };
+      img.onerror = () => {
+        useFallback();
+        resolve(false);
+      };
+      img.src = roomImage;
+    });
+  } else {
+    useFallback();
   }
 
   return {
+    /** Resolves true once the photo is showing, false if there is none (or it failed). */
+    loaded,
     /** Shift the room slightly against the pointer for a sense of depth. */
     update(px, py) {
       inner.style.transform = `translate3d(${(-px * 16).toFixed(2)}px, ${(-py * 10).toFixed(2)}px, 0)`;

@@ -101,6 +101,12 @@ function gamesPlugin() {
     configResolved(config) {
       outDir = path.resolve(config.root, config.build.outDir);
     },
+    // Start fetching the room photo with the page, in parallel with the JavaScript.
+    transformIndexHtml() {
+      const href = findRoomImage();
+      if (!href) return [];
+      return [{ tag: 'link', attrs: { rel: 'preload', as: 'image', href, fetchpriority: 'high' }, injectTo: 'head-prepend' }];
+    },
     resolveId(id) {
       if (id === virtualId) return resolvedId;
     },
