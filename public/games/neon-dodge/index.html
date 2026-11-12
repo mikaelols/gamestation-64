@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Neon Dodge</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #07061a; }
+      canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script>
+      // Demo game for the shelf. Replace this folder with your own game.
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d');
+      let W, H, player, blocks, time, over, spawn, last = 0;
+      const keys = {};
+
+      function resize() {
+        W = canvas.width = innerWidth;
+        H = canvas.height = innerHeight;
+      }
+      function reset() {
+        player = { x: W / 2, size: 34 };
+        blocks = [];
+        time = 0;
+        over = false;
+        spawn = 0;
+      }
+      function frame(t) {
+        const dt = Math.min(0.033, (t - last) / 1000 || 0);
+        last = t;
+        if (!over) {
+          time += dt;
+          if (keys.ArrowLeft) player.x -= 640 * dt;
+          if (keys.ArrowRight) player.x += 640 * dt;
+          player.x = Math.max(player.size / 2, Math.min(W - player.size / 2, player.x));
+          spawn -= dt;
+          if (spawn <= 0) {
+            const w = 50 + Math.random() * 110;
+            blocks.push({ x: Math.random() * (W - w), y: -40, w, h: 26, v: 240 + time * 14 + Math.random() * 80 });
+            spawn = Math.max(0.16, 0.6 - time * 0.012);
+          }
+          const py = H - 90;
+          for (const b of blocks) {
+            b.y += b.v * dt;
+            if (b.y + b.h > py && b.y < py + player.size && b.x < player.x + player.size / 2 && b.x + b.w > player.x - player.size / 2) {
+              over = true;
+            }
+          }
+          blocks = blocks.filter((b) => b.y < H + 40);
+        }
+        ctx.fillStyle = '#07061a';
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = 'rgba(122,60,255,0.25)';
+        for (let x = 0; x < W; x += 60) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, H);
+          ctx.stroke();
+        }
+        ctx.shadowBlur = 18;
+        ctx.shadowColor = ctx.fillStyle = '#ff3d7f';
+        for (const b of blocks) ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.shadowColor = ctx.fillStyle = '#00e5ff';
+        ctx.fillRect(player.x - player.size / 2, H - 90, player.size, player.size);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 24px system-ui, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(time.toFixed(1) + ' s', W - 20, 34);
+        if (over) {
+          ctx.textAlign = 'center';
+          ctx.font = 'bold 54px system-ui, sans-serif';
+          ctx.fillText('Crashed at ' + time.toFixed(1) + ' s', W / 2, H / 2 - 10);
+          ctx.font = '22px system-ui, sans-serif';
+          ctx.fillText('Space or tap to try again', W / 2, H / 2 + 34);
+        }
+        requestAnimationFrame(frame);
+      }
+      addEventListener('resize', resize);
+      addEventListener('keydown', (e) => {
+        keys[e.key] = true;
+        if (e.key === ' ' && over) reset();
+      });
+      addEventListener('keyup', (e) => (keys[e.key] = false));
+      canvas.addEventListener('pointermove', (e) => (player.x = e.clientX));
+      canvas.addEventListener('pointerdown', (e) => {
+        player.x = e.clientX;
+        if (over) reset();
+      });
+      resize();
+      reset();
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

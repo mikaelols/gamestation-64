@@ -1,0 +1,466 @@
+import '@fontsource/titan-one';
+import '@fontsource/rubik/400.css';
+import '@fontsource/rubik/500.css';
+import '@fontsource/rubik/700.css';
+import '@fontsource/silkscreen/400.css';
+import '@fontsource/silkscreen/700.css';
+import '@fontsource/permanent-marker';
+import './style.css';
+
+import { Color } from 'three';
+import games, { roomImage } from 'virtual:games';
+import config from './config.js';
+import { Stage } from './scene.js';
+import { CART } from './cartridge.js';
+import { ensureFonts, gameColors, playersText } from './label.js';
+import { sfx } from './audio.js';
+import { bindInput } from './input.js';
+import { initRoom } from './background.js';
+
+const $ = (id) => document.getElementById(id);
+const root = document.documentElement;
+const body = document.body;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const pad2 = (n) => String(n).padStart(2, '0');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LAST_KEY = 'gs64:last';
+
+const els = {
+  canvas: $('stage'),
+  info: $('info'),
+  chips: $('chips'),
+  title: $('title'),
+  tagline: $('tagline'),
+  play: $('btn-play'),
+  playLabel: $('play-label'),
+  counter: $('counter'),
+  prev: $('btn-prev'),
+  next: $('btn-next'),
+  flip: $('btn-flip'),
+  sound: $('btn-sound'),
+  list: $('game-list'),
+  deck: $('deck'),
+  player: $('player'),
+  eject: $('btn-eject'),
+  full: $('btn-full'),
+  toast: $('toast'),
+  empty: $('empty'),
+};
+
+const state = {
+  busy: false, // a launch or eject animation is running
+  playing: false,
+  lastInput: performance.now(),
+  nextAttract: 0,
+  attractDir: 1,
+  attracting: false,
+};
+
+let stage = null;
+let frame = null; // the game's iframe while playing
+let toastTimer = 0;
+let escTimer = 0;
+
+// ---------- small helpers ----------
+
+function toast(message) {
+  els.toast.textContent = message;
+  els.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2400);
+}
+
+function slugFromHash() {
+  const m = location.hash.match(/^#\/([^/]+)/);
+  if (!m) return '';
+  try {
+    return decodeURIComponent(m[1]);
+  } catch {
+    return '';
+  }
+}
+
+function indexOfSlug(slug) {
+  return games.findIndex((g) => g.slug === slug);
+}
+
+/** Dark or white text, whichever reads better on a game's two colours. */
+function readableOn(c1, c2) {
+  const lum = (c) => {
+    const { r, g, b } = new Color(c); // linear RGB
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  return (lum(c1) + lum(c2)) / 2 > 0.3 ? '#16112e' : '#ffffff';
+}
+
+function nudge(button) {
+  button.classList.add('nudge');
+  setTimeout(() => button.classList.remove('nudge'), 150);
+}
+
+function noteActivity() {
+  state.lastInput = performance.now();
+}
+
+// ---------- selected game panel ----------
+
+function showGame(index, dir = 1) {
+  const game = games[index];
+  const [c1, c2] = gameColors(game);
+  root.style.setProperty('--accent', c1);
+  root.style.setProperty('--accent2', c2);
+  root.style.setProperty('--on-accent', readableOn(c1, c2));
+  stage.setAccent(c1, c2);
+
+  els.counter.textContent = `${pad2(index + 1)} / ${pad2(games.length)}`;
+  els.title.textContent = game.title;
+  els.tagline.textContent = game.tagline || game.description || '';
+
+  const playable = game.status === 'playable';
+  const chips = [];
+  if (!playable) chips.push(['Coming soon', 'soon']);
+  if (game.genre) chips.push([game.genre]);
+  if (game.players) chips.push([playersText(game.players)]);
+  if (game.year) chips.push([game.year]);
+  els.chips.replaceChildren(
+    ...chips.map(([text, cls]) => {
+      const el = document.createElement('span');
+      el.className = `chip${cls ? ` ${cls}` : ''}`;
+      el.textContent = text;
+      return el;
+    }),
+  );
+
+  els.play.classList.toggle('soon', !playable);
+  els.playLabel.textContent = playable ? 'Press start' : 'Coming soon';
+  els.play.setAttribute('aria-label', playable ? `Play ${game.title}` : `${game.title} is coming soon`);
+  els.flip.textContent = 'Flip';
+
+  // replay the slide-in, from the side the roll is moving toward
+  els.info.style.setProperty('--dir', String(dir || 1));
+  els.info.classList.remove('swap');
+  void els.info.offsetWidth;
+  els.info.classList.add('swap');
+
+  if (!stage.wrap) {
+    els.prev.disabled = index === 0;
+    els.next.disabled = index === games.length - 1;
+  }
+
+  [...els.list.children].forEach((a, i) => {
+    if (i === index) a.setAttribute('aria-current', 'true');
+    else a.removeAttribute('aria-current');
+  });
+
+  // keep the address bar and "last picked" in step with the shelf
+  history.replaceState(history.state, '', `#/${encodeURIComponent(game.slug)}`);
+  try {
+    localStorage.setItem(LAST_KEY, game.slug);
+  } catch {
+    /* ignore */
+  }
+}
+
+// ---------- actions ----------
+
+function step(dir) {
+  if (state.busy || state.playing) return;
+  noteActivity();
+  if (!stage.step(dir)) sfx.tick();
+  nudge(dir < 0 ? els.prev : els.next);
+}
+
+function flip() {
+  if (state.busy || state.playing) return;
+  noteActivity();
+  const back = stage.flip();
+  sfx.flip();
+  els.flip.textContent = back ? 'Front' : 'Flip';
+}
+
+function toggleSound() {
+  sfx.setMuted(!sfx.muted);
+  syncSound();
+}
+
+function syncSound() {
+  els.sound.textContent = sfx.muted ? 'Sound off' : 'Sound on';
+  els.sound.setAttribute('aria-pressed', String(!sfx.muted));
+}
+
+function party() {
+  const on = body.classList.toggle('party');
+  stage.spinAll();
+  sfx.cheat();
+  toast(on ? 'Cheat activated · Disco room' : 'Cheat off');
+}
+
+/** Sizes that depend on where the 3D camera puts the cartridges. */
+function layout() {
+  stage.resize();
+  const h = stage.height;
+  const toPx = (worldY) => (0.5 - (worldY - stage.camY) / stage.visH) * h;
+  root.style.setProperty('--arrow-top', `${Math.round(toPx(0))}px`);
+  root.style.setProperty('--info-top', `${Math.round(toPx(-CART.H / 2 - 0.44))}px`);
+  root.style.setProperty('--slot-w', `${Math.round(stage.cartPx() * 1.08)}px`);
+  // An inserted cart stops with a bit less than half of it inside the deck.
+  const deckTop = h - els.deck.offsetHeight;
+  stage.setDropTarget(stage.screenYToWorld(deckTop) + 0.12);
+}
+
+// ---------- launch / eject ----------
+
+function startEscHold() {
+  if (escTimer || !state.playing || state.busy) return;
+  els.eject.classList.add('holding');
+  escTimer = setTimeout(() => {
+    cancelEscHold();
+    eject();
+  }, 700);
+}
+
+function cancelEscHold() {
+  clearTimeout(escTimer);
+  escTimer = 0;
+  els.eject.classList.remove('holding');
+}
+
+function mountFrame(game) {
+  // A fresh iframe per launch keeps the browser's Back button tied to "eject".
+  frame = document.createElement('iframe');
+  frame.title = game.title;
+  frame.allow = 'fullscreen; gamepad; autoplay; accelerometer; gyroscope';
+  frame.allowFullscreen = true;
+  frame.addEventListener('load', () => {
+    try {
+      const win = frame.contentWindow;
+      // Same-origin games: holding Esc ejects (a tap is left for the game's own menus).
+      win.addEventListener('keydown', (ev) => ev.key === 'Escape' && !ev.repeat && startEscHold(), true);
+      win.addEventListener('keyup', (ev) => ev.key === 'Escape' && cancelEscHold(), true);
+      win.focus();
+    } catch {
+      /* cross-origin game: the Eject button and browser Back still work */
+    }
+  });
+  frame.src = game.url;
+  els.player.prepend(frame);
+  els.player.hidden = false;
+  els.player.classList.add('fresh');
+  setTimeout(() => els.player.classList.remove('fresh'), 3400);
+}
+
+async function launch() {
+  if (state.busy || state.playing) return;
+  noteActivity();
+  const game = games[stage.index];
+  if (game.status !== 'playable') {
+    stage.deny();
+    sfx.deny();
+    toast('Coming soon · still in the workshop');
+    return;
+  }
+
+  state.busy = true;
+  layout();
+  stage.setHover(-1);
+  stage.setPress(false);
+  body.classList.add('launching');
+  sfx.tick();
+  await wait(reducedMotion ? 60 : 260);
+
+  stage.setLaunch(true); // the cartridge drops into the port
+  await wait(330);
+  sfx.insert();
+  body.classList.add('power-on');
+  await wait(520);
+
+  sfx.power();
+  body.classList.add('crt-on');
+  await wait(580);
+
+  if (game.launch === 'navigate') {
+    location.href = game.url;
+    return;
+  }
+
+  mountFrame(game);
+  history.pushState({ playing: game.slug }, '', `#/${encodeURIComponent(game.slug)}/play`);
+  state.playing = true;
+  await wait(280);
+  body.classList.add('crt-reveal');
+  state.busy = false;
+}
+
+async function eject({ fromHistory = false } = {}) {
+  if (!state.playing || state.busy) return;
+  state.busy = true;
+  cancelEscHold();
+  els.eject.style.removeProperty('--hold');
+  if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+
+  body.classList.remove('crt-reveal', 'crt-on');
+  body.classList.add('crt-off');
+  sfx.eject();
+  await wait(390);
+
+  frame?.remove();
+  frame = null;
+  els.player.hidden = true;
+  state.playing = false;
+  stage.setLaunch(false); // the cartridge pops back out
+  body.classList.remove('power-on');
+  await wait(140);
+  body.classList.remove('crt-off', 'launching');
+
+  if (!fromHistory && /\/play$/.test(location.hash)) history.back();
+  noteActivity();
+  state.busy = false;
+}
+
+/** Put everything back if the page is restored mid-launch (e.g. browser Back from a full-page game). */
+function resetLaunch() {
+  frame?.remove();
+  frame = null;
+  els.player.hidden = true;
+  state.playing = false;
+  state.busy = false;
+  stage.setLaunch(false);
+  body.classList.remove('launching', 'power-on', 'crt-on', 'crt-reveal', 'crt-off');
+}
+
+// ---------- attract mode ----------
+
+function attract(now) {
+  if (!config.attractAfter || games.length < 2 || state.busy || state.playing || stage.dragging) return;
+  if (now - state.lastInput < config.attractAfter * 1000 || now < state.nextAttract) return;
+  state.nextAttract = now + config.attractEvery * 1000;
+  state.attracting = true;
+  if (!stage.step(state.attractDir)) {
+    state.attractDir *= -1;
+    stage.step(state.attractDir);
+  }
+  state.attracting = false;
+}
+
+// ---------- boot ----------
+
+async function boot() {
+  document.title = `${config.title} ${config.titleAccent}`.trim();
+  $('logo-word').textContent = config.title;
+  $('logo-num').textContent = config.titleAccent;
+
+  const room = initRoom(roomImage);
+
+  if (!games.length) {
+    els.empty.hidden = false;
+    body.classList.add('is-empty', 'ready');
+    return;
+  }
+
+  for (const game of games) {
+    const a = document.createElement('a');
+    const playable = game.status === 'playable';
+    const [c1, c2] = gameColors(game);
+    a.href = playable ? game.url : `#/${encodeURIComponent(game.slug)}`;
+    a.textContent = playable ? game.title : `${game.title} (coming soon)`;
+    a.style.setProperty('--c1', c1);
+    a.style.setProperty('--c2', c2);
+    els.list.append(a);
+  }
+
+  try {
+    stage = new Stage(els.canvas, games, { reducedMotion });
+  } catch (err) {
+    console.error('3D shelf unavailable, showing the plain list instead.', err);
+    body.classList.add('no-webgl', 'ready');
+    return;
+  }
+
+  syncSound();
+  await ensureFonts(); // labels are drawn with these
+
+  // start on the linked game, else the one picked last time
+  let start = indexOfSlug(slugFromHash());
+  if (start < 0) {
+    try {
+      start = indexOfSlug(localStorage.getItem(LAST_KEY) || '');
+    } catch {
+      start = -1;
+    }
+  }
+  stage.select(Math.max(0, start), true);
+  layout();
+  showGame(stage.index, 1);
+
+  stage.onSelect = (index, dir) => {
+    showGame(index, dir);
+    if (!state.attracting) sfx.step();
+  };
+
+  const input = bindInput({
+    canvas: els.canvas,
+    stage,
+    isLocked: () => state.busy,
+    isPlaying: () => state.playing,
+    actions: {
+      left: () => step(-1),
+      right: () => step(1),
+      launch,
+      flip,
+      mute: toggleSound,
+      back: () => eject(),
+      activity: noteActivity,
+      konami: party,
+      selectIndex: (i) => {
+        noteActivity();
+        stage.select(i < 0 ? games.length - 1 : i);
+      },
+      ejectHold: (k) => els.eject.style.setProperty('--hold', String(k)),
+    },
+  });
+
+  // buttons (blur after a mouse click so Enter goes back to "start", not the button)
+  const onClick = (el, fn) =>
+    el.addEventListener('click', (ev) => {
+      fn();
+      if (ev.detail > 0) el.blur();
+    });
+  onClick(els.prev, () => step(-1));
+  onClick(els.next, () => step(1));
+  onClick(els.play, launch);
+  onClick(els.flip, flip);
+  onClick(els.sound, toggleSound);
+  onClick(els.eject, () => eject());
+  onClick(els.full, () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else els.player.requestFullscreen?.().catch(() => {});
+  });
+
+  window.addEventListener('resize', layout);
+  window.addEventListener('popstate', () => {
+    if (state.playing) {
+      if (!/\/play$/.test(location.hash)) eject({ fromHistory: true });
+      return;
+    }
+    const i = indexOfSlug(slugFromHash());
+    if (i >= 0 && !state.busy) stage.select(i);
+  });
+  window.addEventListener('pageshow', (ev) => {
+    if (ev.persisted) resetLaunch();
+  });
+
+  function loop(now) {
+    requestAnimationFrame(loop);
+    input.pollGamepad(now);
+    if (state.playing && !state.busy) return; // the game gets the GPU to itself
+    attract(now);
+    stage.frame(now);
+    room.update(stage.tiltY.x, stage.tiltX.x);
+  }
+  requestAnimationFrame((now) => {
+    body.classList.add('ready');
+    loop(now);
+  });
+}
+
+boot();

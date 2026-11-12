@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Gamestation 64</title>
+    <meta name="description" content="A shelf of browser games. Pick a cartridge and press start." />
+    <meta name="theme-color" content="#0d0b1a" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <!-- The room: your photo if public/bg/room.webp exists, otherwise this CSS bedroom. -->
+    <div id="room" aria-hidden="true">
+      <div class="room-inner">
+        <div class="room-fallback">
+          <div class="rf rf-wall"></div>
+          <div class="rf rf-stars"></div>
+          <div class="rf rf-floor"></div>
+          <div class="rf rf-rug"></div>
+          <div class="rf rf-window"></div>
+          <div class="rf rf-curtain rf-curtain-l"></div>
+          <div class="rf rf-curtain rf-curtain-r"></div>
+          <div class="rf rf-shaft"></div>
+          <div class="rf rf-poster rf-p1"></div>
+          <div class="rf rf-poster rf-p2"></div>
+          <div class="rf rf-poster rf-p3"></div>
+          <div class="rf rf-pennant"></div>
+          <div class="rf rf-shelf"><i></i><i></i><i></i><i></i></div>
+          <div class="rf rf-bed"><i class="headboard"></i><i class="mattress"></i><i class="pillow"></i></div>
+          <div class="rf rf-desk"></div>
+          <div class="rf rf-tv"></div>
+          <div class="rf rf-lamp"></div>
+        </div>
+        <div class="room-photo"></div>
+      </div>
+      <div class="room-glows"></div>
+      <div class="room-tint"></div>
+      <div class="room-spot"></div>
+    </div>
+
+    <div id="deck-back" aria-hidden="true"></div>
+    <canvas id="stage"></canvas>
+    <div id="deck" aria-hidden="true">
+      <div class="deck-port"></div>
+      <div class="deck-body">
+        <div class="deck-switch deck-switch-l"><i></i><span>Power</span></div>
+        <div class="deck-led"></div>
+        <div class="deck-brand">Gamestation <b>64</b></div>
+        <div class="deck-switch deck-switch-r"><i></i><span>Reset</span></div>
+      </div>
+    </div>
+
+    <div class="fx fx-vignette" aria-hidden="true"></div>
+    <div class="fx fx-scanlines" aria-hidden="true"></div>
+    <div class="fx fx-grain" aria-hidden="true"></div>
+
+    <header class="hud">
+      <h1 class="logo"><span id="logo-word">Gamestation</span><b id="logo-num">64</b></h1>
+      <div class="hud-right">
+        <span id="counter" class="counter" aria-hidden="true"></span>
+        <button id="btn-flip" class="hud-btn" type="button" title="Flip the cartridge (F)">Flip</button>
+        <button id="btn-sound" class="hud-btn" type="button" title="Sound on/off (M)" aria-pressed="true">Sound on</button>
+      </div>
+    </header>
+
+    <button id="btn-prev" class="arrow arrow-left" type="button" aria-label="Previous game">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5 7 12l8.5 7.5" /></svg>
+    </button>
+    <button id="btn-next" class="arrow arrow-right" type="button" aria-label="Next game">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5 17 12l-8.5 7.5" /></svg>
+    </button>
+
+    <main id="info" class="info">
+      <div id="chips" class="chips"></div>
+      <h2 id="title" class="title" aria-live="polite"></h2>
+      <p id="tagline" class="tagline"></p>
+      <button id="btn-play" class="start" type="button"><span id="play-label">Press start</span></button>
+    </main>
+
+    <footer class="hints" aria-hidden="true">
+      <span class="hint-keys"><kbd>◄</kbd><kbd>►</kbd> Select</span>
+      <span class="hint-keys"><kbd>Enter</kbd> Start</span>
+      <span class="hint-keys"><kbd>F</kbd> Flip</span>
+      <span class="hint-keys"><kbd>M</kbd> Sound</span>
+      <span class="hint-touch">Swipe to browse · Tap to play</span>
+    </footer>
+
+    <!-- Plain list of every game: for screen readers, and the fallback if WebGL is unavailable. -->
+    <nav id="game-list" class="game-list" aria-label="All games"></nav>
+
+    <div id="empty" class="empty" hidden>
+      <h2>No cartridges yet</h2>
+      <p>Add your first game with <code>npm run new-game "My Game"</code></p>
+    </div>
+
+    <!-- The game's iframe is added here while playing. -->
+    <div id="player" class="player" hidden>
+      <div class="player-bar">
+        <button id="btn-eject" type="button" title="Back to the shelf (hold Esc)"><span>⏏ Eject</span></button>
+        <button id="btn-full" type="button" title="Fullscreen"><span>Fullscreen</span></button>
+      </div>
+    </div>
+    <div id="crt" aria-hidden="true"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

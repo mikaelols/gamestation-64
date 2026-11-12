@@ -1,0 +1,13 @@
+{
+  "title": "Star Catcher",
+  "tagline": "Catch every falling star before it hits the ground.",
+  "description": "A tiny demo game that ships with the shelf. Slide the bucket under the falling stars. Miss three and the night is over.",
+  "genre": "Arcade",
+  "players": "1",
+  "year": 2026,
+  "controls": "Mouse, touch or ← → to move. Space to restart.",
+  "shell": "grey",
+  "colors": ["#3a2bd6", "#ff5ad1"],
+  "badge": "Demo",
+  "order": 1
+}

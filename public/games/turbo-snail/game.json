@@ -1,0 +1,12 @@
+{
+  "title": "Turbo Snail Racing",
+  "tagline": "The slowest sport on earth, at the highest possible speed.",
+  "description": "Placeholder entry showing a gold cartridge that is not playable yet. A game without an index.html is listed as coming soon.",
+  "genre": "Racing",
+  "players": "1-4",
+  "year": 2027,
+  "shell": "gold",
+  "colors": ["#19d38a", "#0a6cf1"],
+  "status": "coming-soon",
+  "order": 3
+}

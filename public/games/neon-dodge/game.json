@@ -1,0 +1,12 @@
+{
+  "title": "Neon Dodge",
+  "tagline": "The blocks keep coming. How long can you last?",
+  "description": "A second tiny demo. Weave between the falling blocks for as long as you can. It gets faster every few seconds.",
+  "genre": "Action",
+  "players": "1",
+  "year": 2026,
+  "controls": "Mouse, touch or ← → to move. Space to restart.",
+  "shell": "charcoal",
+  "colors": ["#00e5ff", "#7a3cff"],
+  "order": 2
+}

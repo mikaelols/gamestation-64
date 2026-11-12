@@ -1,0 +1,12 @@
+{
+  "title": "Moon Mower",
+  "tagline": "Somebody has to keep the craters tidy.",
+  "description": "Placeholder entry showing a see-through cartridge shell.",
+  "genre": "Puzzle",
+  "players": "1",
+  "year": 2027,
+  "shell": "clear-purple",
+  "colors": ["#ffd23f", "#ee4266"],
+  "status": "coming-soon",
+  "order": 4
+}

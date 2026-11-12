@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Star Catcher</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a24; }
+      canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script>
+      // Demo game for the shelf. Replace this folder with your own game.
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d');
+      let W, H, bucket, stars, score, lives, over, spawn, last = 0;
+      const keys = {};
+
+      function resize() {
+        W = canvas.width = innerWidth;
+        H = canvas.height = innerHeight;
+      }
+      function reset() {
+        bucket = { x: W / 2, w: Math.max(90, W * 0.1) };
+        stars = [];
+        score = 0;
+        lives = 3;
+        over = false;
+        spawn = 0;
+      }
+      function star(x, y, r) {
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+          const rad = i % 2 ? r * 0.45 : r;
+          ctx.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+      function frame(t) {
+        const dt = Math.min(0.033, (t - last) / 1000 || 0);
+        last = t;
+        if (!over) {
+          if (keys.ArrowLeft) bucket.x -= 700 * dt;
+          if (keys.ArrowRight) bucket.x += 700 * dt;
+          bucket.x = Math.max(bucket.w / 2, Math.min(W - bucket.w / 2, bucket.x));
+          spawn -= dt;
+          if (spawn <= 0) {
+            stars.push({ x: 30 + Math.random() * (W - 60), y: -20, v: 180 + Math.random() * 120 + score * 6 });
+            spawn = Math.max(0.28, 1 - score * 0.02);
+          }
+          for (const s of stars) s.y += s.v * dt;
+          stars = stars.filter((s) => {
+            if (s.y > H - 70 && s.y < H - 30 && Math.abs(s.x - bucket.x) < bucket.w / 2 + 10) {
+              score++;
+              return false;
+            }
+            if (s.y > H + 20) {
+              if (--lives <= 0) over = true;
+              return false;
+            }
+            return true;
+          });
+        }
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#0b0a24');
+        sky.addColorStop(1, '#3a2bd6');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#ffe14d';
+        for (const s of stars) star(s.x, s.y, 18);
+        ctx.fillStyle = '#ff5ad1';
+        ctx.fillRect(bucket.x - bucket.w / 2, H - 60, bucket.w, 34);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 24px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Score ' + score, 110, 34);
+        ctx.textAlign = 'right';
+        ctx.fillText('★'.repeat(lives), W - 20, 34);
+        if (over) {
+          ctx.textAlign = 'center';
+          ctx.font = 'bold 54px system-ui, sans-serif';
+          ctx.fillText('Game over', W / 2, H / 2 - 10);
+          ctx.font = '22px system-ui, sans-serif';
+          ctx.fillText('Space or tap to play again', W / 2, H / 2 + 34);
+        }
+        requestAnimationFrame(frame);
+      }
+      addEventListener('resize', resize);
+      addEventListener('keydown', (e) => {
+        keys[e.key] = true;
+        if (e.key === ' ' && over) reset();
+      });
+      addEventListener('keyup', (e) => (keys[e.key] = false));
+      canvas.addEventListener('pointermove', (e) => (bucket.x = e.clientX));
+      canvas.addEventListener('pointerdown', (e) => {
+        bucket.x = e.clientX;
+        if (over) reset();
+      });
+      resize();
+      reset();
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>
