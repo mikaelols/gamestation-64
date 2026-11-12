@@ -1,0 +1,13 @@
+{
+  "title": "Monsterbakken",
+  "tagline": "Ski flying off a hill three times bigger than Vikersund.",
+  "description": "Drop in, jump, fly and land a telemark on a monster ski flying hill. Balance in the air, trim your flight and stick the landing for style points.",
+  "genre": "Sports",
+  "players": "1",
+  "year": 2026,
+  "controls": "Space to act. A / D to balance and steer. W / S to trim. R restarts, P pauses.",
+  "shell": "blue",
+  "colors": ["#d6213b", "#1b4fa0"],
+  "badge": "New",
+  "order": 0
+}
