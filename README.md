@@ -113,7 +113,7 @@ Holding Esc only works for games in this project's `public/games` folder. Games 
 | --- | --- |
 | `public/games/<slug>/` | One game per folder |
 | `public/bg/` | The room photo |
-| `src/config.js` | Site name, background blur, attract mode timing |
+| `src/config.js` | Site name, default game, background blur, attract mode timing |
 | `src/cartridge.js` | The 3D cartridge model and shell presets |
 | `src/label.js` | Generated front and back labels |
 | `src/scene.js` | Carousel layout, lighting and animation |

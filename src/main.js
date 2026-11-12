@@ -154,10 +154,12 @@ function showGame(index, dir = 1) {
 
   // keep the address bar and "last picked" in step with the shelf
   history.replaceState(history.state, '', `#/${encodeURIComponent(game.slug)}`);
-  try {
-    localStorage.setItem(LAST_KEY, game.slug);
-  } catch {
-    /* ignore */
+  if (config.rememberLastGame) {
+    try {
+      localStorage.setItem(LAST_KEY, game.slug);
+    } catch {
+      /* ignore */
+    }
   }
 }
 
@@ -381,15 +383,16 @@ async function boot() {
   syncSound();
   await ensureFonts(); // labels are drawn with these
 
-  // start on the linked game, else the one picked last time
+  // start on the linked game, else the one picked last time (if enabled), else the default
   let start = indexOfSlug(slugFromHash());
-  if (start < 0) {
+  if (start < 0 && config.rememberLastGame) {
     try {
       start = indexOfSlug(localStorage.getItem(LAST_KEY) || '');
     } catch {
       start = -1;
     }
   }
+  if (start < 0) start = indexOfSlug(config.defaultGame || '');
   stage.select(Math.max(0, start), true);
   layout();
   showGame(stage.index, 1);

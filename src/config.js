@@ -3,6 +3,12 @@ export default {
   title: 'Gamestation',
   titleAccent: '64',
 
+  // The cartridge the shelf opens on (its folder name in public/games).
+  // A link such as /#/star-catcher always wins over this.
+  defaultGame: 'monsterhoppet',
+  // true = reopen on the game each visitor picked last, instead of defaultGame.
+  rememberLastGame: false,
+
   // The room photo is picked up automatically from public/bg/room.webp
   // (.jpg, .png and .avif work too). Without one, the built-in CSS room is used.
   background: {
