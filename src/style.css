@@ -26,6 +26,7 @@
   --info-top: 62vh;
   --arrow-top: 40vh;
   --font-display: 'Titan One', 'Arial Black', sans-serif;
+  --font-title: 'Lilita One', 'Titan One', 'Arial Black', sans-serif; /* the big game name under the cartridges */
   --font-pixel: 'Silkscreen', 'Courier New', monospace;
   --font-body: 'Rubik', system-ui, sans-serif;
   color-scheme: dark;
@@ -615,24 +616,13 @@ body:not(.ready) :is(.hud, .arrow, .info, .hints) {
 }
 .logo {
   margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.35em;
-  font: 400 clamp(17px, 2vw, 26px) / 1 var(--font-display);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+  line-height: 0;
 }
-.logo b {
-  display: inline-block;
-  padding: 0.2em 0.36em 0.14em;
-  border-radius: 0.28em;
-  font-weight: 400;
-  color: var(--on-accent, var(--ink));
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
-  text-shadow: none;
-  rotate: -6deg;
+.logo img {
+  display: block;
+  width: clamp(150px, 30vw, 400px);
+  height: auto;
+  filter: drop-shadow(0 2px 7px rgba(0, 0, 0, 0.55));
 }
 .hud-right {
   display: flex;
@@ -795,7 +785,7 @@ body:not(.ready) :is(.hud, .arrow, .info, .hints) {
 }
 .title {
   max-width: min(92vw, 1000px);
-  font: 400 clamp(1.9rem, min(5.4vw, 8.4vh), 4.6rem) / 1.02 var(--font-display);
+  font: 400 clamp(1.9rem, min(5.4vw, 8.4vh), 4.6rem) / 1.02 var(--font-title);
   text-transform: uppercase;
   letter-spacing: 0.01em;
   text-wrap: balance;
@@ -1175,9 +1165,6 @@ body.party .room-spot {
   }
 }
 @media (max-width: 400px) {
-  .logo {
-    font-size: 15px;
-  }
   .hud-btn {
     padding: 7px 7px 6px;
     font-size: 9px;

@@ -5,6 +5,7 @@ import '@fontsource/rubik/700.css';
 import '@fontsource/silkscreen/400.css';
 import '@fontsource/silkscreen/700.css';
 import '@fontsource/permanent-marker';
+import '@fontsource/lilita-one';
 import './style.css';
 
 import { Color } from 'three';
@@ -350,8 +351,7 @@ function attract(now) {
 
 async function boot() {
   document.title = `${config.title} ${config.titleAccent}`.trim();
-  $('logo-word').textContent = config.title;
-  $('logo-num').textContent = config.titleAccent;
+  $('logo-img').alt = document.title; // the visible logo is an image (public/logo.webp)
 
   const room = initRoom(roomImage);
 
