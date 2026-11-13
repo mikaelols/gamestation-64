@@ -1,0 +1,66 @@
+// The choices on the creation dashboard. The browser builds its form from this list
+// (GET /api/forge/config), and the Director's brief is written from the same wording.
+
+export const BOOSTERS = [
+  { key: 'juice', label: 'Juicy effects', hint: 'Particles, screen shake, floating score', text: 'Juicy feedback: particles, screen shake, floating score text, squash and stretch', on: true },
+  { key: 'sound', label: 'Sound effects', hint: 'Synth beeps, pickups and jingles', text: 'Synthesised sound effects (and short music or jingles if it suits the game)', on: true },
+  { key: 'highscore', label: 'High scores', hint: 'Remembers your best run', text: 'A persistent high score saved in localStorage', on: true },
+  { key: 'powerups', label: 'Power-ups', hint: 'Pick-ups that change how you play', text: 'Power-ups that temporarily change how the game plays', on: false },
+  { key: 'progression', label: 'Levels & bosses', hint: 'Escalating stages, a boss moment', text: 'Escalating levels or waves, with a memorable boss or climax', on: false },
+  { key: 'tutorial', label: 'How-to-play', hint: 'A short guide on the title screen', text: 'A short how-to-play guide on the title screen', on: true },
+  { key: 'pause', label: 'Pause menu', hint: 'Press P to pause', text: 'A pause screen on the P key (and when the window loses focus)', on: true },
+  { key: 'access', label: 'Accessible', hint: 'High contrast, reduced motion', text: 'Accessibility: strong contrast and outlines, colour-blind-safe palette, respects prefers-reduced-motion', on: false },
+];
+
+export const OPTIONS = {
+  genres: ['Surprise me', 'Arcade', 'Platformer', 'Racing', 'Puzzle', 'Shooter', 'Sports', 'Adventure'],
+  styles: ['Surprise me', 'Retro pixel', 'Neon vector', 'Cute cartoon', 'Minimal flat', 'Hand-drawn'],
+  difficulties: [
+    { key: 'chill', label: 'Chill' },
+    { key: 'normal', label: 'Normal' },
+    { key: 'hard', label: 'Hard' },
+    { key: 'adaptive', label: 'Adaptive' },
+  ],
+  lengths: [
+    { key: 'quick', label: 'Quick', hint: 'About a minute a round' },
+    { key: 'medium', label: 'Medium', hint: 'A few minutes' },
+    { key: 'long', label: 'Long', hint: 'Keep going till you drop' },
+  ],
+  devices: [
+    { key: 'keyboard', label: 'Keyboard', locked: true },
+    { key: 'touch', label: 'Touch & mouse' },
+    { key: 'gamepad', label: 'Gamepad' },
+  ],
+  players: [
+    { key: '1', label: '1 player' },
+    { key: '2', label: '2 players' },
+  ],
+  shells: [
+    { key: 'auto', label: 'Let the Director pick', color: null },
+    { key: 'grey', color: '#7b7d84' },
+    { key: 'charcoal', color: '#2b2c31' },
+    { key: 'white', color: '#e6e3da' },
+    { key: 'red', color: '#c3262d' },
+    { key: 'orange', color: '#ee7a1b' },
+    { key: 'yellow', color: '#f0bf2a' },
+    { key: 'green', color: '#1f8f4e' },
+    { key: 'blue', color: '#2456c7' },
+    { key: 'purple', color: '#6a3fa3' },
+    { key: 'pink', color: '#e75a9c' },
+    { key: 'gold', color: '#d9a92b' },
+    { key: 'clear-purple', color: '#8a5cf0', clear: true },
+    { key: 'clear-blue', color: '#3aa8ff', clear: true },
+    { key: 'clear-green', color: '#38d488', clear: true },
+    { key: 'clear-smoke', color: '#6a707e', clear: true },
+  ],
+  examples: [
+    'A snail racing game where you drift around tight corners and every lap makes you faster.',
+    'Ski jump off a giant hill, balance in the air and stick a perfect landing.',
+    'A cosy underwater game where you collect glowing bubbles while sharks patrol the reef.',
+    'A ghost who has to collect all the candy in a haunted house before sunrise.',
+    'Tiny robots on a conveyor belt: catch the good batteries, dodge the sparks.',
+  ],
+};
+
+export const BOOSTER_KEYS = BOOSTERS.map((b) => b.key);
+export const boosterText = (key) => BOOSTERS.find((b) => b.key === key)?.text || key;
