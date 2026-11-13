@@ -1,27 +1,29 @@
-import '@fontsource/titan-one';
-import '@fontsource/rubik/400.css';
-import '@fontsource/rubik/500.css';
-import '@fontsource/rubik/700.css';
-import '@fontsource/silkscreen/400.css';
-import '@fontsource/silkscreen/700.css';
-import '@fontsource/permanent-marker';
-import '@fontsource/lilita-one';
-import './style.css';
+// The stylesheet (and the fonts it declares) is linked from index.html, not imported here, so the
+// browser fetches it while this script is still downloading and the page never shows unstyled.
 
 import { Color } from 'three';
 import games, { roomImage } from 'virtual:games';
 import config from './config.js';
 import { Stage } from './scene.js';
 import { CART } from './cartridge.js';
-import { ensureFonts, gameColors, playersText } from './label.js';
+import { ensureFonts, loadLateFonts, gameColors, playersText } from './label.js';
 import { sfx } from './audio.js';
 import { bindInput } from './input.js';
 import { initRoom } from './background.js';
+import { paintAvatar } from './account.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
 const body = document.body;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Run something when the browser has nothing better to do, so it never competes with the opening. */
+const idle = (fn) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 300));
+
+/** Show the page: fade out the splash screen from index.html and let the shelf appear. */
+function reveal(...extra) {
+  body.classList.add('ready', ...extra);
+  setTimeout(() => $('boot')?.remove(), 1000);
+}
 const pad2 = (n) => String(n).padStart(2, '0');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LAST_KEY = 'gs64:last';
@@ -46,6 +48,7 @@ const els = {
   full: $('btn-full'),
   toast: $('toast'),
   empty: $('empty'),
+  account: $('btn-account'),
 };
 
 const state = {
@@ -118,8 +121,10 @@ function showGame(index, dir = 1) {
   els.tagline.textContent = game.tagline || game.description || '';
 
   const playable = game.status === 'playable';
+  const blank = game.status === 'blank';
   const chips = [];
-  if (!playable) chips.push(['Coming soon', 'soon']);
+  if (blank) chips.push(['Empty', 'soon']);
+  else if (!playable) chips.push(['Coming soon', 'soon']);
   if (game.genre) chips.push([game.genre]);
   if (game.players) chips.push([playersText(game.players)]);
   if (game.year) chips.push([game.year]);
@@ -132,9 +137,12 @@ function showGame(index, dir = 1) {
     }),
   );
 
-  els.play.classList.toggle('soon', !playable);
-  els.playLabel.textContent = playable ? 'Press start' : 'Coming soon';
-  els.play.setAttribute('aria-label', playable ? `Play ${game.title}` : `${game.title} is coming soon`);
+  els.play.classList.toggle('soon', !playable && !blank);
+  els.playLabel.textContent = blank ? 'Create a game' : playable ? 'Press start' : 'Coming soon';
+  els.play.setAttribute(
+    'aria-label',
+    blank ? 'Open the Cartridge Forge to create a game' : playable ? `Play ${game.title}` : `${game.title} is coming soon`,
+  );
   els.flip.textContent = 'Flip';
 
   // replay the slide-in, from the side the roll is moving toward
@@ -211,6 +219,33 @@ function layout() {
   stage.setDropTarget(stage.screenYToWorld(deckTop) + 0.12);
 }
 
+// ---------- account chip (local dev server only) ----------
+
+/** Who is signed in and how many coins they have. The profile and wallet live in the forge (dev server). */
+function paintAccount(snap) {
+  if (!snap?.account) return;
+  paintAvatar($('acct-avatar'), snap.account.avatar);
+  $('acct-name').textContent = snap.account.name;
+  $('acct-coins').textContent = String(snap.balance);
+  els.account.hidden = false;
+  els.account.title = `${snap.account.name} is signed in · ${snap.balance} coins`;
+}
+
+async function initAccount() {
+  if (!import.meta.env.DEV) return;
+  window.addEventListener('gs64:wallet', (ev) => paintAccount(ev.detail));
+  els.account.addEventListener('click', () => {
+    if (state.busy || state.playing) return;
+    openForgeDashboard('wallet');
+  });
+  try {
+    const res = await fetch('/api/forge/wallet', { cache: 'no-store' });
+    if (res.ok) paintAccount(await res.json());
+  } catch {
+    /* no forge here: the chip stays hidden */
+  }
+}
+
 // ---------- launch / eject ----------
 
 function startEscHold() {
@@ -252,10 +287,37 @@ function mountFrame(game) {
   setTimeout(() => els.player.classList.remove('fresh'), 3400);
 }
 
+/** The empty cartridge opens the Cartridge Forge (src/forge.js), a game-creation dashboard. */
+async function openForgeDashboard(view) {
+  state.busy = true; // the shelf ignores keys and pointers while the dashboard is open
+  stage.current.pop.v += 8;
+  sfx.tick();
+  try {
+    const { openForge } = await import('./forge.js');
+    openForge({
+      sfx,
+      toast,
+      view,
+      onClose: () => {
+        state.busy = false;
+        noteActivity();
+      },
+    });
+  } catch (err) {
+    console.error('The forge could not be opened.', err);
+    state.busy = false;
+    toast('The forge is only available on the local dev server');
+  }
+}
+
 async function launch() {
   if (state.busy || state.playing) return;
   noteActivity();
   const game = games[stage.index];
+  if (game.status === 'blank') {
+    openForgeDashboard();
+    return;
+  }
   if (game.status !== 'playable') {
     stage.deny();
     sfx.deny();
@@ -353,36 +415,41 @@ async function boot() {
   document.title = `${config.title} ${config.titleAccent}`.trim();
   $('logo-img').alt = document.title; // the visible logo is an image (public/logo.webp)
 
-  const room = initRoom(roomImage);
+  const room = initRoom(roomImage); // starts fetching the photo at once
+  const fonts = ensureFonts(games); // ...and the fonts the first screen needs, in parallel
 
   if (!games.length) {
     els.empty.hidden = false;
-    body.classList.add('is-empty', 'ready');
+    reveal('is-empty');
     return;
   }
 
-  for (const game of games) {
-    const a = document.createElement('a');
-    const playable = game.status === 'playable';
-    const [c1, c2] = gameColors(game);
-    a.href = playable ? game.url : `#/${encodeURIComponent(game.slug)}`;
-    a.textContent = playable ? game.title : `${game.title} (coming soon)`;
-    a.style.setProperty('--c1', c1);
-    a.style.setProperty('--c2', c2);
-    els.list.append(a);
-  }
+  /** The plain list of games (screen readers, and the fallback without WebGL). */
+  const buildGameList = () => {
+    for (const game of games) {
+      const a = document.createElement('a');
+      const playable = game.status === 'playable';
+      const [c1, c2] = gameColors(game);
+      a.href = playable ? game.url : `#/${encodeURIComponent(game.slug)}`;
+      a.textContent = playable ? game.title : game.status === 'blank' ? 'Empty cartridge (create a game)' : `${game.title} (coming soon)`;
+      a.style.setProperty('--c1', c1);
+      a.style.setProperty('--c2', c2);
+      els.list.append(a);
+    }
+  };
 
   try {
     stage = new Stage(els.canvas, games, { reducedMotion });
   } catch (err) {
     console.error('3D shelf unavailable, showing the plain list instead.', err);
-    body.classList.add('no-webgl', 'ready');
+    buildGameList();
+    reveal('no-webgl');
     return;
   }
 
   if (import.meta.env.DEV) window.__stage = stage; // dev only: lets you poke at the 3D scene from the console
   syncSound();
-  await ensureFonts(); // labels are drawn with these
+  await fonts; // the labels are drawn with these
 
   // start on the linked game, else the one picked last time (if enabled), else the default
   let start = indexOfSlug(slugFromHash());
@@ -397,6 +464,22 @@ async function boot() {
   stage.select(Math.max(0, start), true);
   layout();
   showGame(stage.index, 1);
+
+  // A game the forge just pressed: the page was reloaded onto its cartridge.
+  try {
+    const raw = sessionStorage.getItem('gs64:fresh');
+    if (raw) {
+      sessionStorage.removeItem('gs64:fresh');
+      const fresh = JSON.parse(raw);
+      setTimeout(() => {
+        stage.current.pop.v += 10;
+        sfx.power();
+        toast(`New cartridge · ${fresh.title}`);
+      }, 700);
+    }
+  } catch {
+    /* ignore */
+  }
 
   stage.onSelect = (index, dir) => {
     showGame(index, dir);
@@ -463,13 +546,26 @@ async function boot() {
     stage.frame(now);
     room.update(stage.tiltY.x, stage.tiltX.x);
   }
-  // Bring the shelf in together with the room photo, rather than over an empty backdrop.
-  // If the photo is slow (3 s), go ahead anyway and let it fade in when it arrives.
-  await Promise.race([room.loaded, wait(3000)]);
+  // Bring the shelf in together with the room photo, rather than over an empty backdrop, and only
+  // once the 3D scene is warm (labels drawn, textures uploaded, shaders compiled) so the opening
+  // animation does not stutter. If the photo is slow (3 s), go ahead anyway and let it fade in.
+  await Promise.all([Promise.race([room.loaded, wait(3000)]), stage.prepare()]);
   requestAnimationFrame((now) => {
-    body.classList.add('ready');
+    reveal();
     loop(now);
+    // None of this is needed to open the page, so it waits until the browser is idle.
+    idle(() => {
+      buildGameList();
+      els.list.children[stage.index]?.setAttribute('aria-current', 'true');
+      initAccount();
+      loadLateFonts();
+      stage.current.ensureBack(); // so the first flip has no hitch
+    });
   });
 }
 
-boot();
+boot().catch((err) => {
+  // Never leave the splash screen up for good if something goes wrong.
+  console.error('The shelf failed to start.', err);
+  reveal();
+});

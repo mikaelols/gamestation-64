@@ -25,6 +25,10 @@ That creates `public/games/my-game/` with a `game.json`. Then:
 
 While `npm run dev` is running, the shelf reloads whenever you add or edit a game.
 
+### Or let Claude build one
+
+On the local dev server the last cartridge is empty. Press start on it to open the **Cartridge Forge**: describe a game, pick options, and a Fable director with Sonnet builders makes it. It works without an API key in a free demo mode. See [docs/FORGE.md](docs/FORGE.md) for setup, how it works and what it costs, and [docs/PRICING.md](docs/PRICING.md) for the plan to charge for it.
+
 ### Game folders must use relative paths
 
 Games are served from `/games/my-game/`, not from the site root. Inside your game, load files as `./main.js` or `assets/sprite.png`, never `/main.js`.
@@ -95,6 +99,15 @@ Prompt to start from:
 
 Every push to the main branch redeploys. `vercel.json` only makes sure game folders are served with a trailing slash.
 
+## How the page opens fast
+
+- **Splash first.** `index.html` carries a few lines of inline CSS and a logo splash, so the very first paint is a deliberate dark screen, never raw markup. The shelf fades in once the room photo, the fonts and the 3D scene (labels drawn, textures uploaded, shaders compiled) are ready. If anything fails, the page is shown anyway after the splash.
+- **Everything loads in parallel.** The stylesheet is linked from `index.html` (not imported from the script), and the build preloads the room photo, the logo and the first-screen fonts, so none of them wait for the script to run.
+- **Only the first screen is loaded up front.** The Cartridge Forge (script and styles), the plain game list, the account chip, the fonts used only on the back of a cartridge, and the back-label textures all wait until the page is up. The forge is also a separate file, so the shelf never downloads it.
+- **three.js is its own file.** It is most of the script and rarely changes, so returning visitors keep it cached when only the shelf code changes.
+- **Caching.** `vercel.json` caches everything under `/assets` for a year (the file names change when the content does) and the logo and room photo for a day.
+- **Keep the photo light.** The room photo is the heaviest file on the page: save it as a real WebP at quality ~80 (see `public/bg/README.txt`). The untouched original is in `source-art/` and is not deployed.
+
 ## Controls
 
 | Action | Keyboard | Mouse / touch | Gamepad |
@@ -121,5 +134,6 @@ Holding Esc only works for games in this project's `public/games` folder. Games 
 | `src/main.js` | Page logic: selection, launch, eject |
 | `src/audio.js` | Synthesised sound effects |
 | `vite.config.js` | Scans the games folder at build time |
+| `src/forge.js`, `server/forge/` | The Cartridge Forge: dashboard and backend (dev server only) |
 
 The two playable carts (`star-catcher`, `neon-dodge`) and the three coming-soon carts are samples. Delete their folders when your own games are in.

@@ -142,4 +142,35 @@ export const sfx = {
     const notes = [392, 523.25, 659.25, 783.99, 1046.5, 1318.5];
     notes.forEach((f, i) => tone({ type: 'square', from: f, at: i * 0.06, dur: 0.12, gain: 0.09 }));
   },
+
+  /** Slot machine: the lever. */
+  spinStart() {
+    noise({ dur: 0.4, gain: 0.14, from: 400, to: 2200, q: 0.7 });
+    tone({ type: 'square', from: 160, to: 280, dur: 0.14, gain: 0.07 });
+  },
+
+  /** Slot machine: a reel clunking into place. */
+  reelStop() {
+    noise({ dur: 0.03, gain: 0.22, from: 1800, q: 2 });
+    tone({ type: 'triangle', from: 280, to: 130, dur: 0.09, gain: 0.22 });
+  },
+
+  /** A coin. */
+  coin() {
+    tone({ type: 'square', from: 988, dur: 0.06, gain: 0.07 });
+    tone({ type: 'square', from: 1318.5, at: 0.06, dur: 0.22, gain: 0.07 });
+  },
+
+  /** Slot machine win: 1 = a win, 2 = a big win, 3 = the jackpot. */
+  win(level = 1) {
+    const runs = {
+      1: [659.25, 783.99, 987.77],
+      2: [523.25, 659.25, 783.99, 1046.5, 1318.5],
+      3: [392, 523.25, 659.25, 783.99, 1046.5, 1318.5, 1568, 2093, 1568, 2093, 2637, 3136],
+    };
+    runs[level].forEach((f, i) => {
+      tone({ type: 'square', from: f, at: i * (level === 3 ? 0.07 : 0.09), dur: 0.16, gain: 0.08 });
+      tone({ type: 'triangle', from: f / 2, at: i * (level === 3 ? 0.07 : 0.09), dur: 0.2, gain: 0.1 });
+    });
+  },
 };

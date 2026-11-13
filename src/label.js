@@ -49,19 +49,43 @@ export function gameColors(game) {
   return [game.colors?.[0] || p[0], game.colors?.[1] || p[1]];
 }
 
-export async function ensureFonts() {
+/**
+ * Fonts needed for the first screen: the title (Lilita One), the tagline (Rubik 500), the labels
+ * on the front of the cartridges (Titan One, Silkscreen) and, only if a game has a handwritten
+ * "prototype" label, Permanent Marker. Everything else loads later (see loadLateFonts).
+ * Waits at most 2.5 s, so a slow font never holds the page up.
+ */
+export async function ensureFonts(games = []) {
   if (!document.fonts?.load) return;
   const wanted = [
     `400 64px ${DISPLAY}`,
+    `400 48px "Lilita One"`,
     `400 32px ${PIXEL}`,
     `700 32px ${PIXEL}`,
-    `400 32px ${BODY}`,
     `500 32px ${BODY}`,
-    `700 32px ${BODY}`,
-    `400 48px ${MARKER}`,
   ];
+  if (games.some((g) => g.labelStyle === 'prototype')) wanted.push(`400 48px ${MARKER}`);
   const timeout = new Promise((r) => setTimeout(r, 2500));
   await Promise.race([Promise.all(wanted.map((f) => document.fonts.load(f).catch(() => {}))), timeout]);
+}
+
+// The back of a cartridge uses Rubik 400 and 700, which nothing on the first screen needs. They
+// load once the page is up; a back label drawn before they arrive is redrawn when they do.
+const lateWaiters = new Set();
+let lateFontsLoaded = false;
+
+export function loadLateFonts() {
+  if (lateFontsLoaded || !document.fonts?.load) return Promise.resolve();
+  return Promise.all([`400 32px ${BODY}`, `700 32px ${BODY}`].map((f) => document.fonts.load(f).catch(() => {}))).then(() => {
+    lateFontsLoaded = true;
+    for (const redraw of lateWaiters) redraw();
+    lateWaiters.clear();
+  });
+}
+
+/** Run `redraw` once the late fonts have arrived (or never, if they already have). */
+export function whenLateFonts(redraw) {
+  if (!lateFontsLoaded) lateWaiters.add(redraw);
 }
 
 export function loadLabelImage(url) {
@@ -193,50 +217,14 @@ function drawConfetti(ctx, rnd, W, H, pop) {
   }
 }
 
-function drawAuto(ctx, game, W, H) {
-  const [c1, c2] = gameColors(game);
-  const rnd = mulberry32(hash(game.slug));
-  const pop = POPS[Math.floor(rnd() * POPS.length)];
-
-  const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, c1);
-  bg.addColorStop(1, c2);
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-
-  // sunburst
-  ctx.save();
-  ctx.globalAlpha = 0.14;
-  ctx.fillStyle = '#ffffff';
-  const cx = W * (0.3 + rnd() * 0.4);
-  const cy = H * (0.9 + rnd() * 0.4);
-  const rays = 16;
-  for (let i = 0; i < rays; i++) {
-    const a0 = (i / rays) * Math.PI * 2;
-    const a1 = a0 + Math.PI / rays;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(a0) * 1600, cy + Math.sin(a0) * 1600);
-    ctx.lineTo(cx + Math.cos(a1) * 1600, cy + Math.sin(a1) * 1600);
-    ctx.fill();
-  }
-  ctx.restore();
-
-  drawConfetti(ctx, rnd, W, H, pop);
-
-  // darken slightly behind the title so it always reads
-  const shade = ctx.createRadialGradient(W / 2, H * 0.45, 40, W / 2, H * 0.45, W * 0.55);
-  shade.addColorStop(0, 'rgba(10,8,30,0.34)');
-  shade.addColorStop(1, 'rgba(10,8,30,0)');
-  ctx.fillStyle = shade;
-  ctx.fillRect(0, 0, W, H);
-
+/** Title, info strip and GS·64 tag: the printed parts of a label, shared by generated and artwork labels. */
+function drawLabelText(ctx, game, W, H, pop, o = { cy: 0.44, maxH: 0.56, cap: 178 }) {
   // title
   const title = game.title.toUpperCase();
-  const fit = fitTitle(ctx, title, W * 0.84, H * 0.56, DISPLAY, 178);
+  const fit = fitTitle(ctx, title, W * 0.84, H * o.maxH, DISPLAY, o.cap);
   const size = fit.size;
   ctx.save();
-  ctx.translate(W / 2, H * 0.44);
+  ctx.translate(W / 2, H * o.cy);
   ctx.rotate(-0.045);
   ctx.font = `${size}px ${DISPLAY}`;
   ctx.textAlign = 'center';
@@ -292,6 +280,48 @@ function drawAuto(ctx, game, W, H) {
   ctx.textAlign = 'center';
   ctx.fillText('GS·64', 59, 22);
   ctx.restore();
+
+}
+
+function drawAuto(ctx, game, W, H) {
+  const [c1, c2] = gameColors(game);
+  const rnd = mulberry32(hash(game.slug));
+  const pop = POPS[Math.floor(rnd() * POPS.length)];
+
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, c1);
+  bg.addColorStop(1, c2);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // sunburst
+  ctx.save();
+  ctx.globalAlpha = 0.14;
+  ctx.fillStyle = '#ffffff';
+  const cx = W * (0.3 + rnd() * 0.4);
+  const cy = H * (0.9 + rnd() * 0.4);
+  const rays = 16;
+  for (let i = 0; i < rays; i++) {
+    const a0 = (i / rays) * Math.PI * 2;
+    const a1 = a0 + Math.PI / rays;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(a0) * 1600, cy + Math.sin(a0) * 1600);
+    ctx.lineTo(cx + Math.cos(a1) * 1600, cy + Math.sin(a1) * 1600);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  drawConfetti(ctx, rnd, W, H, pop);
+
+  // darken slightly behind the title so it always reads
+  const shade = ctx.createRadialGradient(W / 2, H * 0.45, 40, W / 2, H * 0.45, W * 0.55);
+  shade.addColorStop(0, 'rgba(10,8,30,0.34)');
+  shade.addColorStop(1, 'rgba(10,8,30,0)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, W, H);
+
+  drawLabelText(ctx, game, W, H, pop);
 
   if (game.badge) drawBadge(ctx, W, game.badge, pop);
 }
@@ -438,6 +468,107 @@ function drawPrototype(ctx, game, W, H) {
   ctx.restore();
 }
 
+/** A label made of artwork (from the forge): the picture, then the title and info printed on top. */
+function drawArtOverlay(ctx, game, W, H) {
+  const rnd = mulberry32(hash(game.slug));
+  const pop = POPS[Math.floor(rnd() * POPS.length)];
+  const shade = ctx.createLinearGradient(0, H * 0.3, 0, H);
+  shade.addColorStop(0, 'rgba(10,8,30,0)');
+  shade.addColorStop(1, 'rgba(10,8,30,0.62)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, W, H);
+  drawLabelText(ctx, game, W, H, pop, { cy: 0.6, maxH: 0.36, cap: 150 });
+  if (game.badge) drawBadge(ctx, W, game.badge, pop);
+}
+
+/** The empty cartridge: a blank write-in label with a big plus, waiting for an idea. */
+function drawBlank(ctx, game, W, H) {
+  const [c1, c2] = gameColors(game);
+  const rnd = mulberry32(hash('blank-cartridge'));
+  const ink = '#16112e';
+  ctx.fillStyle = '#efe9d6';
+  ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 700; i++) {
+    ctx.fillStyle = `rgba(90,70,40,${0.03 + rnd() * 0.06})`;
+    ctx.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2, 1 + rnd() * 2);
+  }
+
+  // dashed cut-out border
+  ctx.save();
+  ctx.setLineDash([24, 14]);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(22,17,46,0.45)';
+  ctx.lineWidth = 5;
+  roundRect(ctx, 26, 26, W - 52, H - 52, 28);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.fillStyle = ink;
+  ctx.textBaseline = 'middle';
+  ctx.font = `700 24px ${PIXEL}`;
+  ctx.textAlign = 'left';
+  ctx.fillText('EMPTY CARTRIDGE', 60, 62);
+  ctx.textAlign = 'right';
+  ctx.font = `400 20px ${PIXEL}`;
+  ctx.fillText('NO. 000 · GS·64', W - 60, 62);
+
+  // plus in a dashed circle
+  const cx = W / 2;
+  const cy = H * 0.4;
+  const r = 98;
+  const grad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+  grad.addColorStop(0, c1);
+  grad.addColorStop(1, c2);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.globalAlpha = 0.16;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.setLineDash([16, 12]);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = grad;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 22;
+  ctx.strokeStyle = ink;
+  ctx.beginPath();
+  ctx.moveTo(cx - 46, cy);
+  ctx.lineTo(cx + 46, cy);
+  ctx.moveTo(cx, cy - 46);
+  ctx.lineTo(cx, cy + 46);
+  ctx.stroke();
+  ctx.lineWidth = 12;
+  ctx.strokeStyle = grad;
+  ctx.stroke();
+  ctx.restore();
+
+  // headline
+  ctx.save();
+  ctx.translate(cx, H * 0.7);
+  ctx.rotate(-0.03);
+  ctx.font = `64px ${DISPLAY}`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = c1;
+  ctx.fillText('YOUR GAME HERE', 5, 6);
+  ctx.fillStyle = ink;
+  ctx.fillText('YOUR GAME HERE', 0, 0);
+  ctx.restore();
+
+  // write-in line
+  ctx.textAlign = 'left';
+  ctx.font = `400 22px ${PIXEL}`;
+  ctx.fillStyle = 'rgba(22,17,46,0.7)';
+  ctx.fillText('IDEA:', 74, H - 62);
+  ctx.fillStyle = 'rgba(22,17,46,0.45)';
+  ctx.fillRect(170, H - 52, W - 170 - 74, 3);
+  ctx.textAlign = 'right';
+  ctx.font = `400 18px ${PIXEL}`;
+  ctx.fillText('PRESS START TO FILL IT IN', W - 74, H - 80);
+}
+
 /** Front label. Pass `img` (a loaded Image) to use the game's own label art. */
 export function drawFrontLabel(canvas, game, img) {
   const ctx = canvas.getContext('2d');
@@ -447,7 +578,10 @@ export function drawFrontLabel(canvas, game, img) {
   ctx.globalAlpha = 1;
   ctx.clearRect(0, 0, W, H);
 
-  if (img) drawCover(ctx, img, W, H);
+  if (img) {
+    drawCover(ctx, img, W, H);
+    if (game.labelStyle === 'art') drawArtOverlay(ctx, game, W, H);
+  } else if (game.labelStyle === 'blank') drawBlank(ctx, game, W, H);
   else if (game.labelStyle === 'prototype') drawPrototype(ctx, game, W, H);
   else drawAuto(ctx, game, W, H);
 

@@ -196,6 +196,22 @@ export class Stage {
     return changed;
   }
 
+  /**
+   * Make the first frame cheap. Lay the carts out where they will start, build the labels that are
+   * in view, upload their textures and compile the shaders, so none of that happens in the middle
+   * of the opening animation. Call it before the shelf is shown.
+   */
+  async prepare() {
+    this.update(0.0001);
+    for (const cart of this.carts) if (cart._front) this.renderer.initTexture(cart._front);
+    try {
+      const compiled = this.renderer.compileAsync(this.scene, this.camera);
+      await Promise.race([compiled, new Promise((r) => setTimeout(r, 2000))]);
+    } catch {
+      /* compiling on the first frame instead is fine */
+    }
+  }
+
   flip() {
     const cart = this.current;
     cart.ensureBack();

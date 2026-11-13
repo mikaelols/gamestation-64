@@ -4,6 +4,7 @@ import {
   drawBackLabel,
   paintRelief,
   loadLabelImage,
+  whenLateFonts,
   LABEL_PX,
   BACK_PX,
   MARK_PX,
@@ -349,6 +350,7 @@ export class Cartridge {
     canvas.width = LABEL_PX.w;
     canvas.height = LABEL_PX.h;
     drawFrontLabel(canvas, this.game, null);
+    this._frontCanvas = canvas;
     this._front = this._texture(canvas);
     this.labelMat.map = this._front;
     this.labelMat.needsUpdate = true;
@@ -359,6 +361,17 @@ export class Cartridge {
         this._front.needsUpdate = true;
       });
     }
+  }
+
+  /** Swap in new label artwork (a URL) after the cartridge exists. Used by the forge preview. */
+  setLabel(url) {
+    this.game.label = url;
+    if (!this._front) return;
+    loadLabelImage(url).then((img) => {
+      if (!img) return;
+      drawFrontLabel(this._frontCanvas, this.game, img);
+      this._front.needsUpdate = true;
+    });
   }
 
   /** Create the back sticker texture the first time it is needed. */
@@ -372,6 +385,11 @@ export class Cartridge {
     this.backMat.map = this._back;
     this.backMat.color.set('#ffffff');
     this.backMat.needsUpdate = true;
+    // Drawn before the late fonts arrived? Draw it again once they have.
+    whenLateFonts(() => {
+      drawBackLabel(canvas, this.game);
+      this._back.needsUpdate = true;
+    });
   }
 
   /** 0 = unlit, 1 = fully lit. Used to dim cartridges away from the centre. */

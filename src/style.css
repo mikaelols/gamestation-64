@@ -3,6 +3,16 @@
    Layers (back to front): room · deck-back · 3D canvas · deck · fx · HUD
    ------------------------------------------------------------------ */
 
+/* Fonts (declared here, loaded only when used; the ones the first screen needs are preloaded) */
+@import '@fontsource/titan-one/index.css';
+@import '@fontsource/lilita-one/index.css';
+@import '@fontsource/rubik/400.css';
+@import '@fontsource/rubik/500.css';
+@import '@fontsource/rubik/700.css';
+@import '@fontsource/silkscreen/400.css';
+@import '@fontsource/silkscreen/700.css';
+@import '@fontsource/permanent-marker/index.css';
+
 @property --accent {
   syntax: '<color>';
   inherits: true;
@@ -662,6 +672,104 @@ body:not(.ready) :is(.hud, .arrow, .info, .hints) {
 }
 .hud-btn[aria-pressed='false'] {
   opacity: 0.6;
+}
+
+/* account chip: who is signed in, and their coins */
+.gs-coin {
+  display: inline-block;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6b0, #ffd23f 45%, #e09a00);
+  border: 2px solid #8a5a00;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18);
+}
+.avatar {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--a1, #ff3d7f), var(--a2, #ffb238));
+  border: 2px solid #fff;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+.avatar svg {
+  width: 72%;
+  fill: #fff;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.3));
+}
+.avatar-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #35e07a;
+  border: 2px solid #14102c;
+  box-shadow: 0 0 8px #35e07a;
+}
+.account {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 13px 4px 4px;
+  border-radius: 999px;
+  background: rgba(20, 16, 44, 0.6);
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(8px);
+  transition:
+    transform 0.15s,
+    background 0.2s,
+    border-color 0.2s;
+}
+.account[hidden] {
+  display: none;
+}
+.account:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.55);
+  transform: translateY(-1px);
+}
+.account:active {
+  transform: translateY(1px) scale(0.97);
+}
+.acct-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.1;
+}
+.acct-text small {
+  font: 700 8px var(--font-pixel);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #35e07a;
+}
+.acct-text b {
+  max-width: 11ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 12px var(--font-body);
+}
+.acct-coins {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 9px;
+  border-left: 1.5px solid rgba(255, 255, 255, 0.22);
+  font: 700 14px var(--font-pixel);
+  color: #ffd23f;
+}
+@media (max-width: 720px) {
+  .acct-text {
+    display: none;
+  }
 }
 
 /* arrows */

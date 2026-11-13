@@ -1,6 +1,8 @@
 import { defineConfig, normalizePath } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
+import { forgePlugin } from './server/forge/plugin.js';
+import { hold } from './server/forge/install.js';
 
 const GAMES_DIR = path.resolve('public/games');
 const BG_DIR = path.resolve('public/bg');
@@ -18,8 +20,32 @@ function findRoomImage() {
  * `virtual:games` module. Adding a game = adding a folder.
  * Folders starting with "_" or "." are ignored.
  */
-function scanGames() {
-  if (!fs.existsSync(GAMES_DIR)) return [];
+/**
+ * The empty cartridge that opens the Cartridge Forge. Only on the local dev server, because the
+ * forge needs the API key and the games folder; the deployed shelf never shows it.
+ */
+const BLANK_GAME = {
+  slug: 'new-cartridge',
+  title: 'Empty Cartridge',
+  tagline: 'Describe a game. Claude builds it. It lands on the shelf.',
+  description: 'A blank cartridge, waiting for an idea. Press start to open the Cartridge Forge: tell it what game you want, pick the extras, and a Fable director with a team of Sonnet builders will make it.',
+  genre: 'Create',
+  players: '',
+  year: '',
+  controls: '',
+  shell: 'clear-smoke',
+  colors: ['#7a3cff', '#00e5ff'],
+  labelStyle: 'blank',
+  badge: '',
+  launch: 'embed',
+  order: 99999,
+  status: 'blank',
+  label: '',
+  url: '',
+};
+
+function scanGames(withBlank = false) {
+  if (!fs.existsSync(GAMES_DIR)) return withBlank ? [BLANK_GAME] : [];
   const games = [];
   for (const entry of fs.readdirSync(GAMES_DIR, { withFileTypes: true })) {
     if (!entry.isDirectory() || /^[._]/.test(entry.name)) continue;
@@ -61,6 +87,7 @@ function scanGames() {
       url: external ? meta.url : `/games/${slug}/index.html`,
     });
   }
+  if (withBlank) games.push(BLANK_GAME);
   games.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
   return games;
 }
@@ -96,23 +123,45 @@ function gamesPlugin() {
   const virtualId = 'virtual:games';
   const resolvedId = '\0' + virtualId;
   let outDir = path.resolve('dist');
+  let serving = false;
   return {
     name: 'gamestation-games',
     configResolved(config) {
       outDir = path.resolve(config.root, config.build.outDir);
+      serving = config.command === 'serve';
     },
-    // Start fetching the room photo with the page, in parallel with the JavaScript.
-    transformIndexHtml() {
-      const href = findRoomImage();
-      if (!href) return [];
-      return [{ tag: 'link', attrs: { rel: 'preload', as: 'image', href, fetchpriority: 'high' }, injectTo: 'head-prepend' }];
+    // Start fetching the room photo and the fonts of the first screen with the page, in parallel
+    // with the JavaScript, instead of discovering them only after the script has run.
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const tags = [];
+        const href = findRoomImage();
+        if (href) {
+          tags.push({ tag: 'link', attrs: { rel: 'preload', as: 'image', href, fetchpriority: 'high' }, injectTo: 'head-prepend' });
+        }
+        // Fonts have hashed file names, so they can only be listed in a build.
+        const bundle = ctx.bundle || {};
+        const wanted = [/titan-one-latin-400-normal/, /lilita-one-latin-400-normal/, /silkscreen-latin-700-normal/, /rubik-latin-500-normal/];
+        for (const re of wanted) {
+          const file = Object.keys(bundle).find((name) => re.test(name) && name.endsWith('.woff2'));
+          if (file) {
+            tags.push({
+              tag: 'link',
+              attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `/${file}`, crossorigin: '' },
+              injectTo: 'head',
+            });
+          }
+        }
+        return tags;
+      },
     },
     resolveId(id) {
       if (id === virtualId) return resolvedId;
     },
     load(id) {
       if (id === resolvedId) {
-        const games = scanGames();
+        const games = scanGames(serving);
         return [
           `export default ${JSON.stringify(games, null, 2)};`,
           `export const roomImage = ${JSON.stringify(findRoomImage())};`,
@@ -134,6 +183,9 @@ function gamesPlugin() {
         }
         const mod = server.moduleGraph.getModuleById(resolvedId);
         if (mod) server.moduleGraph.invalidateModule(mod);
+        // The forge installs a finished game quietly: its dashboard is on screen and reloads the
+        // page itself when the player inserts the new cartridge.
+        if (Date.now() < hold.until) return;
         server.ws.send({ type: 'full-reload' });
       };
       server.watcher.add([GAMES_DIR, BG_DIR]);
@@ -150,9 +202,20 @@ function gamesPlugin() {
 }
 
 export default defineConfig({
-  plugins: [gamesPlugin()],
+  plugins: [gamesPlugin(), forgePlugin()],
+  // The forge stages games in .forge/ while they are being built. Never reload the shelf for that.
+  server: { watch: { ignored: ['**/.forge/**'] } },
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      output: {
+        // three.js is most of the script and rarely changes. In its own file, a returning visitor
+        // keeps it cached when only the shelf code changes, and both files download in parallel.
+        manualChunks(id) {
+          if (id.includes('node_modules/three/')) return 'three';
+        },
+      },
+    },
   },
 });
