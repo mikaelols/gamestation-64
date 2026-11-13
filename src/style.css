@@ -32,6 +32,7 @@
   --room-blur: 14px;
   --room-brightness: 0.62;
   --deck-h: clamp(130px, 30vh, 290px);
+  --deck-h: clamp(130px, 30dvh, 290px); /* dvh: the visible height on phones, as the browser bars come and go */
   --slot-w: 420px;
   --info-top: 62vh;
   --arrow-top: 40vh;
@@ -65,6 +66,11 @@ body {
   -webkit-user-select: none;
 }
 
+html {
+  -webkit-text-size-adjust: 100%; /* phones: never resize text on rotation */
+  -webkit-touch-callout: none; /* no "save image / copy" sheet on a long press */
+}
+
 button {
   font: inherit;
   color: inherit;
@@ -72,6 +78,7 @@ button {
   border: 0;
   background: none;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation; /* no double-tap zoom, and no 300 ms tap delay */
 }
 
 :focus-visible {
@@ -618,7 +625,9 @@ body:not(.ready) :is(.hud, .arrow, .info, .hints) {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding: max(16px, env(safe-area-inset-top)) clamp(14px, 2.4vw, 32px) 0;
+  /* the notch and the rounded corners of a phone, in portrait and landscape */
+  padding: max(16px, env(safe-area-inset-top)) max(clamp(14px, 2.4vw, 32px), env(safe-area-inset-right)) 0
+    max(clamp(14px, 2.4vw, 32px), env(safe-area-inset-left));
   pointer-events: none;
 }
 .hud > * {
@@ -640,6 +649,7 @@ body:not(.ready) :is(.hud, .arrow, .info, .hints) {
   gap: 8px;
 }
 .counter {
+  white-space: nowrap;
   margin-right: 6px;
   font: 700 13px var(--font-pixel);
   letter-spacing: 0.08em;
@@ -647,6 +657,7 @@ body:not(.ready) :is(.hud, .arrow, .info, .hints) {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
 }
 .hud-btn {
+  position: relative;
   padding: 9px 12px 8px;
   border-radius: 10px;
   font: 700 12px var(--font-pixel);
@@ -662,16 +673,42 @@ body:not(.ready) :is(.hud, .arrow, .info, .hints) {
     border-color 0.2s,
     opacity 0.2s;
 }
-.hud-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.55);
-  transform: translateY(-1px);
+/* hover only where there is a pointer to hover with: on a phone it would stick after a tap */
+@media (hover: hover) {
+  .hud-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.55);
+    transform: translateY(-1px);
+  }
 }
 .hud-btn:active {
   transform: translateY(1px) scale(0.97);
 }
 .hud-btn[aria-pressed='false'] {
   opacity: 0.6;
+}
+/* the icons are for phones; wide screens show the words */
+.hud-btn .ico {
+  display: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hud-btn .ico .spk {
+  fill: #fff;
+}
+.hud-btn .ico .mute-x {
+  display: none;
+}
+.hud-btn[aria-pressed='false'] .ico .waves {
+  display: none;
+}
+.hud-btn[aria-pressed='false'] .ico .mute-x {
+  display: inline;
 }
 
 /* account chip: who is signed in, and their coins */
@@ -730,10 +767,13 @@ body:not(.ready) :is(.hud, .arrow, .info, .hints) {
 .account[hidden] {
   display: none;
 }
-.account:hover {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.55);
-  transform: translateY(-1px);
+/* hover only where there is a pointer to hover with: on a phone it would stick after a tap */
+@media (hover: hover) {
+  .account:hover {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.55);
+    transform: translateY(-1px);
+  }
 }
 .account:active {
   transform: translateY(1px) scale(0.97);
@@ -794,10 +834,10 @@ body:not(.ready) :is(.hud, .arrow, .info, .hints) {
     border-color 0.2s;
 }
 .arrow-left {
-  left: clamp(8px, 2.2vw, 36px);
+  left: max(clamp(8px, 2.2vw, 36px), env(safe-area-inset-left));
 }
 .arrow-right {
-  right: clamp(8px, 2.2vw, 36px);
+  right: max(clamp(8px, 2.2vw, 36px), env(safe-area-inset-right));
 }
 .arrow svg {
   width: 46%;
@@ -807,13 +847,16 @@ body:not(.ready) :is(.hud, .arrow, .info, .hints) {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.arrow:hover {
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
-  border-color: #fff;
-  scale: 1.12;
-}
-.arrow:hover svg {
-  stroke: var(--on-accent, #fff);
+/* hover only where there is a pointer to hover with: on a phone it would stick after a tap */
+@media (hover: hover) {
+  .arrow:hover {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-color: #fff;
+    scale: 1.12;
+  }
+  .arrow:hover svg {
+    stroke: var(--on-accent, #fff);
+  }
 }
 .arrow:active,
 .arrow.nudge {
@@ -894,6 +937,7 @@ body:not(.ready) :is(.hud, .arrow, .info, .hints) {
 .title {
   max-width: min(92vw, 1000px);
   font: 400 clamp(1.9rem, min(5.4vw, 8.4vh), 4.6rem) / 1.02 var(--font-title);
+  font: 400 clamp(1.9rem, min(5.4vw, 8.4dvh), 4.6rem) / 1.02 var(--font-title);
   text-transform: uppercase;
   letter-spacing: 0.01em;
   text-wrap: balance;
@@ -940,11 +984,14 @@ body:not(.ready) :is(.hud, .arrow, .info, .hints) {
   0% { opacity: 1; }
   62% { opacity: 0.3; }
 }
-.start:hover {
-  transform: translateY(-2px) scale(1.04);
-}
-.start:hover span {
-  animation: none;
+/* hover only where there is a pointer to hover with: on a phone it would stick after a tap */
+@media (hover: hover) {
+  .start:hover {
+    transform: translateY(-2px) scale(1.04);
+  }
+  .start:hover span {
+    animation: none;
+  }
 }
 .start:active {
   transform: translateY(3px);
@@ -1134,8 +1181,11 @@ body.is-empty :is(.arrow, .info, .hints, #btn-flip, .counter) {
   background: rgba(16, 14, 34, 0.84);
   border: 2px solid rgba(255, 255, 255, 0.38);
 }
-.player-bar button:hover {
-  border-color: #fff;
+/* hover only where there is a pointer to hover with: on a phone it would stick after a tap */
+@media (hover: hover) {
+  .player-bar button:hover {
+    border-color: #fff;
+  }
 }
 .player-bar button::before {
   content: '';
@@ -1258,10 +1308,6 @@ body.party .room-spot {
   .counter {
     display: none;
   }
-  .hud-btn {
-    padding: 8px 9px 7px;
-    font-size: 10px;
-  }
   .arrow {
     --size: 42px;
   }
@@ -1271,15 +1317,83 @@ body.party .room-spot {
   .hint-touch {
     display: inline;
   }
-}
-@media (max-width: 400px) {
-  .hud-btn {
-    padding: 7px 7px 6px;
-    font-size: 9px;
-    letter-spacing: 0.02em;
+
+  /* header: a bigger logo and two icon buttons that are easy to hit with a thumb */
+  .logo {
+    min-width: 0;
+  }
+  .logo img {
+    width: clamp(140px, 46vw, 240px);
+    max-width: 100%;
   }
   .hud-right {
+    flex: none;
+  }
+  .hud-btn {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 12px;
+  }
+  .hud-btn .ico {
+    display: block;
+  }
+  .hud-btn .lbl {
+    /* hidden from the eye, still read by screen readers */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* the account chip (local dev server only) shrinks to its avatar */
+  .account {
+    padding: 2px;
+  }
+  .account .acct-coins {
+    display: none;
+  }
+  .account .avatar {
+    width: 38px;
+    height: 38px;
+  }
+}
+@media (max-width: 400px) {
+  .hud-right {
     gap: 6px;
+  }
+}
+
+/* ---------------- touch screens ---------------- */
+
+@media (pointer: coarse) {
+  .hud-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .arrow {
+    --size: 52px;
+  }
+  .player-bar button {
+    min-height: 44px;
+    padding: 0 16px;
+  }
+  .start {
+    min-height: 44px; /* also in landscape, where its padding is trimmed */
+  }
+  /* Blurring what is behind a button is costly for a phone's GPU: use a more solid colour. */
+  .hud-btn,
+  .account,
+  .arrow {
+    backdrop-filter: none;
+    background: rgba(20, 16, 44, 0.78);
+  }
+  /* The film grain moves a layer twice the size of the screen on every step. */
+  .fx-grain {
+    animation: none;
   }
 }
 @media (max-height: 640px) {

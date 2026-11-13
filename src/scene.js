@@ -49,11 +49,15 @@ export class Stage {
     this.reduced = reducedMotion;
     this.wrap = this.n >= 5; // endless roll once there are enough carts to hide the seam
 
+    // A phone or tablet: its screen is dense enough that edges look smooth without anti-aliasing
+    // (which costs a lot at 2x or 3x), and it should not push the GPU harder than it must.
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    this.coarse = coarse;
     const renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: !(coarse && (window.devicePixelRatio || 1) >= 2),
       alpha: true,
-      powerPreference: 'high-performance',
+      powerPreference: coarse ? 'default' : 'high-performance',
     });
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -84,7 +88,7 @@ export class Stage {
     scene.add(key, fill, this.accentA, this.accentB, new THREE.AmbientLight('#ffffff', 0.22));
 
     // cartridges
-    const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const anisotropy = Math.min(coarse ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
     this.carts = games.map((game) => new Cartridge(game, { anisotropy }));
     this.hitList = this.carts.map((c) => c.hit);
     this.root = new THREE.Group();
@@ -94,7 +98,7 @@ export class Stage {
     // floating dust in the light
     this.dust = null;
     if (!reducedMotion) {
-      const N = 160;
+      const N = coarse ? 70 : 160;
       const pos = new Float32Array(N * 3);
       this.dustSeed = new Float32Array(N * 2);
       for (let i = 0; i < N; i++) {
@@ -297,7 +301,9 @@ export class Stage {
     const aspect = w / h;
     this.camera.aspect = aspect;
     // Far enough that the centre cart fits narrow (portrait) screens.
-    this.dist = Math.max(8.7, 3.8 / (2 * TAN * aspect));
+    // On a tall, narrow screen the centre cartridge takes about two thirds of the width, with a
+    // peek of its neighbours so it is clear that you can swipe.
+    this.dist = Math.max(8.7, (aspect < 0.8 ? 3.4 : 3.8) / (2 * TAN * aspect));
     this.visH = 2 * this.dist * TAN;
     this.visW = this.visH * aspect;
     this.anchor = aspect < 0.8 ? 0.36 : 0.4; // where the roll sits, as a fraction from the top

@@ -124,6 +124,7 @@ export function bindInput({ canvas, stage, actions, isLocked, isPlaying }) {
     drag = null;
     stage.setPress(false);
     canvas.style.cursor = '';
+    activity(); // a long swipe still counts as "someone is here" (keeps the full frame rate)
     if (d.moved) {
       const stale = performance.now() - d.t > 90;
       const v = stale ? 0 : (-d.vx * 1000) / stage.itemPx();

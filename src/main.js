@@ -26,6 +26,19 @@ function reveal(...extra) {
 }
 const pad2 = (n) => String(n).padStart(2, '0');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const touch = matchMedia('(pointer: coarse)').matches; // a phone or tablet
+/** Set the words on a HUD button. (On phones the button shows an icon; the words are for screen readers.) */
+const setLabel = (btn, text) => {
+  const lbl = btn.querySelector('.lbl');
+  if (lbl) lbl.textContent = text;
+  else btn.textContent = text;
+};
+
+// Fullscreen: Safari on iPhone has none at all, and older iPads only the webkit-prefixed one.
+const fsEnabled = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+const fsExit = () => (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+const fsEnter = (el) => (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el);
 const LAST_KEY = 'gs64:last';
 
 const els = {
@@ -143,7 +156,7 @@ function showGame(index, dir = 1) {
     'aria-label',
     blank ? 'Open the Cartridge Forge to create a game' : playable ? `Play ${game.title}` : `${game.title} is coming soon`,
   );
-  els.flip.textContent = 'Flip';
+  setLabel(els.flip, 'Flip');
 
   // replay the slide-in, from the side the roll is moving toward
   els.info.style.setProperty('--dir', String(dir || 1));
@@ -186,7 +199,7 @@ function flip() {
   noteActivity();
   const back = stage.flip();
   sfx.flip();
-  els.flip.textContent = back ? 'Front' : 'Flip';
+  setLabel(els.flip, back ? 'Front' : 'Flip');
 }
 
 function toggleSound() {
@@ -195,7 +208,7 @@ function toggleSound() {
 }
 
 function syncSound() {
-  els.sound.textContent = sfx.muted ? 'Sound off' : 'Sound on';
+  setLabel(els.sound, sfx.muted ? 'Sound off' : 'Sound on');
   els.sound.setAttribute('aria-pressed', String(!sfx.muted));
 }
 
@@ -361,7 +374,7 @@ async function eject({ fromHistory = false } = {}) {
   state.busy = true;
   cancelEscHold();
   els.eject.style.removeProperty('--hold');
-  if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  if (fsElement()) await Promise.resolve(fsExit()).catch(() => {});
 
   body.classList.remove('crt-reveal', 'crt-on');
   body.classList.add('crt-off');
@@ -520,10 +533,19 @@ async function boot() {
   onClick(els.flip, flip);
   onClick(els.sound, toggleSound);
   onClick(els.eject, () => eject());
+  els.full.hidden = !fsEnabled(); // no point offering it where the browser cannot do it
   onClick(els.full, () => {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else els.player.requestFullscreen?.().catch(() => {});
+    if (fsElement()) fsExit()?.catch?.(() => {});
+    else fsEnter(els.player)?.catch?.(() => {});
   });
+
+  // Phones only let a page make sound after a tap. Wake the audio on the first one, so the very
+  // first click on the shelf is heard (iOS needs this to happen on touchend or click).
+  const unlockAudio = () => {
+    sfx.unlock();
+    for (const type of ['touchend', 'click', 'keydown']) window.removeEventListener(type, unlockAudio, true);
+  };
+  for (const type of ['touchend', 'click', 'keydown']) window.addEventListener(type, unlockAudio, { capture: true, passive: true });
 
   window.addEventListener('resize', layout);
   window.addEventListener('popstate', () => {
@@ -538,10 +560,19 @@ async function boot() {
     if (ev.persisted) resetLaunch();
   });
 
+  let lastDrawn = 0;
   function loop(now) {
     requestAnimationFrame(loop);
     input.pollGamepad(now);
     if (state.playing && !state.busy) return; // the game gets the GPU to itself
+    // On a phone, once nobody has touched it for a few seconds, draw 30 frames a second instead of
+    // 60 to 120. The shelf only drifts then, and the battery lasts longer. Any touch, or the
+    // shelf rolling, brings the full frame rate straight back.
+    if (touch && !state.busy && !stage.dragging && now - state.lastInput > 3000 && now - lastDrawn < 30) {
+      const rolling = Math.abs(stage.pos.v) > 0.02 || Math.abs(stage.target - stage.pos.x) > 0.002;
+      if (!rolling) return;
+    }
+    lastDrawn = now;
     attract(now);
     stage.frame(now);
     room.update(stage.tiltY.x, stage.tiltX.x);

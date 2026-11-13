@@ -108,6 +108,15 @@ Every push to the main branch redeploys. `vercel.json` only makes sure game fold
 - **Caching.** `vercel.json` caches everything under `/assets` for a year (the file names change when the content does) and the logo and room photo for a day.
 - **Keep the photo light.** The room photo is the heaviest file on the page: save it as a real WebP at quality ~80 (see `public/bg/README.txt`). The untouched original is in `source-art/` and is not deployed.
 
+## On phones and tablets
+
+- **Layout.** Portrait, landscape and small phones (down to 320 px wide) are covered. The header becomes a bigger logo plus two icon buttons; buttons, arrows and the start button are at least 44 px so a thumb hits them; the centre cartridge fills about two thirds of a narrow screen with a peek of its neighbours. The notch and rounded corners are respected, and heights follow the visible area as the browser bars come and go.
+- **Touch.** Swipe to roll, tap the centre cartridge (or Start) to play, tap a side cartridge to bring it forward. No double-tap zoom, no pull-to-refresh, no long-press menu, and no hover effects that stick after a tap.
+- **Lighter to draw.** On a touch screen the 3D scene skips anti-aliasing (a dense screen does not need it), uses fewer dust particles, drops the blur behind buttons and the moving film grain, and draws 30 frames a second after a few seconds without a touch, going back to full speed on the next one. This saves battery.
+- **Sound.** Phones only allow sound after a tap, so the first tap wakes the audio.
+- **Full screen.** The Fullscreen button is hidden where the browser cannot do it (Safari on iPhone). To play without browser bars there, use **Share → Add to Home Screen**: `public/manifest.webmanifest` and the icons in `public/icons/` make Gamestation 64 open as a full-screen app.
+- **Orientation.** A web page cannot rotate the phone. A game that needs landscape should ask the player to turn it, as Monsterbakken does.
+
 ## Controls
 
 | Action | Keyboard | Mouse / touch | Gamepad |

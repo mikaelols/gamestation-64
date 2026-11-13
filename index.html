@@ -7,6 +7,13 @@
     <meta name="description" content="A shelf of browser games. Pick a cartridge and press start." />
     <meta name="theme-color" content="#0d0b1a" />
     <meta name="color-scheme" content="dark" />
+    <!-- "Add to Home Screen" makes it a full-screen app (no browser bars), which phones need for games. -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Gamestation 64" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preload" as="image" href="/logo.webp" fetchpriority="high" />
 
@@ -155,8 +162,19 @@
       <h1 class="logo"><img id="logo-img" src="/logo.webp" alt="Gamestation 64" width="1100" height="95" decoding="async" /></h1>
       <div class="hud-right">
         <span id="counter" class="counter" aria-hidden="true"></span>
-        <button id="btn-flip" class="hud-btn" type="button" title="Flip the cartridge (F)">Flip</button>
-        <button id="btn-sound" class="hud-btn" type="button" title="Sound on/off (M)" aria-pressed="true">Sound on</button>
+        <!-- Text on wide screens, icon-only (still read by screen readers) on phones. -->
+        <button id="btn-flip" class="hud-btn" type="button" title="Flip the cartridge (F)">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5" /></svg>
+          <span class="lbl">Flip</span>
+        </button>
+        <button id="btn-sound" class="hud-btn" type="button" title="Sound on/off (M)" aria-pressed="true">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path class="spk" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+            <g class="waves"><path d="M15.5 9a4.5 4.5 0 0 1 0 6" /><path d="M18 6.5a8 8 0 0 1 0 11" /></g>
+            <g class="mute-x"><path d="M16 9.5l5 5M21 9.5l-5 5" /></g>
+          </svg>
+          <span class="lbl">Sound on</span>
+        </button>
         <button id="btn-account" class="account" type="button" hidden title="Your account and coins">
           <span id="acct-avatar"></span>
           <span class="acct-text"><small>Signed in</small><b id="acct-name">Player 1</b></span>
