@@ -1,10 +1,24 @@
 import * as THREE from 'three';
-import { drawFrontLabel, drawBackLabel, loadLabelImage, LABEL_PX, BACK_PX } from './label.js';
+import {
+  drawFrontLabel,
+  drawBackLabel,
+  paintRelief,
+  loadLabelImage,
+  LABEL_PX,
+  BACK_PX,
+  MARK_PX,
+} from './label.js';
 
 // World-unit dimensions of one cartridge (roughly 116 x 75 x 18 mm proportions).
 export const CART = { W: 2.32, H: 1.5, D: 0.36 };
 const LABEL = { W: 1.92, H: 0.98, Y0: -0.34 };
 const BACK = { W: 1.72, H: 0.74, Y0: -0.1 };
+// Bottom front: two finger grips either side of the moulded logo.
+const GRIP = { W: 0.4, H: 0.2, X: 0.86, Y: -0.585 };
+// The logo is moulded into the shell in the shell's own colour, like the raised logo on a real
+// cartridge: on the front between the grips, and on the back in the gap under the sticker.
+const MARK = { W: 1.15, FRONT_Y: -0.585, BACK_Y: -0.195 };
+const LOGO_URL = '/logo.webp';
 
 /** Shell presets. In game.json use `"shell": "gold"` or any hex colour. */
 export const SHELLS = {
@@ -124,8 +138,11 @@ function geometries() {
   const backRim = ring(bx, BACK.Y0, BACK.W, BACK.H, 0.06, 0.06, 0.024, 0.016);
 
   // --- small details ---
-  const grip = new THREE.ShapeGeometry(roundedRect(new THREE.Shape(), -0.24, -0.1, 0.48, 0.2, 0.1, 0.1), 8);
-  const plate = new THREE.ShapeGeometry(roundedRect(new THREE.Shape(), -0.3, -0.07, 0.6, 0.14, 0.03, 0.03), 4);
+  const grip = new THREE.ShapeGeometry(
+    roundedRect(new THREE.Shape(), -GRIP.W / 2, -GRIP.H / 2, GRIP.W, GRIP.H, 0.1, 0.1),
+    8,
+  );
+  const mark = new THREE.PlaneGeometry(MARK.W, (MARK.W * MARK_PX.h) / MARK_PX.w);
   const seam = new THREE.PlaneGeometry(W - 0.2, 0.014);
   const ridge = new THREE.BoxGeometry(1.9, 0.03, 0.024);
   const screw = new THREE.CircleGeometry(0.05, 20);
@@ -134,12 +151,12 @@ function geometries() {
   const hit = new THREE.BoxGeometry(W, H, D);
   const shadow = new THREE.PlaneGeometry(3.3, 0.62);
 
-  GEO = { body, label, labelRim, back, backRim, grip, plate, seam, ridge, screw, slot, pcb, hit, shadow };
+  GEO = { body, label, labelRim, back, backRim, grip, mark, seam, ridge, screw, slot, pcb, hit, shadow };
   return GEO;
 }
 
 let SHARED = null;
-function sharedMaterials() {
+function sharedMaterials(anisotropy = 4) {
   if (SHARED) return SHARED;
   // Soft elliptical drop shadow.
   const c = document.createElement('canvas');
@@ -159,11 +176,35 @@ function sharedMaterials() {
   ctx.restore();
   const shadowTex = new THREE.CanvasTexture(c);
 
+  // The moulded logo (from public/logo.webp): a mask and a normal map made from the logo, shared
+  // by every cartridge. Until the image has loaded the mark is flat and invisible; if it fails to
+  // load, it simply stays that way.
+  const canvasOf = ({ w, h }) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const markMaskCanvas = canvasOf(MARK_PX);
+  const markNormalCanvas = canvasOf(MARK_PX);
+  paintRelief(markMaskCanvas, markNormalCanvas, null);
+  const textureOf = (canvas, colorSpace) => {
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = colorSpace;
+    t.anisotropy = anisotropy;
+    return t;
+  };
+  const markMask = textureOf(markMaskCanvas, THREE.SRGBColorSpace);
+  const markNormal = textureOf(markNormalCanvas, THREE.NoColorSpace); // data, not colour
+  loadLabelImage(LOGO_URL).then((img) => {
+    if (!img) return;
+    paintRelief(markMaskCanvas, markNormalCanvas, img);
+    markMask.needsUpdate = true;
+    markNormal.needsUpdate = true;
+  });
+
   SHARED = {
     slot: new THREE.MeshStandardMaterial({ color: '#0d0d10', roughness: 0.9 }),
     pcb: new THREE.MeshStandardMaterial({ color: '#0f6b3a', roughness: 0.5 }),
     screw: new THREE.MeshStandardMaterial({ color: '#17171a', roughness: 0.35, metalness: 0.7 }),
     shadowTex,
+    markMask,
+    markNormal,
   };
   return SHARED;
 }
@@ -173,7 +214,7 @@ export class Cartridge {
     this.game = game;
     this.anisotropy = anisotropy;
     const geo = geometries();
-    const shared = sharedMaterials();
+    const shared = sharedMaterials(anisotropy);
     const spec = shellSpec(game.shell);
     this.clear = !!spec.clear;
 
@@ -212,6 +253,20 @@ export class Cartridge {
       envMapIntensity: 0.7,
     });
     this.backMat = new THREE.MeshStandardMaterial({ color: '#d6d5cf', roughness: 0.7 });
+    // The moulded logo: the shell's own material, shown only where the logo stands proud (mask)
+    // and shaded by the relief (normal map), so it reads as plastic with the logo pressed in.
+    this.markMat = this.bodyMat.clone();
+    Object.assign(this.markMat, {
+      map: shared.markMask,
+      normalMap: shared.markNormal,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    this.markMat.normalScale.set(1.9, 1.9);
+    this.markMat.needsUpdate = true;
 
     const zf = CART.D / 2;
     const add = (geometry, material, x = 0, y = 0, z = 0) => {
@@ -228,9 +283,9 @@ export class Cartridge {
     add(geo.labelRim, this.bodyMat, 0, 0, zf - 0.004);
     add(geo.label, this.labelMat, 0, 0, zf + 0.004);
     add(geo.seam, this.detailMat, 0, -0.42, zf + 0.002);
-    add(geo.grip, this.detailMat, -0.8, -0.585, zf + 0.002);
-    add(geo.grip, this.detailMat, 0.8, -0.585, zf + 0.002);
-    add(geo.plate, this.detailMat, 0, -0.585, zf + 0.002);
+    add(geo.grip, this.detailMat, -GRIP.X, GRIP.Y, zf + 0.002);
+    add(geo.grip, this.detailMat, GRIP.X, GRIP.Y, zf + 0.002);
+    add(geo.mark, this.markMat, 0, MARK.FRONT_Y, zf + 0.003).renderOrder = 2;
 
     // back (faces -z)
     const backRim = add(geo.backRim, this.bodyMat, 0, 0, -zf + 0.004);
@@ -238,6 +293,9 @@ export class Cartridge {
     const back = add(geo.back, this.backMat, 0, 0, -zf - 0.004);
     back.rotation.y = Math.PI;
     for (let i = 0; i < 5; i++) add(geo.ridge, this.bodyMat, 0, -0.62 + i * 0.085, -zf - 0.004);
+    const mark = add(geo.mark, this.markMat, 0, MARK.BACK_Y, -zf - 0.003);
+    mark.rotation.y = Math.PI;
+    mark.renderOrder = 2;
     for (const sx of [-0.98, 0.98]) {
       const sc = add(geo.screw, shared.screw, sx, 0.27, -zf - 0.002);
       sc.rotation.y = Math.PI;
@@ -321,6 +379,7 @@ export class Cartridge {
     this.bodyMat.color.copy(this.baseColor).multiplyScalar(k);
     this.detailMat.color.copy(this.darkColor).multiplyScalar(k);
     this.labelMat.color.setScalar(k);
+    this.markMat.color.copy(this.baseColor).multiplyScalar(k); // same plastic as the shell
     this.backMat.color.setScalar(this._back ? k : k * 0.84);
   }
 }

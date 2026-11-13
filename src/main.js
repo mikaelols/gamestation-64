@@ -380,6 +380,7 @@ async function boot() {
     return;
   }
 
+  if (import.meta.env.DEV) window.__stage = stage; // dev only: lets you poke at the 3D scene from the console
   syncSound();
   await ensureFonts(); // labels are drawn with these
 

@@ -113,6 +113,7 @@ Holding Esc only works for games in this project's `public/games` folder. Games 
 | --- | --- |
 | `public/games/<slug>/` | One game per folder |
 | `public/bg/` | The room photo |
+| `public/logo.webp` | The logo: shown in the header and moulded into every cartridge, front and back, in the shell's own colour. Transparent background, about 1100 px wide. Its outline and its lighter parts become the raised relief. |
 | `src/config.js` | Site name, default game, background blur, attract mode timing |
 | `src/cartridge.js` | The 3D cartridge model and shell presets |
 | `src/label.js` | Generated front and back labels |

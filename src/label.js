@@ -4,6 +4,8 @@
 
 export const LABEL_PX = { w: 1024, h: 522 };
 export const BACK_PX = { w: 1024, h: 440 };
+// The site logo moulded into the shell (front and back): size of its relief maps.
+export const MARK_PX = { w: 1100, h: 110 };
 
 const DISPLAY = '"Titan One", "Arial Black", sans-serif';
 const PIXEL = '"Silkscreen", "Courier New", monospace';
@@ -460,6 +462,112 @@ export function drawFrontLabel(canvas, game, img) {
   ctx.strokeStyle = 'rgba(0,0,0,0.3)';
   ctx.lineWidth = 6;
   ctx.strokeRect(0, 0, W, H);
+}
+
+// ---------- logo marks ----------
+
+/** Draw `logo` centred and scaled to fit inside the canvas, keeping its proportions. */
+function drawContained(ctx, logo, W, H, maxW, maxH) {
+  const s = Math.min((W * maxW) / logo.width, (H * maxH) / logo.height);
+  const w = logo.width * s;
+  const h = logo.height * s;
+  ctx.drawImage(logo, (W - w) / 2, (H - h) / 2, w, h);
+}
+
+const smoothstep = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Separable Gaussian blur of a W x H float field, in place. */
+function blurField(field, W, H, sigma) {
+  const r = Math.ceil(sigma * 3);
+  const kernel = new Float32Array(r * 2 + 1);
+  let sum = 0;
+  for (let i = -r; i <= r; i++) sum += kernel[i + r] = Math.exp(-(i * i) / (2 * sigma * sigma));
+  for (let i = 0; i < kernel.length; i++) kernel[i] /= sum;
+  const tmp = new Float32Array(field.length);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      let acc = 0;
+      for (let k = -r; k <= r; k++) acc += field[y * W + Math.min(W - 1, Math.max(0, x + k))] * kernel[k + r];
+      tmp[y * W + x] = acc;
+    }
+  }
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      let acc = 0;
+      for (let k = -r; k <= r; k++) acc += tmp[Math.min(H - 1, Math.max(0, y + k)) * W + x] * kernel[k + r];
+      field[y * W + x] = acc;
+    }
+  }
+}
+
+/**
+ * Turn the logo into a moulded relief, like the raised logo on a real cartridge shell.
+ *
+ * Paints two canvases that are used together on a decal in the shell's own colour:
+ *  - `maskCanvas`:   white, with alpha covering the raised area (and its sloped edges)
+ *  - `normalCanvas`: a tangent-space normal map of the relief, so light catches the edges
+ *
+ * Height comes from the logo itself: its silhouette stands proud of the surface, with the dark
+ * outline sitting one step lower than the silver letters and the white "64" digits.
+ * Pass `logo = null` for a flat, invisible mark (used until the image has loaded).
+ */
+export function paintRelief(maskCanvas, normalCanvas, logo, { strength = 2.6, soften = 1.1 } = {}) {
+  const W = maskCanvas.width;
+  const H = maskCanvas.height;
+  const mctx = maskCanvas.getContext('2d');
+  const nctx = normalCanvas.getContext('2d');
+  mctx.setTransform(1, 0, 0, 1, 0, 0);
+  mctx.clearRect(0, 0, W, H);
+  nctx.setTransform(1, 0, 0, 1, 0, 0);
+  nctx.fillStyle = 'rgb(128,128,255)'; // flat
+  nctx.fillRect(0, 0, W, H);
+  if (!logo) return;
+
+  const work = document.createElement('canvas');
+  work.width = W;
+  work.height = H;
+  const wctx = work.getContext('2d', { willReadFrequently: true });
+  drawContained(wctx, logo, W, H, 0.97, 0.88);
+  const px = wctx.getImageData(0, 0, W, H).data;
+
+  const n = W * H;
+  const silhouette = new Float32Array(n);
+  const height = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = px[i * 4 + 3] / 255;
+    const lum = (0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2]) / 255;
+    silhouette[i] = a;
+    height[i] = a * (0.4 + 0.6 * smoothstep(0.36, 0.6, lum)); // outline low, silver and digits high
+  }
+  blurField(silhouette, W, H, soften);
+  blurField(height, W, H, soften);
+
+  const mask = mctx.createImageData(W, H);
+  const normal = nctx.createImageData(W, H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const hx = height[y * W + Math.min(W - 1, x + 1)] - height[y * W + Math.max(0, x - 1)];
+      const hy = height[Math.min(H - 1, y + 1) * W + x] - height[Math.max(0, y - 1) * W + x];
+      // Tangent space: +x right, +y up. Canvas y runs downwards, hence the sign on ny.
+      let nx = -hx * 0.5 * strength;
+      let ny = hy * 0.5 * strength;
+      const len = Math.hypot(nx, ny, 1);
+      nx /= len;
+      ny /= len;
+      normal.data[i * 4] = (nx * 0.5 + 0.5) * 255;
+      normal.data[i * 4 + 1] = (ny * 0.5 + 0.5) * 255;
+      normal.data[i * 4 + 2] = (1 / len * 0.5 + 0.5) * 255;
+      normal.data[i * 4 + 3] = 255;
+      mask.data[i * 4] = mask.data[i * 4 + 1] = mask.data[i * 4 + 2] = 255;
+      mask.data[i * 4 + 3] = Math.min(1, silhouette[i] * 10) * 255; // include the sloped skirt
+    }
+  }
+  nctx.putImageData(normal, 0, 0);
+  mctx.putImageData(mask, 0, 0);
 }
 
 // ---------- back sticker ----------
