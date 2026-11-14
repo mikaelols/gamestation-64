@@ -10,6 +10,7 @@ import { Job } from './job.js';
 import { runLive } from './live.js';
 import { installGame } from './install.js';
 import { makePitch, makeArtwork, draftDir } from './draft.js';
+import { MODELS, PRICES } from './pricing.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tpl = (f) => fs.readFileSync(path.join(here, 'demo-template', f), 'utf8');
@@ -39,7 +40,8 @@ const fake = {
   beta: {
     messages: {
       stream(params) {
-        if (params.model === 'claude-fable-5-2') {
+        // Only the Director is given tools, so this does not depend on which model plays which role.
+        if (params.tools) {
           seen.director.push({ ...params, messages: structuredClone(params.messages) }); // the loop mutates its array
           directorTurn += 1;
           const think = [{ type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: `turn ${directorTurn}. ` } }];
@@ -129,8 +131,17 @@ const meta = await runLive(job, { env: {}, client: fake });
 assert.equal(directorTurn, 4, 'Director takes four turns: delegate, fix, playtest, finish');
 assert.equal(seen.builders.length, 6, 'five first-round builders plus one fix builder');
 assert.ok(seen.director[0].tools.some((t) => t.name === 'playtest'), 'playtest tool offered on this tier');
-assert.equal(seen.director[0].model, 'claude-fable-5-2');
-assert.equal(seen.builders[0].model, 'claude-sonnet-5-5');
+assert.equal(seen.director[0].model, MODELS.director, 'the Director role gets the Director model');
+assert.equal(seen.builders[0].model, MODELS.builder, 'the builders get the builder model');
+assert.ok(seen.builders.every((b) => !b.tools), 'builders get no tools');
+// What Claude Opus 5.5 (the Director) rejects or changes: forced tool use and switched-off or
+// budgeted thinking are a 400, and with no effort it would run at "medium".
+for (const turn of seen.director) {
+  assert.equal(turn.tool_choice, undefined, 'no forced tool_choice on the Director');
+  assert.equal(turn.thinking?.type, 'adaptive', 'adaptive thinking on the Director');
+  assert.equal(turn.output_config?.effort, 'high', 'the tier sets the Director effort explicitly');
+}
+for (const [role, model] of Object.entries(MODELS)) assert.ok(PRICES[model]?.output > 0, `${role} (${model}) has a price`);
 const fixPrompt = seen.builders[5].messages[0].content;
 assert.match(fixPrompt, /Current content of fx\.js/, 'the fix builder is shown the broken file');
 assert.match(fixPrompt, /Syntax error/, 'and the automatic check result');
@@ -144,7 +155,12 @@ assert.ok(round1.includes('createGame'), 'but the export lists are');
 assert.equal(meta.title, 'Pitch Title', 'the approved title wins over the Director');
 assert.match(JSON.stringify(seen.director[0].messages[0]), /approved cartridge pitch/);
 assert.deepEqual(meta.colors, ['#112233', '#ff00aa']);
-assert.ok(job.cost > 0 && job.usage.director && job.usage.builders, 'usage and cost are metered per role');
+assert.ok(job.usage.director.cost > 0 && job.usage.builders.cost > 0, 'usage and cost are metered per role');
+assert.equal(job.usage.director.model, MODELS.director);
+// four Director turns: 52,000 tokens in, 13,200 out, at the Director's price
+const directorPrice = PRICES[MODELS.director];
+assert.ok(Math.abs(job.usage.director.cost - (52000 * directorPrice.input + 13200 * directorPrice.output) / 1e6) < 1e-9, 'the Director is priced with its own row');
+assert.ok(Math.abs(job.cost - job.usage.director.cost - job.usage.builders.cost) < 1e-9, 'the job total is the sum of the roles');
 const installed = installGame(job, meta, root);
 assert.equal(installed.slug, 'pitch-title');
 const dest = path.join(root, 'public', 'games', 'pitch-title');
@@ -169,7 +185,7 @@ console.log(`forge live pipeline OK  (cost metered: $${job.cost.toFixed(2)} for 
     beta: {
       messages: {
         stream: (params) => {
-          assert.equal(params.model, 'claude-sonnet-5-5');
+          assert.equal(params.model, MODELS.pitch);
           assert.match(params.messages[0].content, /snail/);
           const text = 'Sure!\n```json\n' + JSON.stringify({
             title: 'Snail Drift Extremely Long Name Here', tagline: 'Slow is the new fast.', long: 'You race a snail.\n\nIt gets faster.',

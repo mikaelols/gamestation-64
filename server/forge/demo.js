@@ -5,8 +5,8 @@
 // tried for free.
 //
 // The cost meter is SIMULATED: token counts are scripted to follow a smooth run of the same tier
-// and are priced with the real price table, so the dashboard shows realistic numbers. Nothing is
-// billed.
+// and are priced with the real price table (the models in MODELS), so the dashboard shows
+// realistic numbers that sit inside the tier's estimate. Nothing is billed.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,8 +29,8 @@ export async function runDemo(job) {
   const tier = TIERS[spec.tier] || TIERS.standard;
   const sim = SIM[spec.tier] || SIM.standard;
   const log = (level, who, text) => job.emit('log', { who, level, text });
-  const fable = MODELS.director;
-  const sonnet = MODELS.builder;
+  const directorModel = MODELS.director;
+  const builderModel = MODELS.builder;
 
   const sleep = (ms) =>
     new Promise((resolve, reject) => {
@@ -68,7 +68,7 @@ export async function runDemo(job) {
 
   // ---------- director: plan ----------
   job.emit('phase', { phase: 'plan' });
-  job.emit('agent', { id: 'director', role: 'Director', model: fable, state: 'working' });
+  job.emit('agent', { id: 'director', role: 'Director', model: directorModel, state: 'working' });
   log('info', 'director', pitch ? `Reading the approved pitch for "${title}"` : 'Reading the brief');
   const thoughts = [
     pitch ? `The player approved "${title}". The artwork is printed, so title and colours are fixed. ` : `The idea: "${spec.idea.slice(0, 120)}${spec.idea.length > 120 ? '…' : ''}". `,
@@ -78,10 +78,10 @@ export async function runDemo(job) {
     'Splitting into four files so the builders never touch the same code: game, effects, sound and boot. ',
     'Contract: createGame({ canvas, audio, fx }) returns { resize, key, pointer, blur, update, draw }. ',
   ];
-  job.addUsage('director', fable, { input_tokens: 2500, output_tokens: 0 });
+  job.addUsage('director', directorModel, { input_tokens: 2500, output_tokens: 0 });
   for (const t of thoughts) {
     job.emit('notes', { text: t });
-    job.addUsage('director', fable, { output_tokens: Math.round((14000 / thoughts.length) * sim.dir) });
+    job.addUsage('director', directorModel, { output_tokens: Math.round((14000 / thoughts.length) * sim.dir) });
     await sleep(650);
   }
 
@@ -102,7 +102,7 @@ export async function runDemo(job) {
   job.emit('phase', { phase: 'delegate' });
   job.emit('plan', { files: groups.map((g) => ({ id: g.id, file: g.file, role: g.role })) });
   log('info', 'director', `Delegating ${groups.length} files to Sonnet builders (demo: scripted)`);
-  for (const g of groups) job.emit('agent', { id: g.id, role: g.role, file: g.file, model: sonnet, state: 'queued', chars: 0 });
+  for (const g of groups) job.emit('agent', { id: g.id, role: g.role, file: g.file, model: builderModel, state: 'queued', chars: 0 });
   await sleep(900);
 
   // ---------- builders ----------
@@ -115,12 +115,15 @@ export async function runDemo(job) {
     const total = sources.reduce((n, [, s]) => n + s.length, 0);
     await sleep(300 * i);
     job.emit('agent', { id: g.id, role: g.role, file: g.file, state: 'working', chars: 0 });
-    job.addUsage('builders', sonnet, { input_tokens: 5000 });
-    const outTokens = Math.max(12000, (total / 4) * 2.5) * sim.build * (g.files.length > 1 ? 1.3 : 1);
+    job.addUsage('builders', builderModel, { input_tokens: 5000 });
+    // What one builder writes in a smooth run: its file, the thinking around it and its share of
+    // the tier's fix-round rewrites. The floor keeps the builders' simulated bill inside the
+    // tier's estimate (TIERS[tier].split.builders); test-demo.mjs checks it.
+    const outTokens = Math.max(17000, (total / 4) * 2.5) * sim.build * (g.files.length > 1 ? 1.3 : 1);
     const steps = 14 + Math.floor(Math.random() * 6);
     for (let s = 1; s <= steps; s++) {
       await sleep(260 + Math.random() * 260);
-      job.addUsage('builders', sonnet, { output_tokens: Math.round(outTokens / steps) });
+      job.addUsage('builders', builderModel, { output_tokens: Math.round(outTokens / steps) });
       job.emit('agent', { id: g.id, role: g.role, file: g.file, state: 'working', chars: Math.round((total * s) / steps) });
     }
     for (const [f, src] of sources) fs.writeFileSync(path.join(job.gameDir, f), src);
@@ -137,7 +140,7 @@ export async function runDemo(job) {
   const check = checkProject(job.gameDir);
   if (!check.ok) throw new Error(`Static check failed: ${check.problems.map((p) => `${p.file}: ${p.message}`).join('; ')}`);
   log('info', 'director', `Static check passed (${Object.keys(check.files).length} modules)`);
-  job.addUsage('director', fable, { input_tokens: 2000, cache_creation_input_tokens: 15000, output_tokens: Math.round(4000 * sim.review) });
+  job.addUsage('director', directorModel, { input_tokens: 2000, cache_creation_input_tokens: 15000, output_tokens: Math.round(4000 * sim.review) });
 
   if (tier.playtest) {
     job.emit('phase', { phase: 'playtest' });
@@ -147,7 +150,7 @@ export async function runDemo(job) {
     else if (report.errors?.length) log('warn', 'playtest', `${report.errors.length} error(s): ${report.errors[0]}`);
     else log('info', 'playtest', `No errors. Canvas is drawing${report.animated ? ' and animating' : ''}.`);
     if (report.errors?.length) throw new Error(`Playtest found errors: ${report.errors.slice(0, 3).join(' | ')}`);
-    job.addUsage('director', fable, { cache_read_input_tokens: 19000, input_tokens: 1500, output_tokens: Math.round(1500 * sim.review) });
+    job.addUsage('director', directorModel, { cache_read_input_tokens: 19000, input_tokens: 1500, output_tokens: Math.round(1500 * sim.review) });
   }
 
   // ---------- press ----------
@@ -155,7 +158,7 @@ export async function runDemo(job) {
   const sentence = (spec.idea.split(/[.!?\n]/)[0] || spec.idea).trim();
   const controls = pitch?.controls || ['Arrows or WASD to move', touch ? 'drag to steer' : '', has('pause') ? 'P pauses' : ''].filter(Boolean).join(', ') + '.';
   const shell = spec.shell && spec.shell !== 'auto' ? spec.shell : SHELL_NAMES[hash(title) % SHELL_NAMES.length];
-  job.addUsage('director', fable, { cache_read_input_tokens: 22000, input_tokens: 1000, output_tokens: Math.round(2500 * sim.review) });
+  job.addUsage('director', directorModel, { cache_read_input_tokens: 22000, input_tokens: 1000, output_tokens: Math.round(2500 * sim.review) });
   await sleep(900);
   job.emit('agent', { id: 'director', role: 'Director', state: 'done' });
   return {

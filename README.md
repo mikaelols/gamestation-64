@@ -27,7 +27,7 @@ While `npm run dev` is running, the shelf reloads whenever you add or edit a gam
 
 ### Or let Claude build one
 
-On the local dev server the last cartridge is empty. Press start on it to open the **Cartridge Forge**: describe a game, pick options, and a Fable director with Sonnet builders makes it. It works without an API key in a free demo mode. See [docs/FORGE.md](docs/FORGE.md) for setup, how it works and what it costs, and [docs/PRICING.md](docs/PRICING.md) for the plan to charge for it.
+On the local dev server the last cartridge is empty. Press start on it to open the **Cartridge Forge**: describe a game, pick options, and an Opus director with Sonnet builders makes it. It works without an API key in a free demo mode. See [docs/FORGE.md](docs/FORGE.md) for setup, how it works and what it costs, and [docs/PRICING.md](docs/PRICING.md) for the plan to charge for it.
 
 ### Game folders must use relative paths
 

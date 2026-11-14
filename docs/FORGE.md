@@ -1,6 +1,6 @@
 # Cartridge Forge
 
-The empty cartridge at the end of the shelf opens a game-creation dashboard. You describe a game and pick some options. A **Director** (Claude Fable 5.2) designs it and delegates the code to several **Builders** (Claude Sonnet 5.5). When the game is ready it appears on the shelf as a new cartridge.
+The empty cartridge at the end of the shelf opens a game-creation dashboard. You describe a game and pick some options. A **Director** (Claude Opus 5.5) designs it and delegates the code to several **Builders** (Claude Sonnet 5.5). When the game is ready it appears on the shelf as a new cartridge.
 
 It runs only on the local dev server (`npm run dev`). The API key stays on the server side and the deployed site never shows the empty cartridge.
 
@@ -71,7 +71,7 @@ The dashboard runs on **coins**, the credit system from [PRICING.md](PRICING.md)
 ## How a game gets made
 
 ```
- dashboard ──POST /api/forge/jobs──▶  Director (Fable 5.2)
+ dashboard ──POST /api/forge/jobs──▶  Director (Opus 5.5)
      ▲                                   │ thinks: core loop, controls, look, difficulty
      │  Server-Sent Events               │ writes the design contract (exact exports and data shapes)
      │  (phases, notes, logs,            ▼
@@ -115,17 +115,17 @@ The spending cap is enforced: the job stops with a clear message when the metere
 * They cover the Claude API, Managed Agents and the Agent SDK. **They do not cover Claude Code** or extra usage in the Claude apps, and they do not touch your plan's own usage limits.
 * They **expire at the end of each billing cycle** and do not roll over. When they run out, API requests stop until the next cycle (or until you buy credits).
 
-Prices used (per million tokens, input / output): Fable 5.2 $8 / $40, Sonnet 5.5 $2 / $10. Cache reads cost 5% (Sonnet) and 2.5% (Fable) of the input price.
+Prices used (per million tokens, input / output): Opus 5.5 $4 / $20, Sonnet 5.5 $2 / $10. Cache reads cost 5% of the input price on both. The Director ran on Fable 5.2 ($8 / $40) until 14 November 2026. Its share in the figures below was halved for the switch, on the assumption that Opus uses about as many tokens as Fable did.
 
 ### Per-game estimate
 
-The Director is the expensive part (long reasoning, billed as output at $40/M); the builders are cheap. These figures come from token estimates, **not from a measured live run** (building this needed no API key). Treat them as planning numbers and replace them with the real figure the dashboard shows after your first build. For what to charge players for a game, and the more conservative numbers that include failed builds, see [PRICING.md](PRICING.md).
+The Director thinks at length, and its thinking is billed as output at $20/M, twice the builders' rate. It is about 40% of a game; the builders write most of the tokens. These figures come from token estimates, **not from a measured live run** (building this needed no API key). Treat them as planning numbers and replace them with the real figure the dashboard shows after your first build. For what to charge players for a game, and the more conservative numbers that include failed builds, see [PRICING.md](PRICING.md).
 
 | Quality | Director | Builders | One game | Games per $100 (Max) | Games per $200 (Ultra) |
 | --- | --- | --- | --- | --- | --- |
-| Quick sketch | about $0.45 | about $0.25 | **$0.5 to $1.3** (typical $0.8) | about 125 (77 to 200) | about 250 (154 to 400) |
-| Arcade standard | about $1.00 | about $0.70 | **$1.5 to $3.5** (typical $2.3) | about 43 (29 to 67) | about 87 (57 to 133) |
-| Polished release | about $2.20 | about $1.60 | **$4 to $9** (typical $5.5) | about 18 (11 to 25) | about 36 (22 to 50) |
+| Quick sketch | about $0.23 | about $0.25 | **$0.35 to $0.90** (typical $0.6) | about 165 (111 to 286) | about 330 (222 to 571) |
+| Arcade standard | about $0.50 | about $0.70 | **$1.1 to $2.5** (typical $1.7) | about 59 (40 to 91) | about 118 (80 to 182) |
+| Polished release | about $1.10 | about $1.60 | **$3 to $6.5** (typical $4.0) | about 25 (15 to 33) | about 50 (31 to 67) |
 
 The preview step adds about $0.01 for the pitch and $0.05 to $0.20 for the label artwork. **The artwork is billed by OpenAI, not by Anthropic, so it does not come out of your Max credits** and the credits bar leaves it out. Pay for it with your own OpenAI account.
 
@@ -133,19 +133,19 @@ How the typical Standard game adds up:
 
 | Step | Model | Tokens (approx.) | Cost |
 | --- | --- | --- | --- |
-| Director: plan and delegate (reasoning, design doc, task list) | Fable 5.2 | 2.5k in, 12k out | $0.50 |
+| Director: plan and delegate (reasoning, design doc, task list) | Opus 5.5 | 2.5k in, 12k out | $0.25 |
 | 4 builders, one file each (about 400 lines) | Sonnet 5.5 | 5k in, 10k out each | $0.44 |
-| Director: read results, call playtest | Fable 5.2 | 14k in (cache write), 2k out | $0.22 |
+| Director: read results, call playtest | Opus 5.5 | 14k in (cache write), 2k out | $0.11 |
 | 1 fix round, 2 files | Sonnet 5.5 | 11k in, 10k out each | $0.24 |
-| Director: fix brief, then sign-off | Fable 5.2 | 3k in, 4.5k out | $0.22 |
-| **Total** | | | **about $1.6 when everything goes smoothly, about $2.3 typical** (longer reasoning, a retry) |
+| Director: fix brief, then sign-off | Opus 5.5 | 3k in, 4.5k out | $0.11 |
+| **Total** | | | **about $1.15 when everything goes smoothly, about $1.7 typical** (longer reasoning, a retry) |
 
 What moves the number:
 
-* **Reasoning on the Director.** Fable 5.2 always thinks; its thinking is billed as output. Effort `high` can double a turn. The Quick sketch tier uses `medium`.
+* **Reasoning on the Director.** Opus 5.5 always thinks; its thinking is billed as output. Effort `high` can double a turn. The Quick sketch tier uses `medium`.
 * **Fix rounds.** Every failed playtest costs a Director turn plus builder rewrites. Vague ideas and big ideas cause more of them.
 * **Game size.** More files and more lines mean more builder output.
-* **A cheaper Director.** In `server/forge/pricing.js`, `MODELS.director = 'claude-opus-5-5'` ($4 / $20) roughly halves the Director's share, at some loss in design quality.
+* **A stronger Director.** In `server/forge/pricing.js`, `MODELS.director = 'claude-fable-5-2'` ($8 / $40) doubles the Director's share: a typical Standard game goes from about $1.7 back to about $2.3. Whether its designs are better is not measured yet; the baseline in [QUALITY.md](QUALITY.md) builds the same ideas with both. When you change the model, also scale `split.director` and `usd` in the tiers of that file (they are typed-in estimates), then run `npm test`.
 * **Rate limits.** A freshly linked organisation starts at a low usage tier. Six parallel builders can hit it; the SDK retries, so the build slows down rather than fails.
 
 Credits are shared by every key in the linked organisation. To keep other projects away from the forge's budget, give it its own workspace with a spend limit.
@@ -171,10 +171,11 @@ Credits are shared by every key in the linked organisation. To keep other projec
 | `server/forge/shell.js` | The `index.html` every game gets |
 | `server/forge/install.js` | Moves a finished game onto the shelf |
 | `server/forge/pricing.js`, `options.js` | Models, prices, tiers, dashboard options |
-| `server/forge/test-live.mjs` | `npm run test:forge`: runs the live pipeline against a scripted fake client, free |
+| `server/forge/test-live.mjs`, `test-demo.mjs` | `npm run test:forge`: runs the live pipeline against a scripted fake client, and demo mode once per tier to check that its simulated bill sits inside the tier's estimate. Free |
 
 ## Known limits of this concept
 
+* **Game quality.** Games are procedural canvas games written by builders who cannot run them, and the playtest is a smoke test. [QUALITY.md](QUALITY.md) is the plan to change that: an engine and a kit, playbooks, a defined agent roster, an art and sound pipeline, real QA and an eval set.
 * The live path has been tested against scripted stand-ins for the Claude and OpenAI APIs, not against the real ones. The first live run is the real test; expect to tune prompts. The OpenAI image models change names often (this was written against `gpt-image-2.5-flare`), which is why model, size and extra options are settings. OpenAI may also require your organisation to be verified before it serves its newest image models.
 * OpenAI bills image models by token, so the artwork price is a range (about $0.05 to $0.20 a picture), not a fixed fee. The forge uses the token usage the API reports when it gives one.
 * Local only. A hosted version would need an authenticated backend, per-user budgets and a place to store games (the shelf is built from files at build time).

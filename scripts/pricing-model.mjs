@@ -39,7 +39,7 @@ export function cogs(tierKey, { director = 1, art = ART.typical, pitch = 1 } = {
     build,
     typical,
     typicalLoaded: typical * (1 + A.failureOverhead), // what a game really costs once refunded failures are spread over it
-    high: (pitchUsd * pitch + ART.usd[1] + waste(ART.usd[1]) + t.usd[1] * (director === 1 ? 1 : 0.8)) * (1 + A.failureOverhead),
+    high: (pitchUsd * pitch + ART.usd[1] + waste(ART.usd[1]) + t.split.director[1] * director + t.split.builders[1]) * (1 + A.failureOverhead),
     ceiling: pitchUsd + ART.usd[1] + t.budgetUsd, // the hard stop: the job aborts at the spending cap
   };
 }
@@ -218,9 +218,15 @@ sections.levers = table(
   }),
 );
 
+// What a model is used for: its roles, or the note on its price row when no role uses it.
+const usedFor = (m) => {
+  const roles = [m === MODELS.director ? 'Director' : '', m === MODELS.builder ? 'Builders' : '', m === MODELS.pitch ? 'pitch' : ''].filter(Boolean);
+  if (!roles.length) return PRICES[m].note || 'Not used';
+  return roles.length > 1 ? `${roles.slice(0, -1).join(', ')} and ${roles.at(-1)}` : roles[0];
+};
 sections.prices_list = table(
   ['Model', 'Input $/M', 'Output $/M', 'Cache read $/M', 'Used for'],
-  Object.entries(PRICES).map(([m, p]) => [m, p.input, p.output, p.cacheRead, m === MODELS.director ? 'Director' : [m === MODELS.builder ? 'Builders' : '', m === MODELS.pitch ? 'pitch' : ''].filter(Boolean).join(' and ')]),
+  Object.entries(PRICES).map(([m, p]) => [m, p.input, p.output, p.cacheRead, usedFor(m)]),
 );
 
 // ---------- output ----------

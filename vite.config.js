@@ -28,7 +28,7 @@ const BLANK_GAME = {
   slug: 'new-cartridge',
   title: 'Empty Cartridge',
   tagline: 'Describe a game. Claude builds it. It lands on the shelf.',
-  description: 'A blank cartridge, waiting for an idea. Press start to open the Cartridge Forge: tell it what game you want, pick the extras, and a Fable director with a team of Sonnet builders will make it.',
+  description: 'A blank cartridge, waiting for an idea. Press start to open the Cartridge Forge: tell it what game you want, pick the extras, and an Opus director with a team of Sonnet builders will make it.',
   genre: 'Create',
   players: '',
   year: '',

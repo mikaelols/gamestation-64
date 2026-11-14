@@ -1,6 +1,8 @@
-// The real pipeline: one Director agent (Claude Fable 5.2) plans, designs and delegates; several
+// The real pipeline: one Director agent (Claude Opus 5.5) plans, designs and delegates; several
 // Builder agents (Claude Sonnet 5.5) write one file each, in parallel; the Director reviews, asks for
-// a browser playtest, orders fixes and finally signs off the cartridge.
+// a browser playtest, orders fixes and finally signs off the cartridge. The models are set in
+// pricing.js (MODELS). The Director's request keeps to what Opus 5.5 and Fable 5.2 both accept:
+// adaptive thinking, an explicit effort, and no forced tool_choice.
 import fs from 'node:fs';
 import path from 'node:path';
 import { MODELS, TIERS } from './pricing.js';

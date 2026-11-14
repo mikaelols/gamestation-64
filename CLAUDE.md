@@ -1,12 +1,16 @@
 # Gamestation 64
 
-A 3D shelf of browser-game cartridges (Vite + three.js). See `README.md` for adding games and `docs/FORGE.md` for the Cartridge Forge: the empty cartridge that has Claude build a game from an idea (Fable 5.2 Director, Sonnet 5.5 builders, OpenAI label artwork). The forge is dev-server only.
+A 3D shelf of browser-game cartridges (Vite + three.js). See `README.md` for adding games and `docs/FORGE.md` for the Cartridge Forge: the empty cartridge that has Claude build a game from an idea (Opus 5.5 Director, Sonnet 5.5 builders, OpenAI label artwork). The forge is dev-server only.
 
 ```bash
 npm run dev            # the shelf and the forge (demo mode without an API key)
 npm run test:forge     # offline test of the forge pipeline, free
 npm run pricing:check  # fails if docs/PRICING.md is out of date
 ```
+
+## Raising game quality
+
+`docs/QUALITY.md` is the plan for making the forge's games good: the game kit and templates, playbooks, the agent roster, the art and sound pipeline, QA and the eval set. Read it before changing the build pipeline (`server/forge/live.js`, `prompts.js`), follow its phase order, and update it (and its History table) when a phase lands or a decision changes. Judge pipeline changes on the eval set, not on one game.
 
 ## Keep the pricing and credit plan current
 

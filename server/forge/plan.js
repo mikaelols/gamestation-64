@@ -2,14 +2,15 @@
 // pricing and credit plan (docs/PRICING.md) talks about. The cost side lives in pricing.js (models,
 // prices, tiers); `npm run pricing` combines the two into the tables in the plan.
 //
-// Nothing here is wired into the dashboard yet. It is the plan, in code.
+// The local wallet and the slot machine read these numbers (wallet.js, slots.js); payments are
+// simulated. For everything else it is the plan, in code.
 //
 // Keep this file and docs/PRICING.md in step: change a number here, run `npm run pricing -- --write`,
 // then re-read the prose around the tables.
 
 export const PLAN = {
-  version: 4,
-  updated: '2026-11-13',
+  version: 8,
+  updated: '2026-11-14',
 
   // One "Coin" buys a slice of a build. Players never see dollars per build, only coins.
   coinName: 'Coins',
@@ -73,7 +74,9 @@ export const PLAN = {
 
   // Cost levers worth pulling if margins are thin. The script shows what they would do.
   levers: {
-    directorFactor: 0.5, // Director on Claude Opus 5.5 ($4/$20) instead of Fable 5.2 ($8/$40)
+    // Multiplies the Director's share. 1 since version 8: that lever is pulled, the Director runs
+    // on Claude Opus 5.5 ($4/$20). 2 would price a Fable 5.2 Director ($8/$40) again.
+    directorFactor: 1,
     artUsd: 0.05, // artwork at low quality
     pitchFactor: 0.15, // pitch written by Haiku 5.5 instead of Sonnet 5.5
   },

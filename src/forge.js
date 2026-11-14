@@ -1,7 +1,7 @@
 // The Cartridge Forge dashboard: opened by the empty cartridge.
 //
 //   form view   -> the player describes a game and picks options
-//   build view  -> live progress while a Fable "Director" plans and Sonnet "builders" write the code
+//   build view  -> live progress while the "Director" (Opus) plans and Sonnet "builders" write the code
 //   done view   -> the new cartridge is on the shelf; insert it
 //
 // The backend lives in server/forge/ (dev server only). Progress arrives as Server-Sent Events.
@@ -23,7 +23,11 @@ const PHASES = [
 const PHASE_INDEX = { plan: 0, delegate: 1, build: 1, review: 2, playtest: 3, press: 4, done: 5 };
 const money = (n) => `$${(n || 0).toFixed(2)}`;
 const coinText = (n) => `${n} coin${n === 1 ? '' : 's'}`;
-const short = (model) => (/fable/.test(model) ? 'Fable 5.2' : /sonnet/.test(model) ? 'Sonnet 5.5' : model || '');
+/** 'claude-opus-5-5' -> 'Opus 5.5'. Read from the id, so a model change needs no edit here. */
+const short = (model) => {
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?=-|$)/.exec(model || '');
+  return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}` : model || '';
+};
 
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
