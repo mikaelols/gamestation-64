@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "encoding": {
+    "maxElevationM": 6400,
+    "maxDepthM": 8000,
+    "coastRangeKm": 100,
+    "lakeSurfaceElevation": true,
+    "riverRangeKm": 40,
+    "borderRangeKm": 40
+  },
+  "sets": {
+    "8k": {
+      "width": 8192,
+      "height": 4096,
+      "color": "color_8k.jpg",
+      "elevation": "height_8k.png",
+      "coast": "coast_8k.png",
+      "rivers": "rivers_8k.png",
+      "borders": "borders_8k.png"
+    },
+    "4k": {
+      "width": 4096,
+      "height": 2048,
+      "color": "color_4k.jpg",
+      "elevation": "height_4k.png",
+      "coast": "coast_4k.png",
+      "rivers": "rivers_4k.png",
+      "borders": "borders_4k.png"
+    }
+  },
+  "landmask": "landmask_4k.png",
+  "miniColor": "color_2k.jpg"
+}

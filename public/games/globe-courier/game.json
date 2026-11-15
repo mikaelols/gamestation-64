@@ -1,0 +1,12 @@
+{
+  "title": "Globe Courier",
+  "tagline": "Fly the cargo plane. Remember the manifest. Find the city.",
+  "description": "Take off from a carrier in the open ocean, memorise which crate goes to which unmarked city, then fly the globe and drop each one where you think it belongs. No labels, no markers: just coastlines, mountains and what you know. Score by how close you land, then fly home.",
+  "genre": "Flying",
+  "players": "1",
+  "year": 2026,
+  "controls": "A / D or arrows to turn. W / S to boost or slow. Mouse wheel to zoom. Space opens the drop bay: 1-6 picks a crate, click to drop it. L lands, P pauses.",
+  "shell": "clear-blue",
+  "colors": ["#1fb5c9", "#ffb238"],
+  "badge": "New"
+}
