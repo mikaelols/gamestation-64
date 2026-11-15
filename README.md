@@ -27,7 +27,7 @@ While `npm run dev` is running, the shelf reloads whenever you add or edit a gam
 
 ### Or let Claude build one
 
-On the local dev server the last cartridge is empty. Press start on it to open the **Cartridge Forge**: describe a game, pick options, and an Opus director with Sonnet builders makes it. It works without an API key in a free demo mode. See [docs/FORGE.md](docs/FORGE.md) for setup, how it works and what it costs, and [docs/PRICING.md](docs/PRICING.md) for the plan to charge for it.
+On the local dev server the last cartridge is empty. Press start on it to open the **Cartridge Forge**: describe a game, pick options, and an Opus game director and a Sonnet engineer make it, on a small game kit with Phaser 4 under it. It works without an API key in a free demo mode. See [docs/FORGE.md](docs/FORGE.md) for setup, how it works and what it costs, and [docs/PRICING.md](docs/PRICING.md) for the plan to charge for it.
 
 ### Game folders must use relative paths
 
@@ -67,6 +67,7 @@ Only `title` is required.
 | `order` | Position on the shelf, lowest first. Games without it come last, alphabetically. |
 | `status` | `"coming-soon"` shows the cart but blocks launching. A folder with no `index.html` is treated the same way. |
 | `labelStyle` | `"prototype"` gives a dev cartridge with a handwritten name. |
+| `style` | The look: `Retro pixel`, `Neon vector`, `Cute cartoon`, `Minimal flat` or `Hand-drawn`. The Cartridge Forge sets it on the games it makes and lists games of the same look as examples on its form. |
 | `url` | Launch this address instead of the folder's `index.html`, for a game hosted elsewhere. |
 | `launch` | `"navigate"` opens the game as a full page instead of inside the shelf. Use it for games that refuse to run in a frame. |
 
@@ -75,6 +76,30 @@ Folders starting with `_` or `.` are ignored, which is handy for drafts.
 ### Label art
 
 Add `label.png`, `label.jpg` or `label.webp` to the game folder. The label area is 1024 × 522 pixels; other sizes are cropped to fill. Without a file, a label is generated from the title, colours, genre and player count.
+
+**Shiny parts.** Add `label-mask.png` (or `.jpg`, `.webp`) next to it, the same size as the label. Paint white where the label should be shiny, like foil, and black where it should stay matte; grey is in between. The shiny parts get a rainbow shimmer that moves as the cartridge tilts, and a glint that sweeps across now and then.
+
+**Upload from the shelf.** The gear in the top right opens Settings. Pick a game, then choose a front label and a shine mask. They are kept in your browser only (so you see them, nobody else does) and **Reset** goes back to the folder's files. To give every visitor the same art, use the two files above.
+
+### Achievements
+
+The star next to **Press start** opens the achievements of the game that is selected. Each game has its own; the shelf has none of its own. A game with none yet says so, and the star is hidden on the empty cartridge.
+
+A game lists its achievements in `game.json`:
+
+```json
+"achievements": [
+  { "id": "long-jump", "title": "Long jump", "description": "Fly 200 m." }
+]
+```
+
+and awards one while it is played by posting a message to the page that embeds it:
+
+```js
+parent.postMessage({ type: 'gs64:achievement', id: 'long-jump' }, '*');
+```
+
+The `id` only has to be unique inside that game, and sending it again does nothing. A game can also send `title` and `description` for an achievement it did not list. What a player has earned is kept in their browser. Games that open as a full page (`"launch": "navigate"`) cannot report them.
 
 ## The room background
 
@@ -115,7 +140,7 @@ Every push to the main branch redeploys. `vercel.json` only makes sure game fold
 - **Lighter to draw.** On a touch screen the 3D scene skips anti-aliasing (a dense screen does not need it), uses fewer dust particles, drops the blur behind buttons and the moving film grain, and draws 30 frames a second after a few seconds without a touch, going back to full speed on the next one. This saves battery.
 - **Sound.** Phones only allow sound after a tap, so the first tap wakes the audio.
 - **Full screen.** The Fullscreen button is hidden where the browser cannot do it (Safari on iPhone). To play without browser bars there, use **Share → Add to Home Screen**: `public/manifest.webmanifest` and the icons in `public/icons/` make Gamestation 64 open as a full-screen app.
-- **Orientation.** A web page cannot rotate the phone. A game that needs landscape should ask the player to turn it, as Monsterbakken does.
+- **Orientation.** A web page cannot rotate the phone, so a game should work in both portrait and landscape, as Vikersund GP does (it widens its camera and lifts its panels above the thumb controls in portrait). If a game truly needs landscape, it should ask the player to turn the phone.
 
 ## Controls
 

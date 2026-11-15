@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "style": { "art": "pixel", "note": "Placeholders drawn by the kit until real art is made." },
+  "assets": [
+    {
+      "id": "hero", "kind": "character", "size": [16, 16], "anchor": [0.5, 0.875],
+      "directions": 2, "mirror": true,
+      "animations": { "idle": { "frames": 2, "fps": 3, "loop": true }, "walk": { "frames": 4, "fps": 10, "loop": true }, "jump": { "frames": 2, "fps": 6, "loop": true } },
+      "placeholder": { "shape": "blob", "color": "#5ee0ff", "accent": "#12213a" }
+    },
+    {
+      "id": "star", "kind": "pickup", "size": [12, 12],
+      "animations": { "twinkle": { "frames": 4, "fps": 6, "loop": true } },
+      "placeholder": { "shape": "star", "color": "#ffe066" }
+    },
+    {
+      "id": "walker", "kind": "character", "size": [16, 16], "anchor": [0.5, 0.875],
+      "directions": 2, "mirror": true,
+      "animations": { "idle": { "frames": 2, "fps": 3, "loop": true }, "walk": { "frames": 4, "fps": 6, "loop": true } },
+      "placeholder": { "shape": "blob", "color": "#ff5d5d", "accent": "#3a0d16" }
+    },
+    { "id": "spikes", "kind": "prop", "size": [16, 8], "anchor": [0, 1], "placeholder": { "shape": "spike", "color": "#e8e8f4" } },
+    {
+      "id": "flag", "kind": "prop", "size": [16, 32], "anchor": [0.2, 1],
+      "animations": { "wave": { "frames": 2, "fps": 4, "loop": true } },
+      "placeholder": { "shape": "flag", "color": "#ffd23f", "accent": "#e8e8f4" }
+    },
+    { "id": "ground", "kind": "tile", "size": [16, 16], "anchor": [0, 0], "variants": 2, "placeholder": { "shape": "tile", "color": "#3c9d6f" } },
+    { "id": "dirt", "kind": "tile", "size": [16, 16], "anchor": [0, 0], "variants": 2, "placeholder": { "shape": "tile", "color": "#59406b" } },
+    { "id": "ledge", "kind": "tile", "size": [16, 6], "anchor": [0, 0], "placeholder": { "shape": "box", "color": "#d9a066" } },
+    { "id": "hill", "kind": "background", "size": [144, 80], "anchor": [0.5, 0.9], "placeholder": { "shape": "cloud", "color": "#352a6b" } },
+    { "id": "backdrop", "kind": "background", "size": [320, 180], "placeholder": { "shape": "backdrop", "color": "#1d2152", "accent": "#6a4f9e" } }
+  ]
+}

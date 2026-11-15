@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "style": { "art": "pixel", "note": "Placeholders drawn by the kit until real art is made." },
+  "assets": [
+    {
+      "id": "hero", "kind": "character", "size": [16, 16], "anchor": [0.5, 0.9],
+      "directions": 8, "mirror": true,
+      "animations": { "idle": { "frames": 2, "fps": 3, "loop": true }, "walk": { "frames": 4, "fps": 10, "loop": true } },
+      "placeholder": { "shape": "blob", "color": "#ffd23f", "accent": "#1b1f3b" }
+    },
+    {
+      "id": "spark", "kind": "pickup", "size": [10, 10],
+      "animations": { "spin": { "frames": 4, "fps": 8, "loop": true } },
+      "placeholder": { "shape": "gem", "color": "#4ee1ff" }
+    },
+    {
+      "id": "drone", "kind": "prop", "size": [14, 14],
+      "animations": { "hover": { "frames": 4, "fps": 6, "loop": true } },
+      "placeholder": { "shape": "ball", "color": "#ff4d6d" }
+    },
+    {
+      "id": "backdrop", "kind": "background", "size": [320, 180],
+      "placeholder": { "shape": "backdrop", "color": "#1c2350", "accent": "#0e1228" }
+    }
+  ]
+}

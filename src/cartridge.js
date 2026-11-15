@@ -21,6 +21,66 @@ const GRIP = { W: 0.4, H: 0.2, X: 0.86, Y: -0.585 };
 const MARK = { W: 1.15, FRONT_Y: -0.585, BACK_Y: -0.195 };
 const LOGO_URL = '/logo.webp';
 
+/**
+ * Paint the shine mask picture into the packed texture the label material reads.
+ * Shiny = how white and how opaque a pixel is. Outside the shine the label keeps its normal
+ * satin finish (roughness 0.5, no metal), so a label with no mask looks exactly as before.
+ */
+function paintShineMask(canvas, img) {
+  const W = canvas.width;
+  const H = canvas.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+  // cover, like the label itself: other sizes are cropped to fill
+  const s = Math.max(W / img.width, H / img.height);
+  ctx.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 2, img.width * s, img.height * s);
+  const px = ctx.getImageData(0, 0, W, H);
+  const d = px.data;
+  for (let i = 0; i < d.length; i += 4) {
+    // The picture was drawn over black, so transparent areas are already black.
+    const m = (d[i] * 0.2126 + d[i + 1] * 0.7152 + d[i + 2] * 0.0722) / 255;
+    d[i] = Math.round(m * 255); // how much foil
+    d[i + 1] = Math.round(128 - m * 108); // roughness: 0.5 matte -> ~0.08 mirror
+    d[i + 2] = 0;
+    d[i + 3] = 255;
+  }
+  ctx.putImageData(px, 0, 0);
+}
+
+/** Seconds, for the glint that sweeps over a shiny label. Moved on by the stage every frame. */
+const SHINE_TIME = { value: 0 };
+export function tickShine(seconds) {
+  SHINE_TIME.value = seconds;
+}
+
+/** Adds the foil finish to the label's material, wherever the shine mask (its red channel) says. */
+function shineShader(shader, maskTexture) {
+  shader.uniforms.uShineMap = { value: maskTexture };
+  shader.uniforms.uShineTime = SHINE_TIME;
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', `#include <common>
+uniform sampler2D uShineMap;
+uniform float uShineTime;`)
+    .replace(
+      '#include <opaque_fragment>',
+      `float shine = texture2D(uShineMap, vMapUv).r;
+if (shine > 0.002) {
+  // rainbow that slides with the viewing angle (so it moves as the cartridge tilts) and across the label
+  float tilt = dot(normalize(normal), normalize(vViewPosition));
+  float hue = tilt * 16.0 + vMapUv.x * 1.4 + vMapUv.y * 0.8 + uShineTime * 0.05;
+  vec3 rainbow = 0.5 + 0.5 * cos(6.28318 * (hue + vec3(0.0, 0.33, 0.67)));
+  // a bright glint sweeping diagonally every few seconds
+  float sweep = fract(vMapUv.x * 0.7 + vMapUv.y * 0.45 - uShineTime * 0.16);
+  float glint = smoothstep(0.0, 0.05, sweep) * smoothstep(0.2, 0.05, sweep);
+  vec3 foil = outgoingLight * (0.75 + 0.6 * rainbow) + (rainbow * 0.16 + glint * 0.7) * diffuse;
+  outgoingLight = mix(outgoingLight, foil, shine);
+}
+#include <opaque_fragment>`,
+    );
+}
+
 /** Shell presets. In game.json use `"shell": "gold"` or any hex colour. */
 export const SHELLS = {
   grey: { color: '#7b7d84' },
@@ -361,16 +421,67 @@ export class Cartridge {
         this._front.needsUpdate = true;
       });
     }
+    if (this.game.labelMask) this.setMask(this.game.labelMask);
   }
 
-  /** Swap in new label artwork (a URL) after the cartridge exists. Used by the forge preview. */
+  /**
+   * Swap in new label artwork (a URL) after the cartridge exists. Used by the forge preview and
+   * by the settings panel. An empty URL goes back to the label the shelf draws itself.
+   */
   setLabel(url) {
-    this.game.label = url;
+    this.game.label = url || '';
     if (!this._front) return;
+    if (!url) {
+      drawFrontLabel(this._frontCanvas, this.game, null);
+      this._front.needsUpdate = true;
+      return;
+    }
     loadLabelImage(url).then((img) => {
-      if (!img) return;
+      if (!img || this.game.label !== url) return;
       drawFrontLabel(this._frontCanvas, this.game, img);
       this._front.needsUpdate = true;
+    });
+  }
+
+  /**
+   * The shine mask: white (and opaque) where the label should be shiny foil, black or transparent
+   * where it stays matte. Pass an empty URL to take the shine away.
+   *
+   * Where the mask is white the label gets glossy (the mask's green channel is the roughness map)
+   * and a foil finish: a rainbow shimmer that shifts as the cartridge tilts, and a glint that
+   * sweeps across now and then (see shineShader). The mask's red channel says how much.
+   */
+  setMask(url) {
+    this.game.labelMask = url || '';
+    const mat = this.labelMat;
+    if (!url) {
+      this._maskReady = false;
+      mat.roughnessMap = null;
+      mat.roughness = 0.5;
+      mat.envMapIntensity = 0.7;
+      mat.onBeforeCompile = () => {};
+      mat.customProgramCacheKey = () => 'plain';
+      mat.needsUpdate = true;
+      return;
+    }
+    loadLabelImage(url).then((img) => {
+      if (!img || this.game.labelMask !== url) return;
+      const canvas = this._maskCanvas || Object.assign(document.createElement('canvas'), { width: LABEL_PX.w, height: LABEL_PX.h });
+      this._maskCanvas = canvas;
+      paintShineMask(canvas, img);
+      if (!this._mask) {
+        this._mask = new THREE.CanvasTexture(canvas);
+        this._mask.colorSpace = THREE.NoColorSpace; // data, not colour
+        this._mask.anisotropy = this.anisotropy;
+      }
+      this._mask.needsUpdate = true;
+      mat.roughnessMap = this._mask; // the map scales this, so 1 hands the whole range to the picture
+      mat.roughness = 1;
+      mat.envMapIntensity = 1.3;
+      mat.onBeforeCompile = (shader) => shineShader(shader, this._mask);
+      mat.customProgramCacheKey = () => 'foil';
+      this._maskReady = true;
+      mat.needsUpdate = true;
     });
   }
 

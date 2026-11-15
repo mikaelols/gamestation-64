@@ -67,9 +67,11 @@ function simulatePitch(spec, theme) {
   const hardness = { chill: 'a gentle pace that lets you learn the patterns', normal: 'a steady pace that bites back', hard: 'a fast pace that punishes every mistake', adaptive: 'a pace that adapts to how well you are doing' }[spec.difficulty] || 'a steady pace';
   const has = (k) => spec.boosters.includes(k);
   const title = deriveTitle(spec, theme);
+  const own = (spec.ownExtras || []).map((x) => `${x[0].toUpperCase()}${x.slice(1)}`);
   const features = [
     `Combo multiplier up to ×8 for back-to-back ${theme.good}`,
     `${spec.difficulty[0].toUpperCase()}${spec.difficulty.slice(1)} difficulty: ${hardness}`,
+    ...own.slice(0, 2),
     `${roundTime[0].toUpperCase()}${roundTime.slice(1)}`,
     has('powerups') ? `Shield ${theme.power} and magnet 🧲 power-ups` : null,
     has('highscore') ? 'Your best score is remembered' : null,

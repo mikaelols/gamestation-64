@@ -1,13 +1,13 @@
 # Game quality plan
 
-How the Cartridge Forge ([FORGE.md](FORGE.md)) gets from "a game that loads" to "a game worth playing". Version 4, 2026-11-14.
+How the Cartridge Forge ([FORGE.md](FORGE.md)) gets from "a game that loads" to "a game worth playing". Version 6, 2026-11-15.
 
-**This is a plan. Nothing in it is built yet**, with one exception: since version 4 the pipeline that exists runs its Director on Opus 5.5, which is the setup the baseline will measure. It covers what is wrong with game creation today, who should make a game (the agents), what they need (an engine, playbooks, art, sound, tools) and how we know the result is good (QA and an eval set). What it does to cost is tracked in [PRICING.md](PRICING.md).
+**Phase 1 is built** (15 November 2026): the engine and the kit, the templates with their bots, the headless runner and its gates, the first playbooks, a Lead Engineer with tools and a Game Director who writes a design instead of code contracts. [What phase 1 built](#what-phase-1-built) says what exists, what was read differently from this plan and what was cut. **Everything else is still a plan, and nothing is measured**: no live build has run, because there is no API key yet. The plan covers what is wrong with game creation today, who should make a game (the agents), what they need (an engine, playbooks, art, sound, tools) and how we know the result is good (QA and an eval set). What it does to cost is tracked in [PRICING.md](PRICING.md).
 
 ## The short version
 
 1. **Nobody has run the live pipeline yet**, so today's quality is unknown. Step zero is a baseline on a fixed set of ideas.
-2. **Today's ceiling is low by design.** Games are drawn with shapes and emoji, written by builders who cannot see each other's code or run anything, and checked by pressing a few keys. Prompting cannot fix that.
+2. **The ceiling was low by design.** Until phase 1, games were drawn with shapes and emoji, written by builders who could not see each other's code or run anything, and checked by pressing a few keys. Prompting could not fix that.
 3. **Give the team an engine and a kit.** Phaser plus a small Gamestation kit (input, sprites and animation, isometric maths, sound, save, test hooks), and a working template per perspective to start from.
 4. **Write the craft down as playbooks**, one per perspective, genre and craft topic. This is where "an isometric hero needs eight facings of walk frames" lives: as a rule the Art Director must follow and QA can check.
 5. **A small studio, not a crowd.** Game Director, Art Director, Audio Director, Lead Engineer, QA Lead. Each owns one artifact. The Producer is code.
@@ -15,23 +15,68 @@ How the Cartridge Forge ([FORGE.md](FORGE.md)) gets from "a game that loads" to 
 7. **Real art and sound through a manifest.** The Art Director lists every sprite, facing and animation; code generates, checks and packs them; the game runs on placeholders until they arrive. OpenAI's image models, which already paint the labels, make most of the art. Walk cycles in many directions are the unsolved part and get a test of four routes.
 8. **An independent QA that plays and looks.** Bots give hard gates, a separate judge scores screenshots against a rubric, and you score a sample by hand.
 9. **Measure every change** on the same set of ideas, and keep what raises the score per dollar.
-10. **It costs more.** A Standard game probably lands at $4 to $8 and 12 to 25 minutes, against about $2 and 10 minutes today. These are estimates until measured.
+10. **It costs more.** A Standard game probably lands at $4 to $8 and 12 to 25 minutes, against about $2 and 10 minutes before phase 1 (about $2.70 and 8 to 20 minutes after it). These are estimates until measured.
 
-## Where game creation stands today
+Built so far: points 3, 4 (the first playbooks) and 6, the bots and gates of point 8, and of point 5 the Producer, the Game Director and the Lead Engineer.
 
-| Area | Today | What it costs us |
+## What phase 1 built
+
+Built on 15 November 2026 without an API key. Everything here is verified by tests, by the template bots and by the headless runner; nothing is verified by a live build.
+
+| Piece | Where | State |
 | --- | --- | --- |
-| Evidence | The live path has only run against a scripted fake (`server/forge/test-live.mjs`). | No baseline. We do not know which problems are real. |
-| Technology | "No build step, no libraries, no CDN, no network calls, no external assets", graphics "drawn procedurally" with "emoji text" (`server/forge/prompts.js:7-9`). | No sprites, no animation frames, no tilemaps, synth beeps only. The shelf's own showpiece, Monsterbakken, is a 920 KB three.js build: a different league. |
-| Builders | One request per file, and the reply is the file (`server/forge/live.js:115-166`). They cannot read the other files or run the game. | Integration depends on the Director writing a perfect contract. Fixes are whole-file rewrites. |
-| Director | Designer, architect and reviewer in one. It writes exact exports for the builders (`prompts.js:20-25`) and reviews line counts, export lists and check results (`live.js:170-175`). It never sees the game run. | The dearest model spends its tokens on plumbing, and its mistakes cascade into every file. |
-| QA | A three-second smoke test: Space, Enter, arrows, "is the canvas blank" (`runPlaytest` in `src/forge.js`). `finish` lets a game through with known errors once the fix rounds are used up (`live.js:239`). | Nothing checks that the controls match the label, that you can win or lose, how it looks, or whether it is fun. |
-| Craft knowledge | About forty lines of general rules. | Nothing about perspectives, genres, game feel, or what a set of assets must contain. |
-| Scope | Tiers set builder counts and fix rounds, not content. | Nothing stops an idea that is too big for its budget. |
-| Intake | The idea plus general options. No question about perspective, movement or art resolution. | The biggest technical choices are guesses. |
-| Recovery | A late failure throws the whole run away. | The player is refunded and we pay. |
+| Engine | Phaser 4.2.1, pinned in `server/forge/engine.js` and as an exact version in `package.json`; each game gets its own copy as `kit/phaser.min.js` | built |
+| Kit | `server/forge/kit/`: `boot`, `input`, `assets`, `actor`, `iso`, `audio`, `ui`, `fx`, `tuning` (with `save` and `ramp`), `qa` | built |
+| Templates | `server/forge/templates/`: `single-screen` (Spark Sweep), `top-down` (Hedge Hustle), `side-scroller` (Dusk Dash), `isometric` (Glimmer Grove) and `grid-puzzle` (Frost Glide) | built; each passes every gate |
+| Headless runner | `server/forge/runner/`, `npm run qa`: seven gates, screenshots, a report per run | built |
+| Playbooks | `server/forge/playbooks/`: `gs64-kit`, `phaser`, `single-screen`, `top-down`, `side-scroller`, `isometric-2to1`, `grid-puzzle`, `arcade`, `game-feel`, `controls-and-touch` and `screens-and-hud` | written |
+| Lead Engineer | `server/forge/agents/lead-engineer.js`, `loop.js`, `tools.js`: `view`, `create`, `str_replace`, `run_checks`, `playtest`, `screenshot`, `phaser_docs`, `hand_over` | built; live behaviour unverified |
+| Game Director | `server/forge/agents/game-director.js`: writes `design.md` with its scope, cut list and acceptance criteria; signs off | built; live behaviour unverified |
+| Producer | `server/forge/live.js`: stages the template, runs the loop, the gates, the rounds of changes and the budget | built |
+| Demo mode | A themed template game, put through the real gates | built |
 
-Worth keeping: the phases and the live dashboard, cost metering and spending caps, the static checks, staging and install, the preview step, coin holds, the offline tests and demo mode.
+**Read differently from this plan**
+
+* **How games load the engine.** Each game carries its own copy, loaded by a plain script tag before the game's modules, so `Phaser` is a global and nothing is imported from outside the game folder. The copy comes from `node_modules`, so `package-lock.json` fixes the bytes.
+* **Engine documentation.** The plan named Phaser's docs MCP server. The installed package ships the same guides as skill files for exactly the pinned version, and its type definitions, so `phaser_docs` reads those: offline, free and testable. The MCP server stays an option for development.
+* **The server-side playtest** was listed under phase 0. The engineer's tools needed it, so it is built now: playwright-core driving the Edge or Chrome that is installed.
+* **Bots.** Each game ships a `bot.js` that says how this game is played: how to do well, how to lose, what each action button must cause. The gates themselves are in the runner, where the engineer cannot change them. The engineer keeps the bot in step with the game, which is a known soft spot until the independent QA Lead of phase 3 exists.
+* **Fix rounds.** A failed gate goes straight back to the engineer inside its own loop: a hand-over is only accepted when every blocking gate passes. The tier's rounds (0, 1, 2) are now rounds of changes the Director may ask for after seeing the result.
+* **A failed gate never ships.** When the turns run out and a blocking gate still fails, the build fails and the coins are returned. The old pipeline let such a game through.
+* **Who picks the view.** Intake is not built (phase 5), so the Director picks the template and the movement in its design, from a catalogue in its brief.
+* **Dashboard.** The team panel shows the parts of the game that the one engineer is making, not one helper per file. Phases and events are unchanged.
+* **One clock, one dice.** In every kit game `Math.random` is the kit's seeded generator, and a test run owns the clock, `Date.now` included (Phaser's tweens read it). That is what makes the next point possible.
+* **A seventh gate: replay.** The same seed and the recorded input must give exactly the same game. Required for templates, a warning for built games.
+* **A rule turned into a gate.** An isometric hero who walks 8 ways must have 8 facings, each with idle and walk frames: the manifest check and the controls gate both fail without them.
+
+**Cut from phase 1, and where it went**
+
+* ZzFX and library sound: phase 2. The kit has its own small synth with a default pack of 20 effects and three loops.
+* Real art: phase 2, as planned. Every picture is a placeholder shape that the kit draws from the manifest entry, so a phase 1 game looks like its template.
+* `delegate` and the Gameplay Engineers for Polished builds: not built. Polished gets more turns instead.
+* The `difficulty` module beyond `ramp()`, and focus navigation for gamepads in `ui`: not built.
+* Playbooks not written yet: the genres other than arcade (`platformer`, `shooter`, `racing`, `puzzle`, `sports`, `adventure`) and the craft topics `difficulty-and-pacing`, `pixel-art`, `sound`, `two-players` and `accessibility`.
+* The asset gate (phase 2), the judge (phase 3), intake questions and the originality check at intake (phase 5). Until then the Director's instructions carry the "original games only" rule.
+* The Phaser docs MCP entry in `.mcp.json`: not added, because it changes your Claude Code setup. Say the word.
+* The baseline, and "live games beat the baseline": phase 0 needs an API key. **Nothing about live quality or live cost is measured.**
+
+**How to check it.** `npm test` runs the kit, the checks, the playbooks and the tools, the pipeline with a scripted client (and once with the real headless browser), demo mode, every template through every gate, and the pricing tables. `npm run qa -- isometric --out qa-out` shows the gates on one template and keeps the screenshots.
+
+## Where game creation stood, and what phase 1 changed
+
+| Area | Before phase 1 | What it cost us | After phase 1 |
+| --- | --- | --- | --- |
+| Evidence | The live path had only run against a scripted fake (`server/forge/test-live.mjs`). | No baseline. We do not know which problems are real. | Unchanged. The fake now emits tool calls and the gates are real, but no live build has run. |
+| Technology | "No build step, no libraries, no CDN, no network calls, no external assets", graphics "drawn procedurally" with "emoji text". | No sprites, no animation frames, no tilemaps, synth beeps only. The shelf's own showpiece, Vikersund GP, is a 920 KB three.js build: a different league. | Phaser 4 and the kit: sprites, animations by facing, depth, cameras, physics. The art is still placeholder shapes until phase 2. |
+| Builders | One request per file, and the reply was the file. They could not read the other files or run the game. | Integration depended on the Director writing a perfect contract. Fixes were whole-file rewrites. | One Lead Engineer with tools: it reads, edits, checks, test-plays and looks at the game. |
+| Director | Designer, architect and reviewer in one. It wrote exact exports for the builders and reviewed line counts and check results. It never saw the game run. | The dearest model spent its tokens on plumbing, and its mistakes cascaded into every file. | Writes `design.md` and signs off. It gets the hand-over, the test report and two screenshots. |
+| QA | A three-second smoke test. `finish` let a game through with known errors once the fix rounds were used up. | Nothing checked that the controls match the label, that you can win or lose, how it looks, or whether it is fun. | Seven gates by code, and a failed gate never ships. Nothing judges looks or fun yet (phase 3). |
+| Craft knowledge | About forty lines of general rules. | Nothing about perspectives, genres, game feel, or what a set of assets must contain. | The first playbooks, handed out four to six per game. |
+| Scope | Tiers set builder counts and fix rounds, not content. | Nothing stopped an idea that is too big for its budget. | The tier's scope is in the Director's brief and the design must state a cut list. Code does not measure the scope. |
+| Intake | The idea plus general options. No question about perspective, movement or art resolution. | The biggest technical choices are guesses. | Unchanged. The Director picks the template. |
+| Recovery | A late failure throws the whole run away. | The player is refunded and we pay. | Unchanged, except that a failed gate goes back to the engineer while turns are left. |
+
+Worth keeping, and kept: the phases and the live dashboard, cost metering and spending caps, the static checks, staging and install, the preview step, coin holds, the offline tests and demo mode.
 
 ## What is known to work
 
@@ -138,6 +183,8 @@ On top sits a small **Gamestation kit**, so that every game gets the dull parts 
 
 The kit and the templates are written and tested by hand, without an API key.
 
+**State after phase 1.** Every module in the table exists except `difficulty`, which is only `ramp()` in `tuning`. `assets` draws a placeholder for every entry (files arrive with phase 2, and a manifest entry with a `file` already loads it and mirrors its facings). `audio` is the kit's own synth (ZzFX comes with the Audio Director). `ui` has text, the HUD and the title and game-over screens, without focus navigation for gamepads. Each module starts with its API as a comment, which is what the engineer reads. Templates that exist: `single-screen` (Spark Sweep), `top-down` (Hedge Hustle), `side-scroller` (Dusk Dash), `isometric` (Glimmer Grove) and `grid-puzzle` (Frost Glide). They replaced demo mode's arena game.
+
 ## Playbooks
 
 A playbook is one page of craft for one topic, in the Agent Skills format (`SKILL.md` with a name and a description), so it also loads as a skill in Claude Code, the Agent SDK or Managed Agents.
@@ -160,6 +207,8 @@ server/forge/playbooks/isometric-2to1/SKILL.md
 | Engine | `phaser`, `gs64-kit` |
 
 The orchestrator picks them from the brief (perspective, genre, options) and hands each agent only the ones it needs: four to six per game, each under about 800 words.
+
+**Written in phase 1:** `gs64-kit`, `phaser`, `single-screen`, `top-down`, `side-scroller`, `isometric-2to1`, `grid-puzzle`, `arcade`, `game-feel`, `controls-and-touch` and `screens-and-hud`. An action genre without its own playbook yet (platformer, shooter, racing, sports) borrows `arcade`; a puzzle or an adventure gets no genre playbook. The rest are written when their phase or their first game needs them.
 
 **Worked example: an isometric pixel game with a hero who walks in every direction.**
 
@@ -186,6 +235,8 @@ That is the point of a playbook: the thing "not everybody thinks of" becomes a l
 | **Gameplay Engineers** | Sonnet 5.5 (medium) | One module each, when the Lead splits a Polished build | the same file and check tools | touch files outside their module |
 | **QA Lead** | Sonnet 5.5 for early passes, Fable 5.2 for the verdict | `qa/report-N.json` | press, hold, tap, wait, screenshot, read state, set viewport | fixes anything; passes a game that failed a gate |
 | **Pitch writer** (exists) | Sonnet 5.5 (low) | The pitch, and after the build the truth pass on description and controls | none | promises what the tier cannot deliver |
+
+**Built in phase 1:** the Producer, the Game Director and the Lead Engineer. The engineer has `view`, `create`, `str_replace`, `run_checks`, `playtest`, `screenshot`, `phaser_docs` and `hand_over`; `delegate` and the Gameplay Engineers are not built. The Director of the old pipeline is gone.
 
 **Why these models.** Opus 5.5 costs half of Fable 5.2 ($4 and $20 per million tokens against $8 and $40) and is Anthropic's default model for building. In this plan the two directors write documents, not code contracts, so the strongest model is kept for the one place where a kind judge would hurt most: the final QA verdict. Fable against Opus as Game Director is one of the first comparisons on the eval set. If Fable clearly wins, it can return as a Polished-tier feature. Since version 4 the pipeline that is built runs its single Director on Opus 5.5 as well (`MODELS.director` in `server/forge/pricing.js`). That Director still writes the whole code contract in one pass, the step where a stronger model is most likely to show, so the Fable runs in the baseline are also the test of that switch.
 
@@ -283,6 +334,8 @@ Three layers, cheapest first.
 * Soak bot: random input for two game minutes at a faster clock. No exception, no NaN position, no growing pile of objects, frame cost inside the budget.
 * Screens: screenshots at each target viewport (1280×720, 1920×1080, and 390×844 when touch is requested), compared with the previous build so an unintended visual change shows up as a number.
 
+**Built in phase 1:** the static gate (with the removed engine calls, the network and an untouched kit folder), boot, flow, a controls gate (every direction with its facing and animation, every action, a real key, pause, Escape), a play gate (the game's bot can score), soak, screens with a comparison against the previous run, and a replay gate that this plan did not have. The asset gate waits for phase 2. `npm run qa -- <template or game folder>` runs them by hand.
+
 **2. The judge, by an agent with eyes.** The QA Lead gets the design, the rubric, the bot results and an evidence pack: screenshots of the title, play at three moments and game over, each facing of the hero, and the contact sheets. It may then play for about 25 actions. It scores 1 to 5:
 
 | Criterion | What it means | Standard | Polished |
@@ -300,16 +353,16 @@ A score under its threshold is a defect with an owner. Quick sketch has gates on
 
 **The truth pass.** Before sign-off, the description, the feature list and the controls text are rewritten from the game that was built, and the flow bot confirms each control named on the cartridge.
 
-The playtest moves to the server (Playwright driving your installed Edge, so no browser download), which gives fixed viewports and screenshots, lets builds finish with the dashboard closed, and makes batch evals possible. The in-dashboard playtest stays as a fallback.
+Since phase 1 the playtest runs on the server (Playwright driving your installed Edge or Chrome, so no browser download), which gives fixed viewports and screenshots, lets builds finish with the dashboard closed, and makes batch evals possible. The in-dashboard playtest stays as a fallback for a machine where no browser can be started.
 
 ## Tools, MCP servers and skills
 
 | Tool | What for | How it connects | Phase | Cost and licence | Checked |
 | --- | --- | --- | --- | --- | --- |
-| Phaser | The 2D engine | A file copied into each game | 1 | Free, MIT | Release dates and the 3-to-4 changes read on phaser.io |
-| Phaser docs MCP (`https://phaser.io/oss/docs/mcp`) | Exact API look-ups for the engineer, and for Claude Code while we build | MCP, read-only: `.mcp.json` for development, the Messages API MCP connector at build time | 1 | Free | Listed in phaser.io's agent index; not yet called |
-| ZzFX and ZzFXM | Synth effects and chiptune | Copied into the kit | 1 | Free, MIT | Licence to re-check when copying in |
-| Playwright (`playwright-core`) | Headless playtest, screenshots, bots | Node library, using Edge | 0 | Free, Apache-2.0 | Standard |
+| Phaser | The 2D engine | A file copied into each game | 1, built | Free, MIT | 4.2.1 is pinned and runs every template. Its package ships guides for agents as skill files, which `phaser_docs` reads |
+| Phaser docs MCP (`https://phaser.io/oss/docs/mcp`) | Exact API look-ups for Claude Code while we build | MCP, read-only: `.mcp.json` for development | not used in phase 1 | Free | Not called. At build time the engineer reads the pinned package's own guides and type definitions instead, which need no network |
+| ZzFX and ZzFXM | Synth effects and chiptune, from parameters the Audio Director writes | Copied into the kit | 2 (moved from 1: the kit has its own small synth for the default pack) | Free, MIT | Licence to re-check when copying in |
+| Playwright (`playwright-core`) | Headless playtest, screenshots, bots | Node library, using Edge or Chrome | 1, built (moved from 0) | Free, Apache-2.0 | Runs every gate on this machine |
 | Kenney packs | Library art, sound and fonts | A local indexed folder | 2 | Free, CC0 | Confirmed on kenney.nl |
 | PixelLab | Route 2 for walk cycles, if the test calls for it: facings, template and skeleton animation, tilesets, isometric tiles | REST adapter at build time; their MCP server (`https://api.pixellab.ai/mcp`) in Claude Code while tuning | 2, only if needed | Subscription plus a cost per generation. Their API page lists estimates of a few cents a call (a 64×64 character about $0.04). | Tools and endpoints read from their docs. Animation prices and the commercial licence still to confirm. |
 | OpenAI image | Label (exists), target mock, model sheets, static sprites, tiles, UI, animation sheets | The existing adapter, extended with reference images | 2 | By token: cents for a draft, perhaps tens of cents for a final high-resolution sheet | Transparent backgrounds, reference images, and GIF and SVG output on the 2.6 models are in their guide. The forge still names a 2.5 model: move it after a test call. |
@@ -328,7 +381,7 @@ The playtest moves to the server (Playwright driving your installed Edge, so no 
 
 ## Where the agents run
 
-**Now: our own orchestrator and our own agent loops on the Messages API.** The phases are known in advance, so the top level is a workflow in code. Inside a phase, the Engineer and the QA Lead are real agents with tools. This keeps the offline tests (a scripted fake can emit tool calls), exact control of every request and its cost, and no new runtime.
+**Now, built in phase 1: our own orchestrator and our own agent loops on the Messages API.** The phases are known in advance, so the top level is a workflow in code. Inside a phase, the Engineer and the QA Lead are real agents with tools. This keeps the offline tests (a scripted fake can emit tool calls), exact control of every request and its cost, and no new runtime.
 
 **Kept portable on purpose.** Agent definitions mirror the Agent SDK's `AgentDefinition`. Playbooks are `SKILL.md` folders. Each tool is one plain async function with thin adapters, so it can be exposed to our loop, to an Agent SDK in-process MCP server, or to Managed Agents.
 
@@ -345,7 +398,7 @@ The playtest moves to the server (Playwright driving your installed Edge, so no 
 * **The set.** 24 fixed briefs (idea, options, tier) and 6 held back. They cover every genre and perspective, and the awkward cases: the isometric hero with 8 facings, two players, touch only, a long session, a vague idea, an idea far too big for its tier, an idea written in Norwegian.
 * **Recorded per run:** gates passed, rubric scores, defects by severity, cost, minutes, fix rounds used, asset failures. Results live in `evals/` with one table that grows by a row per pipeline version.
 * **The rule.** A change stays when the score rises or the cost falls with no gate lost. The held-back briefs are run before a phase is called done.
-* **Cost.** Twelve Standard games cost about $26 on today's pipeline and perhaps $50 to $100 with the whole plan in place. It comes out of the same monthly credits as everything else.
+* **Cost.** Twelve Standard games cost about $32 on the pipeline as it is after phase 1 (an estimate) and perhaps $50 to $100 with the whole plan in place. It comes out of the same monthly credits as everything else.
 
 ## Scope, cost and time by tier
 
@@ -360,35 +413,37 @@ Tiers become budgets of content, not counts of builders.
 | QA | gates | gates, 1 judge pass, 1 fix round | gates, 2 or 3 judge passes, art re-rolls |
 | Player | approves the pitch | approves pitch and target mock | plus one round of notes on the first playable (later) |
 
-| | Today (estimate) | With the plan (estimate) | Build time |
+| | After phase 1 (estimate) | With the whole plan (estimate) | Build time, whole plan |
 | --- | --- | --- | --- |
-| Quick sketch | $0.86 | $0.90 to $1.80 | 4 to 8 min |
-| Arcade standard | $2.15 | $4 to $8 | 12 to 25 min |
-| Polished release | $5.40 | $14 to $28 | 30 to 60 min |
+| Quick sketch | $1.00 | $0.90 to $1.80 | 4 to 8 min |
+| Arcade standard | $2.70 | $4 to $8 | 12 to 25 min |
+| Polished release | $5.78 | $14 to $28 | 30 to 60 min |
 
 Where a Standard game's money goes, roughly: engineer $1.50 to $3, QA $0.80 to $1.80, Director and Art Director $0.50 to $0.70 (on Opus 5.5), assets $0.30 to $1.50, one fix round $0.70 to $1.50. The art and sound vendors bill separately from Anthropic, so that part never comes out of the Max plan's API credits.
 
-**What it does to prices.** If these estimates hold, 100 and 250 coins would not cover Standard and Polished. At the pricing plan's 60% target they would need roughly 140 to 285 and 495 to 990 coins, and Quick sketch 30 to 65 against 40 today. Today's pipeline, with its Director now on Opus 5.5, leaves about 69% at the current prices, and that room is used first. Two cost levers are already in these numbers: Opus 5.5 for the two directors and the Sonnet judge for early passes. Still to pull: library art before generated art, and fewer judge passes. No price changes until costs are measured; then [PRICING.md](PRICING.md) is re-derived.
+**What it does to prices.** If these estimates hold, 100 and 250 coins would not cover Standard and Polished. At the pricing plan's 60% target they would need roughly 140 to 285 and 495 to 990 coins, and Quick sketch 30 to 65 against 40 today. After phase 1 the estimates leave 62% to 67% at the current prices (the engineer's loop used most of the room that the cheaper Director had made), so the next phases have little room left before prices must move. Two cost levers are already in these numbers: Opus 5.5 for the two directors and the Sonnet judge for early passes. Still to pull: library art before generated art, and fewer judge passes. No price changes until costs are measured; then [PRICING.md](PRICING.md) is re-derived.
 
 ## Rollout
 
 | Phase | What | Needs | Done when |
 | --- | --- | --- | --- |
-| **0. Baseline** | The eval set and rubric; the headless playtest with screenshots; today's pipeline (Opus 5.5 Director) on 12 ideas, and 4 of them again with a Fable 5.2 Director; you score 5 | An Anthropic API key and about $40 of credits | A baseline table and a ranked list of real failures |
-| **1. Kit, templates, playbooks, an engineer with tools** | Phaser and the kit; five templates with bots; the first playbooks; the Lead Engineer loop replaces the blind builders; the Director writes design, not contracts; gates from bots | Nothing new. The kit and templates need no key. | Templates pass their bots; live games beat the baseline on gates and feel |
+| **0. Baseline** | The eval set and rubric; the pipeline as it is after phase 1 on 12 ideas, and 4 of them again with a Fable 5.2 Director; you score 5. The headless playtest it needed is built | An Anthropic API key and about $50 of credits | A baseline table and a ranked list of real failures. It is now also the first measurement of phase 1 |
+| **1. Kit, templates, playbooks, an engineer with tools** | **Built** (version 6): Phaser 4.2.1 and the kit; the templates with their bots; the first playbooks; the Lead Engineer loop in place of the blind builders; a Director who writes design, not contracts; gates from bots | Nothing new. The kit and templates needed no key. | Templates pass their bots: **yes**. Live games beat the baseline on gates and feel: **not known**, it waits for a key and phase 0 |
 | **2. Art and sound** | Bible, manifest, placeholders; the library index; the OpenAI adapter with reference images; the normaliser, asset checks and packing; the walk-cycle test of four routes; Audio Director, default pack, ZzFX | An OpenAI key (labels already use one). A second vendor only if the walk-cycle test calls for it | The isometric brief ships with 8 facings that pass the direction bot |
 | **3. QA Lead and fix loop** | Evidence pack, the judge, calibration on your scores, routed fixes, the truth pass | Your scores on about 20 games | The judge is within one point of you on 80% of scores |
 | **4. Tuning** | Model and effort per role (Fable against Opus as Game Director first), fast mode for the directors, the advisor, our loop against the Agent SDK, cost levers; reprice the tiers | An eval budget | The best score per dollar per tier; prices re-derived |
 | **5. Player loop** | Adaptive questions, the target mock in the preview, a notes round on the first playable (the "Remix" row in PRICING.md) | | |
 | **6. Later** | A 3D path on three.js, more genres | | |
 
-Phase 1 can start today. Phase 0 starts the day a key exists. They do not block each other. Inside Phase 1 the order is: pin the engine, the kit's core (`boot`, `input`, `assets`, `actor`, `audio`, `qa`), the `single-screen` and `isometric` templates with their bots, the headless runner, eight playbooks, then the engineer loop and the new Director prompt.
+Phase 1 is built, in the order this plan gave: the engine pin, the kit's core, the `single-screen` and `isometric` templates with their bots, the headless runner, eight playbooks, the engineer loop and the new Director prompt, then the remaining templates. Phase 0 starts the day a key exists, and its first live builds are also the first test of phase 1: expect to tune the two agents' instructions, and check that prompt caching works on the engineer's conversation before any larger run.
 
 ## Risks
 
 | Risk | Guard |
 | --- | --- |
 | Cost runs away | A budget per phase as well as per build; caps on turns; assets and judge passes counted per tier |
+| Prompt caching does not work on the engineer's long conversation, and a build costs three times the estimate | The conversation is append-only and the prompt never changes; the turn caps and the spending cap bound a build; read `cacheRead` of the first live build before running more |
+| The engineer weakens its own test bot | The gates are in the runner, out of its reach; the bot only says how the game is played; the independent QA Lead comes in phase 3 |
 | The judge is too kind | Gates it cannot overrule; scored examples; evidence required; your scores as the reference |
 | Mixed art styles | One family per game, palette snapping, hero-first references, contact-sheet review |
 | A vendor is slow, down or changes price | Each asset has a chain of sources ending in a placeholder; the game never waits on art |
@@ -407,10 +462,10 @@ Phase 1 can start today. Phase 0 starts the day a key exists. They do not block 
 Still open:
 
 1. **Spend more per game for better games?** Recommended: yes for Standard and Polished, and keep Quick sketch cheap. Prices follow measured cost.
-2. **Phaser as the 2D engine?** Recommended: yes, Phaser 4, pinned.
+2. **Phaser as the 2D engine?** Recommended: yes, Phaser 4, pinned. Phase 1 was built on this recommendation, on 4.2.1. It is still yours to overturn: only the kit touches the engine's setup, and 3.90 stays the fall-back if the eval set shows API mistakes.
 3. **Accounts for art and sound.** Recommended: none new. OpenAI's image models first, on the key the labels already need. PixelLab or a video model only if the walk-cycle test shows the need. ElevenLabs only if synth and library sound prove thin.
 4. **An API key for the baseline.** Phase 0 needs one, and about $40.
-5. **Where the agents run.** Recommended: our own loops now, the Agent SDK tested in Phase 4.
+5. **Where the agents run.** Recommended: our own loops now, the Agent SDK tested in Phase 4. Phase 1 was built this way, with agents, tools and playbooks in shapes that can move.
 
 ## Not planned
 
@@ -438,6 +493,8 @@ Added for version 2. Reddit was not readable; posts marked (vendor) sell a compe
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 6 | 2026-11-15 | **Phase 1 is built**, without an API key. Phaser 4.2.1 is pinned and copied into each game. The kit has `boot`, `input`, `assets`, `actor`, `iso`, `audio`, `ui`, `fx`, `tuning` and `qa`. Templates: `single-screen` (Spark Sweep), `top-down` (Hedge Hustle), `side-scroller` (Dusk Dash), `isometric` (Glimmer Grove) and `grid-puzzle` (Frost Glide), each an original small game with a bot, each passing seven gates (boot, flow, controls, play, soak, replay, screens) in a headless runner on playwright-core. Playbooks written: `gs64-kit`, `phaser`, `single-screen`, `top-down`, `side-scroller`, `isometric-2to1`, `grid-puzzle`, `arcade`, `game-feel`, `controls-and-touch` and `screens-and-hud`. The blind builders are replaced by one Lead Engineer (Sonnet 5.5) with tools and no shell; the Director (Opus 5.5) writes `design.md` with acceptance criteria and signs off; a hand-over is only accepted when every blocking gate passes, and a game that cannot pass does not ship. Demo mode builds a themed template game through the real gates. **Cut:** ZzFX and library sound (moved to phase 2; the kit has its own synth), `delegate` and Gameplay Engineers, the `difficulty` module beyond `ramp()`, gamepad focus navigation, the Phaser docs MCP connector (the engineer reads the pinned package's own guides instead), the playbooks for the genres other than arcade (`platformer`, `shooter`, `racing`, `puzzle`, `sports`, `adventure`) and the craft topics `difficulty-and-pacing`, `pixel-art`, `sound`, `two-players` and `accessibility`. **Not known:** whether live games beat the baseline, and what a live build costs: no live build has run. Estimates rise to $1.00, $2.70 and $5.78 a game ([PRICING.md](PRICING.md) version 10); no coin price changed. New sections: "What phase 1 built", and the assessment table now shows before and after. |
+| 5 | 2026-11-14 | The brief the pitch writer and the Director get now names the round length the way the player picked it ("medium (90-second rounds)", "endless (no clock, lives only)") instead of a bare key, and carries up to five extras in the player's own words, marked as such. The eval set should include a brief with the player's own extras. The dashboard was rebuilt in four steps, which changes no phase of this plan. |
 | 4 | 2026-11-14 | The pipeline that exists now runs its Director on Opus 5.5 instead of Fable 5.2 (`server/forge/pricing.js`), so the baseline measures the setup this plan assumes. "Today" estimates fall to $0.86, $2.15 and $5.40 a game, and twelve Standard games to about $26. The coins a planned game needs are now stated against the pricing plan's 60% target, not against the margin of the day. What the switch does to the games is not measured: the Fable runs in Phase 0 are the test. Nothing else is built. |
 | 3 | 2026-11-14 | Decision: the Game Director and the Art Director move from Fable 5.2 to Opus 5.5; Fable keeps the final QA verdict. Estimates fall to $0.90 to $1.80, $4 to $8 and $14 to $28 a game. The coins needed at today's margin are restated (earlier versions left the payment fee out and were about 8% low). The baseline now runs with Opus as Director, with a Fable spot check. Nothing built. |
 | 2 | 2026-11-14 | Research pass on current practice (Reddit could not be read). OpenAI image models move to the front of the art pipeline, with PixelLab as one of four routes tested for walk cycles. Added the normaliser, replayable input and `tuning.json` to the kit, screenshot comparison to the gates, an originality check at intake, and a record of what was AI-made at sign-off. Added the community evidence section. Nothing built. |

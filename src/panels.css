@@ -1,0 +1,460 @@
+/* ------------------------------------------------------------------
+   The achievements star and the two dialogs (achievements, settings).
+   Linked from index.html after style.css, so it can use that file's variables.
+   ------------------------------------------------------------------ */
+
+/* "Press start" and the achievements star sit side by side */
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: clamp(4px, 1vh, 10px);
+  pointer-events: none;
+}
+.actions .start {
+  margin-top: 0;
+}
+.trophy {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  pointer-events: auto;
+  border-radius: 50%;
+  background: rgba(20, 16, 44, 0.72);
+  border: 3px solid var(--ink);
+  outline: 2px solid rgba(255, 255, 255, 0.5);
+  outline-offset: -5px;
+  box-shadow:
+    0 5px 0 color-mix(in srgb, var(--accent2) 60%, #000),
+    0 0 26px color-mix(in srgb, #ffc72c 45%, transparent);
+  transition:
+    transform 0.15s cubic-bezier(0.3, 1.6, 0.5, 1),
+    box-shadow 0.15s;
+}
+.trophy svg {
+  width: 26px;
+  height: 26px;
+  fill: #ffc72c;
+  stroke: #fff3b8;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.5));
+}
+.trophy[hidden] {
+  display: none;
+}
+.trophy b {
+  position: absolute;
+  right: -7px;
+  bottom: -5px;
+  min-width: 22px;
+  padding: 3px 5px 2px;
+  border-radius: 99px;
+  font: 700 10px/1 var(--font-pixel);
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  background: #fff;
+  border: 2px solid var(--ink);
+}
+.trophy b:empty {
+  display: none;
+}
+@media (hover: hover) {
+  .trophy:hover {
+    transform: translateY(-2px) scale(1.08) rotate(-8deg);
+  }
+}
+.trophy:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--accent2) 60%, #000);
+}
+.trophy.pulse {
+  animation: trophy-pulse 0.9s ease-out 2;
+}
+@keyframes trophy-pulse {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.28) rotate(-14deg); }
+  100% { transform: scale(1); }
+}
+body.launching .trophy {
+  pointer-events: none;
+}
+body.no-webgl #btn-settings,
+body.is-empty #btn-settings {
+  display: none;
+}
+@media (max-height: 520px) {
+  .trophy {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* the gear is an icon on every screen size (the other buttons show words on wide screens) */
+#btn-settings {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+}
+#btn-settings .ico {
+  display: block;
+  transition: rotate 0.4s ease;
+}
+#btn-settings .lbl {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  #btn-settings:hover .ico {
+    rotate: 60deg;
+  }
+}
+
+/* dialogs */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  background: rgba(8, 6, 20, 0.74);
+  animation: modal-in 0.2s ease both;
+}
+.modal[hidden] {
+  display: none;
+}
+@keyframes modal-in {
+  from { opacity: 0; }
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(580px, 100%);
+  max-height: min(88vh, 760px);
+  max-height: min(88dvh, 760px);
+  border-radius: 18px;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(180deg, #1d1740, #130f2c);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--accent) 55%, transparent),
+    0 28px 70px rgba(0, 0, 0, 0.65);
+  animation: sheet-in 0.28s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 16px 12px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.sheet-head h2 {
+  margin: 0;
+  font: 400 clamp(1.25rem, 4.4vw, 1.7rem) / 1 var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.sheet-head .sub {
+  font: 700 12px var(--font-pixel);
+  letter-spacing: 0.08em;
+  color: #ffc72c;
+}
+.sheet-close {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(255, 255, 255, 0.24);
+}
+.sheet-close svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+@media (hover: hover) {
+  .sheet-close:hover {
+    background: rgba(255, 255, 255, 0.18);
+  }
+}
+.sheet-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px 22px;
+  font: 400 15px/1.45 var(--font-body);
+}
+.sheet-body h3 {
+  margin: 20px 0 8px;
+  font: 700 12px var(--font-pixel);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.62);
+}
+.sheet-body h3:first-child {
+  margin-top: 0;
+}
+.sheet-body p {
+  margin: 0 0 10px;
+  color: rgba(255, 255, 255, 0.78);
+}
+.sheet-body .note {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
+}
+.sheet-body .warn {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 77, 94, 0.16);
+  border: 1px solid rgba(255, 77, 94, 0.5);
+  color: #ffd9de;
+}
+
+/* achievements */
+.trophy-bar {
+  height: 8px;
+  margin: 0 0 16px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.12);
+}
+.trophy-bar i {
+  display: block;
+  height: 100%;
+  width: var(--done, 0%);
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffc72c, #ff8a3d);
+  transition: width 0.5s ease;
+}
+.ach-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ach {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+}
+.ach svg {
+  width: 36px;
+  height: 36px;
+  fill: rgba(255, 255, 255, 0.14);
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.ach b {
+  display: block;
+  font: 700 15px var(--font-body);
+}
+.ach span {
+  display: block;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.64);
+}
+.ach small {
+  display: block;
+  margin-top: 2px;
+  font: 700 10px var(--font-pixel);
+  letter-spacing: 0.08em;
+  color: #ffc72c;
+}
+.ach.done {
+  background: linear-gradient(90deg, rgba(255, 199, 44, 0.16), rgba(255, 199, 44, 0.04));
+  border-color: rgba(255, 199, 44, 0.5);
+}
+.ach.done svg {
+  fill: #ffc72c;
+  stroke: #fff3b8;
+  filter: drop-shadow(0 0 8px rgba(255, 199, 44, 0.6));
+}
+.ach:not(.done) b,
+.ach:not(.done) span {
+  opacity: 0.75;
+}
+
+/* settings: label pictures */
+.field {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+.field > label {
+  font: 700 13px var(--font-body);
+}
+.select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font: 500 15px var(--font-body);
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(255, 255, 255, 0.24);
+}
+.select option {
+  color: #111;
+}
+.label-preview {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1024 / 522;
+  margin: 0 0 6px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0b0919;
+  border: 2px solid rgba(255, 255, 255, 0.24);
+}
+.label-preview canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pic {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+}
+.pic .what {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font: 700 14px var(--font-body);
+}
+.pic .what em {
+  font: 700 10px var(--font-pixel);
+  font-style: normal;
+  letter-spacing: 0.08em;
+  color: #7dffb0;
+}
+.pic .what em.off {
+  color: rgba(255, 255, 255, 0.45);
+}
+.pic .help {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.62);
+}
+.pic .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font: 700 12px var(--font-pixel);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+}
+.btn.primary {
+  color: var(--ink);
+  background: #fff;
+  border-color: var(--ink);
+}
+.btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .btn:hover {
+    border-color: #fff;
+    background: rgba(255, 255, 255, 0.2);
+  }
+  .btn.primary:hover {
+    background: #ffe9a6;
+  }
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.btn:focus-visible,
+.select:focus-visible,
+.sheet-close:focus-visible,
+.trophy:focus-visible {
+  outline: 3px solid #ffc72c;
+  outline-offset: 2px;
+}
+.file-pick:focus-within .btn {
+  outline: 3px solid #ffc72c;
+  outline-offset: 2px;
+}
+
+.file-pick {
+  display: inline-block;
+  cursor: pointer;
+}
+.file-pick .btn {
+  display: inline-grid;
+  place-items: center;
+}
+/* a toast must not sit on top of a dialog's title */
+body:has(.modal) #toast {
+  top: auto;
+  bottom: max(18px, env(safe-area-inset-bottom));
+}
+
+.ach-empty {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 18px 8px 6px;
+  text-align: center;
+}
+.ach-empty .big svg {
+  width: 64px;
+  height: 64px;
+  fill: rgba(255, 255, 255, 0.1);
+  stroke: rgba(255, 255, 255, 0.3);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.ach-empty p {
+  margin: 0;
+}

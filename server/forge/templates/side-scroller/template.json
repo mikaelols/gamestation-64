@@ -1,0 +1,11 @@
+{
+  "name": "side-scroller",
+  "title": "Dusk Dash",
+  "perspective": "side-scroller",
+  "summary": "A level seen from the side, about six screens wide, that scrolls as the hero runs. The hero runs and jumps with arcade physics (jump height by how long the button is held, coyote time, jump buffering), stands on ground and on ledges it can jump up through, collects things, and avoids pits, spikes and walkers that pace back and forth. A flag ends the level, which then starts again harder. Lives, a level clock, a score. The level is rows of characters in tuning.json.",
+  "suits": "Ideas with a way to go and things in the way: platformers, run-and-jump obstacle courses, climbing and escaping, collecting along a route, chases and deliveries seen from the side.",
+  "movement": "left and right with a jump (the hero has 2 facings)",
+  "size": [320, 180],
+  "art": "pixel",
+  "playbooks": ["side-scroller", "platformer"]
+}

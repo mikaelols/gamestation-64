@@ -6,6 +6,17 @@
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
+/**
+ * The page of a game built on the Gamestation kit: the same contract, plus the engine, which is a
+ * plain script so that `Phaser` is a global before any module runs. The kit sizes the canvas
+ * itself (whole-number zoom for pixel art), so the page does not stretch it.
+ */
+export function kitShell(title, bg = '#0b0a24') {
+  return gameShell(title, bg)
+    .replace('canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }', 'canvas { display: block; touch-action: none; outline: none; }')
+    .replace('    <script type="module" src="./main.js"></script>', '    <script src="./kit/phaser.min.js"></script>\n    <script type="module" src="./main.js"></script>');
+}
+
 export function gameShell(title, bg = '#0b0a24') {
   return `<!doctype html>
 <html lang="en">

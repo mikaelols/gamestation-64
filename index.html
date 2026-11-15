@@ -99,6 +99,7 @@
     <!-- The main stylesheet (and the fonts it declares). Linked here, not imported from the script,
          so it loads in parallel with the script, in development as well as in the built site. -->
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/panels.css" />
   </head>
   <body>
     <div id="boot" aria-hidden="true">
@@ -180,6 +181,13 @@
           <span class="acct-text"><small>Signed in</small><b id="acct-name">Player 1</b></span>
           <span class="acct-coins"><i class="gs-coin"></i><b id="acct-coins">0</b></span>
         </button>
+        <button id="btn-settings" class="hud-btn" type="button" title="Settings" aria-haspopup="dialog">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" />
+            <path d="M10.4 3h3.2l.5 2.4a7.4 7.4 0 0 1 1.9 1.1l2.3-.8 1.6 2.8-1.8 1.6a7.4 7.4 0 0 1 0 2.2l1.8 1.6-1.6 2.8-2.3-.8a7.4 7.4 0 0 1-1.9 1.1l-.5 2.4h-3.2l-.5-2.4a7.4 7.4 0 0 1-1.9-1.1l-2.3.8-1.6-2.8 1.8-1.6a7.4 7.4 0 0 1 0-2.2L4.1 8.5l1.6-2.8 2.3.8a7.4 7.4 0 0 1 1.9-1.1z" />
+          </svg>
+          <span class="lbl">Settings</span>
+        </button>
       </div>
     </header>
 
@@ -194,7 +202,13 @@
       <div id="chips" class="chips"></div>
       <h2 id="title" class="title" aria-live="polite"></h2>
       <p id="tagline" class="tagline"></p>
-      <button id="btn-play" class="start" type="button"><span id="play-label">Press start</span></button>
+      <div class="actions">
+        <button id="btn-play" class="start" type="button"><span id="play-label">Press start</span></button>
+        <button id="btn-trophies" class="trophy" type="button" title="Achievements" aria-haspopup="dialog" aria-label="Achievements">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.7 6.2.8-4.6 4.3 1.2 6.2L12 16.7 6.5 19.8l1.2-6.2L3.1 9.3l6.2-.8z" /></svg>
+          <b id="trophy-count" aria-hidden="true"></b>
+        </button>
+      </div>
     </main>
 
     <footer class="hints" aria-hidden="true">

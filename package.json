@@ -8,10 +8,12 @@
     "build": "vite build",
     "preview": "vite preview",
     "new-game": "node scripts/new-game.mjs",
-    "test:forge": "node server/forge/test-live.mjs && node server/forge/test-demo.mjs && node server/forge/test-wallet.mjs && node server/forge/test-slots.mjs",
+    "test:forge": "node server/forge/test-kit.mjs && node server/forge/test-live.mjs && node server/forge/test-demo.mjs && node server/forge/test-wallet.mjs && node server/forge/test-slots.mjs",
     "pricing": "node scripts/pricing-model.mjs",
     "pricing:check": "node scripts/pricing-model.mjs --check",
-    "test": "npm run test:forge && npm run pricing:check"
+    "test": "npm run test:forge && npm run test:templates && npm run pricing:check",
+    "qa": "node server/forge/runner/cli.mjs",
+    "test:templates": "node server/forge/test-templates.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
@@ -23,6 +25,8 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "phaser": "4.2.1",
+    "playwright-core": "^1.65.1",
     "vite": "^8.3.8"
   }
 }

@@ -30,7 +30,7 @@ const waste = (art) => (art * A.abandonedPreviewRate) / (1 - A.abandonedPreviewR
 
 export function cogs(tierKey, { director = 1, art = ART.typical, pitch = 1 } = {}) {
   const t = TIERS[tierKey];
-  const build = mid(t.split.director) * director + mid(t.split.builders);
+  const build = mid(t.split.director) * director + mid(t.split.engineer);
   const typical = pitchUsd * pitch + art + waste(art) + build;
   return {
     pitch: pitchUsd * pitch,
@@ -39,7 +39,7 @@ export function cogs(tierKey, { director = 1, art = ART.typical, pitch = 1 } = {
     build,
     typical,
     typicalLoaded: typical * (1 + A.failureOverhead), // what a game really costs once refunded failures are spread over it
-    high: (pitchUsd * pitch + ART.usd[1] + waste(ART.usd[1]) + t.split.director[1] * director + t.split.builders[1]) * (1 + A.failureOverhead),
+    high: (pitchUsd * pitch + ART.usd[1] + waste(ART.usd[1]) + t.split.director[1] * director + t.split.engineer[1]) * (1 + A.failureOverhead),
     ceiling: pitchUsd + ART.usd[1] + t.budgetUsd, // the hard stop: the job aborts at the spending cap
   };
 }
@@ -220,7 +220,7 @@ sections.levers = table(
 
 // What a model is used for: its roles, or the note on its price row when no role uses it.
 const usedFor = (m) => {
-  const roles = [m === MODELS.director ? 'Director' : '', m === MODELS.builder ? 'Builders' : '', m === MODELS.pitch ? 'pitch' : ''].filter(Boolean);
+  const roles = [m === MODELS.director ? 'Director' : '', m === MODELS.engineer ? 'Engineer' : '', m === MODELS.pitch ? 'pitch' : ''].filter(Boolean);
   if (!roles.length) return PRICES[m].note || 'Not used';
   return roles.length > 1 ? `${roles.slice(0, -1).join(', ')} and ${roles.at(-1)}` : roles[0];
 };

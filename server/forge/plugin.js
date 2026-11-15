@@ -28,7 +28,7 @@ import { randomBytes } from 'node:crypto';
 import { loadEnv } from 'vite';
 import { Job } from './job.js';
 import { MODELS, PRICES, TIERS, SHELL_NAMES, ART } from './pricing.js';
-import { OPTIONS, BOOSTERS, BOOSTER_KEYS } from './options.js';
+import { OPTIONS, BOOSTERS, BOOSTER_KEYS, OWN_EXTRAS, cleanOwnExtras } from './options.js';
 import { installGame } from './install.js';
 import { runLive } from './live.js';
 import { runDemo } from './demo.js';
@@ -39,7 +39,7 @@ import * as slots from './slots.js';
 import { PLAN } from './plan.js';
 import { themeFor } from './theme.js';
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
 function readBody(req, limit = 64 * 1024) {
   return new Promise((resolve, reject) => {
@@ -89,6 +89,7 @@ function cleanSpec(body, mode) {
     length: pick(body.length, OPTIONS.lengths.map((d) => d.key), 'medium'),
     devices: ['keyboard', ...(Array.isArray(body.devices) ? body.devices : []).filter((d) => d === 'touch' || d === 'gamepad')],
     boosters: (Array.isArray(body.boosters) ? body.boosters : []).filter((b) => BOOSTER_KEYS.includes(b)),
+    ownExtras: cleanOwnExtras(body.ownExtras),
     shell: shell === 'auto' || SHELL_NAMES.includes(shell) || /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(shell) ? shell || 'auto' : 'auto',
     tier,
     budgetUsd: Math.round(budget * 100) / 100,
@@ -180,6 +181,7 @@ export function forgePlugin() {
           prices: PRICES,
           tiers: TIERS,
           boosters: BOOSTERS,
+          ownExtras: OWN_EXTRAS,
           options: OPTIONS,
           running: running()?.id || null,
           art: { ...artEnv(), usd: ART.usd, typical: ART.typical },
@@ -260,6 +262,7 @@ export function forgePlugin() {
           throw err;
         }
         draft.artCount += 1;
+        if (!standIn && !art.simulated) draft.aiArt = true; // a real AI picture is on the label: the game's record says so
         draft.spent.art += art.cost;
         if (art.cost > 0) recordSpend(root, art.cost, { simulated: art.simulated, openai: true });
         return send(res, 200, {
@@ -296,6 +299,7 @@ export function forgePlugin() {
             const draft = drafts.get(spec.draftId);
             if (!draft) return send(res, 400, { error: 'That preview expired. Press Build cartridge again.' });
             spec.pitch = draft.pitch;
+            spec.aiLabel = !!draft.aiArt;
           }
           if (m === 'live' && !hasKey()) return send(res, 400, { error: 'No ANTHROPIC_API_KEY found. Add it to .env.local and restart npm run dev.' });
           const id = `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`;
@@ -377,7 +381,7 @@ export function forgePlugin() {
         if (swept) console.log(`  [forge] returned the coins of ${swept} unfinished build${swept > 1 ? 's' : ''}.`);
         console.log(
           m === 'live'
-            ? `\n  [forge] LIVE: Director ${MODELS.director}, builders ${MODELS.builder}. API usage is billed.`
+            ? `\n  [forge] LIVE: Director ${MODELS.director}, engineer ${MODELS.engineer}. API usage is billed.`
             : '\n  [forge] DEMO mode (no ANTHROPIC_API_KEY). Free, scripted. Add a key to .env.local for the real thing.',
         );
       });

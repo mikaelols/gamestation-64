@@ -8,9 +8,13 @@ const FOV = 30;
 const TAN = Math.tan(((FOV / 2) * Math.PI) / 180);
 
 export class CartViewer {
-  /** `game` is a shelf-style game object ({ slug, title, genre, shell, colors, labelStyle, label ... }). */
-  constructor(host, game) {
+  /**
+   * `game` is a shelf-style game object ({ slug, title, genre, shell, colors, labelStyle, label ... }).
+   * `fit` is how many cartridge heights fit in the canvas: lower means a bigger cartridge.
+   */
+  constructor(host, game, { fit = 1.9 } = {}) {
     this.host = host;
+    this.fit = fit;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'f-viewer-canvas';
     host.append(this.canvas);
@@ -95,7 +99,7 @@ export class CartViewer {
     this.renderer.setSize(w, h, false);
     const aspect = w / h;
     this.camera.aspect = aspect;
-    this.dist = Math.max((CART.H * 1.9) / (2 * TAN), (CART.W * 1.28) / (2 * TAN * aspect));
+    this.dist = Math.max((CART.H * this.fit) / (2 * TAN), (CART.W * this.fit * 0.674) / (2 * TAN * aspect));
     this.camera.position.set(0, 0.1, this.dist);
     this.camera.lookAt(0, -0.05, 0);
     this.camera.updateProjectionMatrix();

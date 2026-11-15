@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Cartridge, CART } from './cartridge.js';
+import { Cartridge, CART, tickShine } from './cartridge.js';
 
 const FOV = 30;
 const TAN = Math.tan(((FOV / 2) * Math.PI) / 180);
@@ -349,6 +349,7 @@ export class Stage {
     this.last = now;
     if (this.paused) return;
     this.time += dt;
+    tickShine(this.time);
     this.update(dt);
     this.renderer.render(this.scene, this.camera);
   }

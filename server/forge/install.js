@@ -2,7 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { SHELL_NAMES } from './pricing.js';
-import { gameShell } from './shell.js';
+import { gameShell, kitShell } from './shell.js';
+import { isKitGame } from './engine.js';
 
 export const hold = { until: 0 }; // while set, the shelf's file watcher skips its automatic page reload
 
@@ -55,6 +56,8 @@ export function installGame(job, meta, root) {
     players: meta.players,
     year: new Date().getFullYear(),
     controls: meta.controls,
+    // the look the player picked, so the forge can show other games made in the same look
+    ...(job.spec.style && job.spec.style !== 'Surprise me' ? { style: job.spec.style } : {}),
     shell,
     ...(meta.colors?.length === 2 ? { colors: meta.colors } : {}),
     badge: meta.badge || 'AI',
@@ -65,6 +68,8 @@ export function installGame(job, meta, root) {
       tier: job.spec.tier,
       costUsd: Number(job.cost.toFixed(4)),
       idea: job.spec.idea,
+      // how it was made: the template, the kit and engine versions, the gates it passed, what a model made
+      ...(meta.build || {}),
     },
   };
 
@@ -74,10 +79,20 @@ export function installGame(job, meta, root) {
   if (job.spec.pitch?.long) json.forge.pitch = job.spec.pitch.long;
 
   // Refresh the page shell with the final title, then copy everything in one go.
-  fs.writeFileSync(path.join(job.gameDir, 'index.html'), gameShell(meta.title));
+  fs.writeFileSync(path.join(job.gameDir, 'index.html'), (isKitGame(job.gameDir) ? kitShell : gameShell)(meta.title, meta.background));
   hold.until = Date.now() + 4000;
   fs.cpSync(job.gameDir, dest, { recursive: true });
   if (art) fs.copyFileSync(path.join(root, '.forge', 'drafts', job.spec.draftId, art), path.join(dest, art));
   fs.writeFileSync(path.join(dest, 'game.json'), JSON.stringify(json, null, 2) + '\n');
-  return { slug, title: meta.title, tagline: meta.tagline, controls: meta.controls, genre: meta.genre };
+  return {
+    slug,
+    title: meta.title,
+    tagline: meta.tagline,
+    controls: meta.controls,
+    genre: meta.genre,
+    players: meta.players,
+    shell,
+    colors: json.colors || [],
+    label: art ? `/games/${slug}/${art}` : '',
+  };
 }

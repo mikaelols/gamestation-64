@@ -1,0 +1,90 @@
+{
+  "title": "Frost Glide",
+  "tagline": "Slide over the ice. Sweep up every gem.",
+  "how": ["You slide until a wall or a rock stops you", "Fewer moves earn more stars"],
+  "board": {
+    "cell": 20,
+    "top": 20,
+    "bottom": 20,
+    "feet": 0.9,
+    "legend": [
+      "# a wall: it stops the hero. Everything outside the rows is wall too",
+      ". the ice: the hero slides over it and cannot stop on it by itself",
+      "P where the hero starts",
+      "* a gem: picked up when the hero slides over it or stops on it",
+      "o a rock on the ice: it stops the hero like a wall"
+    ]
+  },
+  "slide": { "cellsPerSecond": 12, "bumpPixels": 3, "bumpMs": 130 },
+  "rules": { "limitFactor": 3, "twoStarFactor": 1.5, "lowMoves": 3 },
+  "score": { "gem": 10, "star": 100 },
+  "level": { "bannerMs": 1200, "clearMs": 1800, "loseMs": 800 },
+  "colors": { "frame": "#0a1226" },
+  "levels": [
+    {
+      "name": "First slide",
+      "par": 4,
+      "rows": [
+        "#########",
+        "#...*...#",
+        "#......*#",
+        "#...P...#",
+        "#*......#",
+        "#.......#",
+        "#########"
+      ]
+    },
+    {
+      "name": "The rock",
+      "par": 5,
+      "rows": [
+        "#########",
+        "#...P...#",
+        "#.......#",
+        "#.*...*.#",
+        "#o......#",
+        "#*......#",
+        "#########"
+      ]
+    },
+    {
+      "name": "Four winds",
+      "par": 6,
+      "rows": [
+        "#########",
+        "#...*...#",
+        "#......o#",
+        "#.*...*.#",
+        "#o.P....#",
+        "#...*...#",
+        "#########"
+      ]
+    },
+    {
+      "name": "Two rooms",
+      "par": 8,
+      "rows": [
+        "#########",
+        "#...#...#",
+        "#*..#*.o#",
+        "#.......#",
+        "#o.*#..*#",
+        "#.P.#...#",
+        "#########"
+      ]
+    },
+    {
+      "name": "The vault",
+      "par": 10,
+      "rows": [
+        "#########",
+        "#..o.*..#",
+        "#......o#",
+        "#.**#**.#",
+        "#o..P...#",
+        "#..*.o..#",
+        "#########"
+      ]
+    }
+  ]
+}

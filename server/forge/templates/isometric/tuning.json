@@ -1,0 +1,10 @@
+{
+  "title": "Glimmer Grove",
+  "tagline": "Gather every glimmer before the wisps find you.",
+  "how": ["Collect all the glimmers to clear a level", "Wisps cost a life", "Trees and rocks block the way"],
+  "round": { "seconds": 75, "lives": 3 },
+  "map": { "cols": 10, "rows": 10, "tileW": 64, "tileH": 32, "originX": 320, "originY": 30, "trees": 9, "rocks": 5, "clearAroundStart": 2 },
+  "player": { "speed": 3.2, "radius": 0.28, "invulnerableMs": 1200 },
+  "glimmers": { "perLevel": 6, "score": 10, "reach": 0.55 },
+  "wisps": { "start": 1, "max": 5, "speed": 1.1, "speedPerLevel": 0.15, "homing": 0.6, "reach": 0.5, "safeTiles": 4 }
+}

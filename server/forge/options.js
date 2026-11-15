@@ -21,10 +21,11 @@ export const OPTIONS = {
     { key: 'hard', label: 'Hard' },
     { key: 'adaptive', label: 'Adaptive' },
   ],
+  // How long one round lasts. The demo template uses 45 s, 90 s and no clock (lives only).
   lengths: [
-    { key: 'quick', label: 'Quick', hint: 'About a minute a round' },
-    { key: 'medium', label: 'Medium', hint: 'A few minutes' },
-    { key: 'long', label: 'Long', hint: 'Keep going till you drop' },
+    { key: 'quick', label: 'Quick', hint: '45-second rounds' },
+    { key: 'medium', label: 'Medium', hint: '90-second rounds' },
+    { key: 'long', label: 'Endless', hint: 'no clock, lives only' },
   ],
   devices: [
     { key: 'keyboard', label: 'Keyboard', locked: true },
@@ -64,3 +65,37 @@ export const OPTIONS = {
 
 export const BOOSTER_KEYS = BOOSTERS.map((b) => b.key);
 export const boosterText = (key) => BOOSTERS.find((b) => b.key === key)?.text || key;
+
+// Extras the player writes themselves, next to the suggestions above.
+export const OWN_EXTRAS = { max: 5, maxLength: 40 };
+
+/** The player's own extras: short plain lines, no duplicates, at most OWN_EXTRAS.max of them. */
+export function cleanOwnExtras(list) {
+  const seen = new Set();
+  const out = [];
+  for (const raw of Array.isArray(list) ? list : []) {
+    const text = String(raw ?? '')
+      .replace(/[\u0000-\u001f\u007f<>`]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, OWN_EXTRAS.maxLength);
+    const key = text.toLowerCase();
+    if (text.length < 2 || seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+    if (out.length >= OWN_EXTRAS.max) break;
+  }
+  return out;
+}
+
+/** The round length in the words the player picked it by, for example "endless (no clock, lives only)". */
+export function lengthText(key) {
+  const length = OPTIONS.lengths.find((l) => l.key === key);
+  return length ? `${length.label.toLowerCase()} (${length.hint})` : String(key || 'medium');
+}
+
+/** The extras line of a brief: the suggestions the player added, then their own. */
+export function extrasText(spec, none) {
+  const lines = [...(spec.boosters || []).map(boosterText), ...(spec.ownExtras || []).map((x) => `${x} (the player's own words)`)];
+  return lines.length ? lines.join('; ') : none;
+}

@@ -11,6 +11,8 @@ import { sfx } from './audio.js';
 import { bindInput } from './input.js';
 import { initRoom } from './background.js';
 import { paintAvatar } from './account.js';
+import { applyOverrides } from './labelstore.js';
+import { onUnlock, unlockFromGame, forGame } from './achievements.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -62,6 +64,9 @@ const els = {
   toast: $('toast'),
   empty: $('empty'),
   account: $('btn-account'),
+  settings: $('btn-settings'),
+  trophies: $('btn-trophies'),
+  trophyCount: $('trophy-count'),
 };
 
 const state = {
@@ -75,6 +80,7 @@ const state = {
 
 let stage = null;
 let frame = null; // the game's iframe while playing
+let playing = null; // the game that iframe belongs to
 let toastTimer = 0;
 let escTimer = 0;
 
@@ -130,6 +136,7 @@ function showGame(index, dir = 1) {
   stage.setAccent(c1, c2);
 
   els.counter.textContent = `${pad2(index + 1)} / ${pad2(games.length)}`;
+  paintTrophies(game);
   els.title.textContent = game.title;
   els.tagline.textContent = game.tagline || game.description || '';
 
@@ -259,6 +266,73 @@ async function initAccount() {
   }
 }
 
+// ---------- achievements and settings ----------
+
+/** The star belongs to the selected game: only a playable game has one, and it counts what was earned. */
+function paintTrophies(game = games[stage?.index]) {
+  if (!game) return;
+  els.trophies.hidden = game.status !== 'playable';
+  const { done } = forGame(game);
+  els.trophyCount.textContent = done ? String(done) : '';
+  els.trophies.title = `Achievements · ${game.title}`;
+  els.trophies.setAttribute('aria-label', `Achievements for ${game.title}`);
+}
+
+/** Open one of the dialogs (loaded on first use). The shelf ignores keys and pointers meanwhile. */
+async function openPanel(name, options = {}) {
+  if (state.busy || state.playing) return;
+  noteActivity();
+  state.busy = true;
+  sfx.tick();
+  try {
+    const panels = await import('./panels.js');
+    await panels[name]({
+      ...options,
+      onClose: () => {
+        state.busy = false;
+        noteActivity();
+        paintTrophies();
+      },
+    });
+  } catch (err) {
+    console.error('The dialog could not be opened.', err);
+    state.busy = false;
+    toast('That could not be opened');
+  }
+}
+
+/** A picture was added to, or removed from, a cartridge's label (from the settings dialog). */
+function labelChanged(slug, which, url) {
+  const i = indexOfSlug(slug);
+  if (i < 0) return;
+  const game = games[i];
+  const cart = stage.carts[i];
+  if (which === 'label') {
+    cart.setLabel(url || game.defaultLabel || '');
+  } else {
+    cart.setMask(url || game.defaultMask || '');
+  }
+  stage.current.pop.v += 5;
+}
+
+function initAchievements() {
+  paintTrophies();
+  onUnlock((a) => {
+    paintTrophies();
+    els.trophies.classList.remove('pulse');
+    void els.trophies.offsetWidth;
+    els.trophies.classList.add('pulse');
+    toast(`★ ${a.title} · ${a.game}`);
+    sfx.cheat();
+  });
+  // A game can award one itself (see the README): it posts a message to the page that embeds it.
+  window.addEventListener('message', (ev) => {
+    if (!frame || !playing || ev.source !== frame.contentWindow) return;
+    const msg = ev.data;
+    if (msg && typeof msg === 'object' && msg.type === 'gs64:achievement') unlockFromGame(playing, msg);
+  });
+}
+
 // ---------- launch / eject ----------
 
 function startEscHold() {
@@ -293,6 +367,7 @@ function mountFrame(game) {
       /* cross-origin game: the Eject button and browser Back still work */
     }
   });
+  playing = game;
   frame.src = game.url;
   els.player.prepend(frame);
   els.player.hidden = false;
@@ -311,6 +386,7 @@ async function openForgeDashboard(view) {
       sfx,
       toast,
       view,
+      games, // for "see games made in this look"
       onClose: () => {
         state.busy = false;
         noteActivity();
@@ -383,6 +459,7 @@ async function eject({ fromHistory = false } = {}) {
 
   frame?.remove();
   frame = null;
+  playing = null;
   els.player.hidden = true;
   state.playing = false;
   stage.setLaunch(false); // the cartridge pops back out
@@ -399,6 +476,7 @@ async function eject({ fromHistory = false } = {}) {
 function resetLaunch() {
   frame?.remove();
   frame = null;
+  playing = null;
   els.player.hidden = true;
   state.playing = false;
   state.busy = false;
@@ -450,6 +528,14 @@ async function boot() {
       els.list.append(a);
     }
   };
+
+  // Label pictures the player uploaded, and the folders' label-mask files: onto the games before
+  // the cartridges are drawn. Never holds up the page for long.
+  try {
+    await Promise.race([applyOverrides(games), wait(1500)]);
+  } catch {
+    /* the shelf works without them */
+  }
 
   try {
     stage = new Stage(els.canvas, games, { reducedMotion });
@@ -533,6 +619,8 @@ async function boot() {
   onClick(els.flip, flip);
   onClick(els.sound, toggleSound);
   onClick(els.eject, () => eject());
+  onClick(els.trophies, () => openPanel('openAchievements', { game: games[stage.index] }));
+  onClick(els.settings, () => openPanel('openSettings', { games, slug: games[stage.index]?.slug, onChange: labelChanged }));
   els.full.hidden = !fsEnabled(); // no point offering it where the browser cannot do it
   onClick(els.full, () => {
     if (fsElement()) fsExit()?.catch?.(() => {});
@@ -589,6 +677,7 @@ async function boot() {
       buildGameList();
       els.list.children[stage.index]?.setAttribute('aria-current', 'true');
       initAccount();
+      initAchievements();
       loadLateFonts();
       stage.current.ensureBack(); // so the first flip has no hitch
     });

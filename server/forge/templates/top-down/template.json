@@ -1,0 +1,11 @@
+{
+  "name": "top-down",
+  "title": "Hedge Hustle",
+  "perspective": "top-down",
+  "summary": "A world seen from above that is bigger than the screen. The map is rows of characters in tuning.json (walls, floor, the start, pickups, guards), the camera follows the hero, and walls block the way. The hero walks in 8 directions with 4 facings and slides along walls, collects things and avoids guards that patrol back and forth. Lives, a round clock, and a new map for every level.",
+  "suits": "Ideas with a place to find your way through: mazes, gardens, dungeons, towns, ships and museums; collecting and delivering, sneaking past guards, exploring room by room.",
+  "movement": "8-way with 4 facings (can be changed to 4-way)",
+  "size": [320, 180],
+  "art": "pixel",
+  "playbooks": ["top-down", "arcade"]
+}

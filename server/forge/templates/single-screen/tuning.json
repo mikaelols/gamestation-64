@@ -1,0 +1,11 @@
+{
+  "title": "Spark Sweep",
+  "tagline": "Grab the sparks. Dodge the drones.",
+  "how": ["Collect sparks for points", "Drones cost a life", "Dash through tight gaps"],
+  "round": { "seconds": 60, "lives": 3 },
+  "player": { "speed": 78, "dashSpeed": 200, "dashMs": 160, "dashCooldownMs": 900, "invulnerableMs": 1100, "radius": 5 },
+  "sparks": { "atOnce": 3, "score": 10, "radius": 6, "margin": 14 },
+  "drones": { "start": 2, "max": 7, "addEverySparks": 4, "speed": 34, "speedPerLevel": 4, "radius": 6, "safeRadius": 60 },
+  "arena": { "inset": 8, "top": 18 },
+  "colors": { "wall": "#3d4a8a", "floor": "#1a2040" }
+}

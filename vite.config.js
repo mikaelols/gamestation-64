@@ -7,6 +7,7 @@ import { hold } from './server/forge/install.js';
 const GAMES_DIR = path.resolve('public/games');
 const BG_DIR = path.resolve('public/bg');
 const LABEL_FILES = ['label.webp', 'label.png', 'label.jpg', 'label.jpeg'];
+const MASK_FILES = ['label-mask.webp', 'label-mask.png', 'label-mask.jpg', 'label-mask.jpeg'];
 const ROOM_FILES = ['room.webp', 'room.avif', 'room.jpg', 'room.jpeg', 'room.png'];
 
 /** The background photo, if one has been dropped into public/bg/. */
@@ -28,7 +29,7 @@ const BLANK_GAME = {
   slug: 'new-cartridge',
   title: 'Empty Cartridge',
   tagline: 'Describe a game. Claude builds it. It lands on the shelf.',
-  description: 'A blank cartridge, waiting for an idea. Press start to open the Cartridge Forge: tell it what game you want, pick the extras, and an Opus director with a team of Sonnet builders will make it.',
+  description: 'A blank cartridge, waiting for an idea. Press start to open the Cartridge Forge: tell it what game you want, pick the extras, and an Opus game director and a Sonnet engineer will make it.',
   genre: 'Create',
   players: '',
   year: '',
@@ -41,6 +42,8 @@ const BLANK_GAME = {
   order: 99999,
   status: 'blank',
   label: '',
+  labelMask: '',
+  achievements: [],
   url: '',
 };
 
@@ -62,7 +65,8 @@ function scanGames(withBlank = false) {
       }
     }
     const label = LABEL_FILES.find((f) => fs.existsSync(path.join(dir, f)));
-    const hasIndex = fs.existsSync(path.join(dir, 'index.html'));
+    const mask = MASK_FILES.find((f) => fs.existsSync(path.join(dir, f)));
+    const hasIndex =fs.existsSync(path.join(dir, 'index.html'));
     const external = typeof meta.url === 'string' && meta.url.length > 0;
     let status = meta.status || 'playable';
     if (status === 'playable' && !hasIndex && !external) status = 'coming-soon';
@@ -79,11 +83,18 @@ function scanGames(withBlank = false) {
       shell: meta.shell || 'grey',
       colors: Array.isArray(meta.colors) ? meta.colors.slice(0, 2) : [],
       labelStyle: meta.labelStyle || 'auto',
+      style: typeof meta.style === 'string' ? meta.style : '', // the look, for the forge's "games in this look"
       badge: meta.badge || '',
       launch: meta.launch === 'navigate' ? 'navigate' : 'embed',
       order: Number.isFinite(meta.order) ? meta.order : 1000,
       status,
       label: label ? `/games/${slug}/${label}` : '',
+      achievements: Array.isArray(meta.achievements)
+        ? meta.achievements
+            .filter((x) => x && typeof x.id === 'string' && x.id)
+            .map((x) => ({ id: x.id, title: String(x.title || x.id), text: String(x.description || x.text || '') }))
+        : [],
+      labelMask: mask ? `/games/${slug}/${mask}` : '', // white = shiny
       url: external ? meta.url : `/games/${slug}/index.html`,
     });
   }

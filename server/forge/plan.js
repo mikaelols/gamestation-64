@@ -9,8 +9,8 @@
 // then re-read the prose around the tables.
 
 export const PLAN = {
-  version: 8,
-  updated: '2026-11-14',
+  version: 10,
+  updated: '2026-11-15',
 
   // One "Coin" buys a slice of a build. Players never see dollars per build, only coins.
   coinName: 'Coins',

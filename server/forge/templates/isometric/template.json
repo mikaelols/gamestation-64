@@ -1,0 +1,11 @@
+{
+  "name": "isometric",
+  "title": "Glimmer Grove",
+  "perspective": "isometric",
+  "summary": "A 2:1 isometric map that fits on one screen. The hero walks in 8 directions with a walk and an idle animation for every facing, passes behind and in front of trees and rocks, collects things and avoids creatures that roam the map. Lives, a round clock, levels.",
+  "suits": "Ideas with a place to walk around in: exploring, collecting, small adventures, tidy-up and delivery games, garden, village and dungeon themes.",
+  "movement": "8-way, relative to the screen, at the same map speed in every direction",
+  "size": [640, 360],
+  "art": "pixel",
+  "playbooks": ["isometric-2to1", "arcade"]
+}

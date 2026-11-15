@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "style": { "art": "pixel", "note": "Placeholders drawn by the kit until real art is made." },
+  "assets": [
+    {
+      "id": "hero", "kind": "character", "size": [16, 16], "anchor": [0.5, 0.9],
+      "directions": 4, "mirror": true,
+      "animations": { "idle": { "frames": 2, "fps": 3, "loop": true }, "walk": { "frames": 4, "fps": 10, "loop": true } },
+      "placeholder": { "shape": "blob", "color": "#ffd23f", "accent": "#1b1f3b" }
+    },
+    {
+      "id": "warden", "kind": "character", "size": [16, 16], "anchor": [0.5, 0.9],
+      "directions": 4, "mirror": true,
+      "animations": { "idle": { "frames": 2, "fps": 3, "loop": true }, "walk": { "frames": 4, "fps": 8, "loop": true } },
+      "placeholder": { "shape": "blob", "color": "#ff5a6e", "accent": "#2a0f1c" }
+    },
+    { "id": "parcel", "kind": "pickup", "size": [10, 10], "anchor": [0.5, 0.9], "placeholder": { "shape": "box", "color": "#e8b56a" } },
+    { "id": "firefly", "kind": "icon", "size": [6, 6], "placeholder": { "shape": "pill", "color": "#fff48c" } },
+    { "id": "path", "kind": "tile", "size": [16, 16], "anchor": [0, 0], "variants": 3, "placeholder": { "shape": "tile", "color": "#2b3a4e" } },
+    { "id": "hedge", "kind": "tile", "size": [16, 16], "anchor": [0, 0], "placeholder": { "shape": "box", "color": "#3f8f4f" } },
+    { "id": "backdrop", "kind": "background", "size": [320, 180], "placeholder": { "shape": "backdrop", "color": "#1d3a35", "accent": "#0f1a17" } }
+  ]
+}

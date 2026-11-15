@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "style": { "art": "pixel", "note": "Placeholders drawn by the kit until real art is made." },
+  "assets": [
+    {
+      "id": "hero", "kind": "character", "size": [20, 20], "anchor": [0.5, 0.9],
+      "directions": 4, "mirror": true,
+      "animations": { "idle": { "frames": 2, "fps": 3, "loop": true }, "walk": { "frames": 4, "fps": 10, "loop": true } },
+      "placeholder": { "shape": "blob", "color": "#ffd23f", "accent": "#1b1f3b" }
+    },
+    {
+      "id": "gem", "kind": "pickup", "size": [12, 12],
+      "animations": { "spin": { "frames": 4, "fps": 8, "loop": true } },
+      "placeholder": { "shape": "gem", "color": "#ff5fa2" }
+    },
+    { "id": "rock", "kind": "prop", "size": [18, 18], "placeholder": { "shape": "rock", "color": "#8d93ad" } },
+    { "id": "floor", "kind": "tile", "size": [20, 20], "anchor": [0, 0], "variants": 3, "placeholder": { "shape": "tile", "color": "#27406b" } },
+    { "id": "wall", "kind": "tile", "size": [20, 20], "anchor": [0, 0], "variants": 3, "placeholder": { "shape": "tile", "color": "#a9c8ec" } },
+    { "id": "star", "kind": "icon", "size": [12, 12], "placeholder": { "shape": "star", "color": "#ffd23f" } },
+    { "id": "backdrop", "kind": "background", "size": [320, 180], "placeholder": { "shape": "backdrop", "color": "#1a2f55", "accent": "#0a1226" } }
+  ]
+}

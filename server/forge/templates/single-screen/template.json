@@ -1,0 +1,11 @@
+{
+  "name": "single-screen",
+  "title": "Spark Sweep",
+  "perspective": "single-screen",
+  "summary": "One fixed screen seen from above. The hero moves in 8 directions inside an arena, collects things and avoids things that move. Lives, a round clock, a score and one action button (a dash).",
+  "suits": "Arcade ideas that fit on one screen: collect and dodge, catch and avoid, survive the swarm, defend the middle, simple sports and duels.",
+  "movement": "8-way (can be changed to 4-way or free)",
+  "size": [320, 180],
+  "art": "pixel",
+  "playbooks": ["single-screen", "arcade"]
+}

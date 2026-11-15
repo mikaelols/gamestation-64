@@ -3,11 +3,12 @@
 //
 // Changing a model: give it a row in PRICES, scale the dollar estimates in TIERS by the price
 // ratio (they are typed in, not computed), then follow "Keep the pricing and credit plan current"
-// in CLAUDE.md. The Director was Claude Fable 5.2 until plan version 8.
+// in CLAUDE.md. The Director was Claude Fable 5.2 until plan version 8. Since plan version 10 the
+// code is written by one Lead Engineer with tools (QUALITY.md, phase 1), not by blind builders.
 
 export const MODELS = {
-  director: 'claude-opus-5-5', // plans, designs, delegates, reviews
-  builder: 'claude-sonnet-5-5', // writes the code, one file per agent
+  director: 'claude-opus-5-5', // the Game Director: writes the design, signs the cartridge off
+  engineer: 'claude-sonnet-5-5', // the Lead Engineer: builds the game on the kit, with tools
   pitch: 'claude-sonnet-5-5', // writes the cartridge pitch shown before the build
 };
 
@@ -55,47 +56,47 @@ export function costOf(model, usage = {}) {
 }
 
 /**
- * Quality tiers. `usd` and `minutes` are planning estimates (see docs/FORGE.md for how they
- * were derived); the dashboard replaces them with the measured cost of every real run.
- * `usd` is the sum of the two `split` ranges, and `split.director` assumes the model in
- * MODELS.director: half of what it was on Fable 5.2, on the assumption of the same token counts.
- * `budgetUsd` (the spending cap) did not move with the model.
+ * Quality tiers: budgets of content, not counts of builders. `usd` and `minutes` are planning
+ * estimates (docs/FORGE.md says how they were derived); the dashboard replaces them with the
+ * measured cost of every real run. `usd` is the sum of the two `split` ranges. `split.engineer`
+ * assumes that prompt caching works on the engineer's long conversation: without it that share
+ * would be about three times higher, and the spending cap would stop the build.
+ * `scope` is what the Game Director may design. `fixRounds` is how many times the Director may
+ * ask for changes after the first hand-over. Effort and turns per tier are in agents/*.js.
+ * `budgetUsd` is the spending cap.
  */
 export const TIERS = {
   sketch: {
     label: 'Quick sketch',
-    blurb: '2 builders, no playtest. A rough but playable first draft.',
-    maxBuilders: 2,
+    blurb: 'One mechanic, one level or an endless run. Built on a template and test-played by bots.',
+    scope: { mechanics: 'one mechanic', content: 'an endless run, or one level', extras: 'the screens and sounds of the template, recoloured and renamed' },
     fixRounds: 0,
-    playtest: false,
-    effort: { director: 'medium', builder: 'low' },
-    usd: [0.35, 0.9],
-    split: { director: [0.15, 0.4], builders: [0.2, 0.5] },
-    minutes: [3, 7],
+    playtest: true,
+    usd: [0.4, 1.1],
+    split: { director: [0.1, 0.3], engineer: [0.3, 0.8] },
+    minutes: [4, 9],
     budgetUsd: 2.5,
   },
   standard: {
     label: 'Arcade standard',
-    blurb: 'Up to 4 builders, a real browser playtest and one fix round.',
-    maxBuilders: 4,
+    blurb: 'A mechanic with a twist, three levels or phases, test-played, and one round of changes from the director.',
+    scope: { mechanics: 'one mechanic and one twist', content: 'three levels, or an endless run with three phases the player can name', extras: 'its own sounds for the things that matter, a best score' },
     fixRounds: 1,
     playtest: true,
-    effort: { director: 'high', builder: 'medium' },
-    usd: [1.1, 2.5],
-    split: { director: [0.4, 1.0], builders: [0.7, 1.5] },
-    minutes: [6, 14],
+    usd: [1.3, 3.3],
+    split: { director: [0.3, 0.7], engineer: [1.0, 2.6] },
+    minutes: [8, 20],
     budgetUsd: 6,
   },
   polished: {
     label: 'Polished release',
-    blurb: 'Up to 6 builders, playtests and two fix rounds. Slowest, best.',
-    maxBuilders: 6,
+    blurb: 'Two or three mechanics that combine, five or more levels and a finale, two rounds of changes. Slowest, best.',
+    scope: { mechanics: 'two or three mechanics that combine', content: 'five or more levels or modes, and a finale', extras: 'its own sounds, a best score, extra feedback on every action' },
     fixRounds: 2,
     playtest: true,
-    effort: { director: 'high', builder: 'high' },
-    usd: [3.0, 6.5],
-    split: { director: [1.0, 2.5], builders: [2.0, 4.0] },
-    minutes: [12, 28],
+    usd: [3.0, 7.2],
+    split: { director: [0.5, 1.2], engineer: [2.5, 6.0] },
+    minutes: [18, 45],
     budgetUsd: 14,
   },
 };

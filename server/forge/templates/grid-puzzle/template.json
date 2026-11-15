@@ -1,0 +1,11 @@
+{
+  "name": "grid-puzzle",
+  "title": "Frost Glide",
+  "perspective": "grid-puzzle",
+  "summary": "A turn-based puzzle on a board of cells seen from above, all on one screen. One press is one move: the hero slides until a wall or a rock stops it and picks up every gem on the way. The levels are hand-made rows of characters in tuning.json, each with a par. A move counter, a move limit, stars for the moves against par, undo and reset, a win screen after the last level and a lost level when the moves run out.",
+  "suits": "Ideas where thinking beats reflexes: sliding and pushing puzzles, mazes with a move count, collect-everything boards, tidy-up, sorting and switch puzzles, anything played one move at a time on a grid.",
+  "movement": "4-way, one press per move (a slide here; can be changed to one cell per press)",
+  "size": [320, 180],
+  "art": "pixel",
+  "playbooks": ["grid-puzzle", "puzzle"]
+}
