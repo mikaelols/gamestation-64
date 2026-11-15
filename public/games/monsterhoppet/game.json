@@ -7,7 +7,75 @@
   "year": 2026,
   "controls": "Space to act. A / D to balance and steer. W / S to trim. R restarts, P pauses.",
   "shell": "blue",
-  "colors": ["#d6213b", "#1b4fa0"],
+  "colors": [
+    "#d6213b",
+    "#1b4fa0"
+  ],
   "badge": "New",
-  "order": 0
+  "order": 0,
+  "achievements": [
+    {
+      "id": "first-flight",
+      "title": "First Flight",
+      "text": "Land a jump without falling.",
+      "tier": "bronze"
+    },
+    {
+      "id": "telemark",
+      "title": "Telemark!",
+      "text": "Land with a clean telemark.",
+      "tier": "bronze"
+    },
+    {
+      "id": "k-point",
+      "title": "Past the K-point",
+      "text": "Land beyond the K-point at 200 m.",
+      "tier": "silver"
+    },
+    {
+      "id": "perfect-20",
+      "title": "Perfect 20",
+      "text": "Get a 20 from one of the judges.",
+      "tier": "silver"
+    },
+    {
+      "id": "tailwind",
+      "title": "Against the Wind",
+      "text": "Land beyond the K-point in a tailwind.",
+      "tier": "silver"
+    },
+    {
+      "id": "hill-collector",
+      "title": "Hill Collector",
+      "text": "Fly 10,000 m in all.",
+      "tier": "silver",
+      "goal": 10000
+    },
+    {
+      "id": "hill-size",
+      "title": "Hill Size",
+      "text": "Land beyond the hill size at 240 m.",
+      "tier": "gold"
+    },
+    {
+      "id": "hill-record",
+      "title": "New Hill Record",
+      "text": "Beat the hill record.",
+      "tier": "gold"
+    },
+    {
+      "id": "golden-bell",
+      "title": "Ring the Bell",
+      "text": "Ring a golden cowbell in flight.",
+      "tier": "bronze",
+      "secret": true
+    },
+    {
+      "id": "snow-angel",
+      "title": "Snow Angel",
+      "text": "Fall on three jumps in a row.",
+      "tier": "bronze",
+      "secret": true
+    }
+  ]
 }

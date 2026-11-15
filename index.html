@@ -205,7 +205,7 @@
       <div class="actions">
         <button id="btn-play" class="start" type="button"><span id="play-label">Press start</span></button>
         <button id="btn-trophies" class="trophy" type="button" title="Achievements" aria-haspopup="dialog" aria-label="Achievements">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.7 6.2.8-4.6 4.3 1.2 6.2L12 16.7 6.5 19.8l1.2-6.2L3.1 9.3l6.2-.8z" /></svg>
+          <svg class="px-star" viewBox="0 0 15 15" shape-rendering="crispEdges" aria-hidden="true"><path class="px-o" d="M5 0h5v1h-5zM3 1h3v1h-3zM9 1h3v1h-3zM2 2h2v1h-2zM11 2h2v1h-2zM1 3h2v1h-2zM12 3h2v1h-2zM1 4h1v1h-1zM13 4h1v1h-1zM0 5h2v1h-2zM13 5h2v1h-2zM0 6h1v1h-1zM14 6h1v1h-1zM0 7h1v1h-1zM14 7h1v1h-1zM0 8h1v1h-1zM14 8h1v1h-1zM0 9h2v1h-2zM13 9h2v1h-2zM1 10h1v1h-1zM13 10h1v1h-1zM1 11h2v1h-2zM12 11h2v1h-2zM2 12h2v1h-2zM11 12h2v1h-2zM3 13h3v1h-3zM9 13h3v1h-3zM5 14h5v1h-5z"/><path class="px-s" d="M6 1h3v1h-3zM4 2h2v1h-2zM9 2h2v1h-2zM3 3h1v1h-1zM7 3h1v1h-1zM11 3h1v1h-1zM2 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM12 4h1v1h-1zM2 5h4v1h-4zM9 5h4v1h-4zM1 6h1v1h-1zM3 6h1v1h-1zM11 6h1v1h-1zM13 6h1v1h-1zM1 7h1v1h-1zM4 7h1v1h-1zM10 7h1v1h-1zM13 7h1v1h-1zM1 8h1v1h-1zM5 8h1v1h-1zM9 8h1v1h-1zM13 8h1v1h-1zM2 9h1v1h-1zM4 9h1v1h-1zM7 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM2 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM10 10h1v1h-1zM12 10h1v1h-1zM3 11h3v1h-3zM9 11h3v1h-3zM4 12h2v1h-2zM9 12h2v1h-2zM6 13h3v1h-3z"/><path class="px-f" d="M6 2h3v1h-3zM4 3h3v1h-3zM8 3h3v1h-3zM3 4h3v1h-3zM9 4h3v1h-3zM2 6h1v1h-1zM12 6h1v1h-1zM2 7h2v1h-2zM11 7h2v1h-2zM2 8h3v1h-3zM10 8h3v1h-3zM3 9h1v1h-1zM11 9h1v1h-1zM3 10h1v1h-1zM7 10h1v1h-1zM11 10h1v1h-1zM6 11h3v1h-3zM6 12h3v1h-3z"/><path class="px-h" d="M7 4h1v1h-1zM6 5h3v1h-3zM4 6h7v1h-7zM5 7h5v1h-5zM6 8h3v1h-3zM5 9h2v1h-2zM8 9h2v1h-2zM5 10h1v1h-1zM9 10h1v1h-1z"/></svg>
           <b id="trophy-count" aria-hidden="true"></b>
         </button>
       </div>
@@ -233,6 +233,8 @@
         <button id="btn-eject" type="button" title="Back to the shelf (hold Esc)"><span>⏏ Eject</span></button>
         <button id="btn-full" type="button" title="Fullscreen"><span>Fullscreen</span></button>
       </div>
+      <!-- Achievement popups (src/popups.js), drawn over the game. -->
+      <div id="ach-pops" aria-live="polite"></div>
     </div>
     <div id="crt" aria-hidden="true"></div>
     <div id="toast" role="status" aria-live="polite"></div>

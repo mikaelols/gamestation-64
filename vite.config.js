@@ -92,7 +92,14 @@ function scanGames(withBlank = false) {
       achievements: Array.isArray(meta.achievements)
         ? meta.achievements
             .filter((x) => x && typeof x.id === 'string' && x.id)
-            .map((x) => ({ id: x.id, title: String(x.title || x.id), text: String(x.description || x.text || '') }))
+            .map((x) => ({
+              id: x.id,
+              title: String(x.title || x.id),
+              text: String(x.description || x.text || ''),
+              tier: ['bronze', 'silver', 'gold'].includes(x.tier) ? x.tier : 'bronze',
+              secret: x.secret === true,
+              goal: Number.isFinite(x.goal) && x.goal > 0 ? Math.round(x.goal) : 0,
+            }))
         : [],
       labelMask: mask ? `/games/${slug}/${mask}` : '', // white = shiny
       url: external ? meta.url : `/games/${slug}/index.html`,

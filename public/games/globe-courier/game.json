@@ -7,6 +7,74 @@
   "year": 2026,
   "controls": "A / D or arrows to turn. W / S to boost or slow. Mouse wheel to zoom. Space opens the drop bay: 1-6 picks a crate, click to drop it. L lands, P pauses.",
   "shell": "clear-blue",
-  "colors": ["#1fb5c9", "#ffb238"],
-  "badge": "New"
+  "colors": [
+    "#1fb5c9",
+    "#ffb238"
+  ],
+  "badge": "New",
+  "achievements": [
+    {
+      "id": "wheels-up",
+      "title": "Wheels Up",
+      "text": "Take off from the carrier.",
+      "tier": "bronze"
+    },
+    {
+      "id": "signed-for",
+      "title": "Signed For",
+      "text": "Deliver your first crate.",
+      "tier": "bronze"
+    },
+    {
+      "id": "back-on-deck",
+      "title": "Back on Deck",
+      "text": "Land on the carrier after a mission.",
+      "tier": "bronze"
+    },
+    {
+      "id": "bullseye",
+      "title": "Bullseye",
+      "text": "Drop a crate within 50 km of its city.",
+      "tier": "silver"
+    },
+    {
+      "id": "full-manifest",
+      "title": "Full Manifest",
+      "text": "Deliver every crate of a mission.",
+      "tier": "silver"
+    },
+    {
+      "id": "high-roller",
+      "title": "High Roller",
+      "text": "Win a staked drop.",
+      "tier": "silver"
+    },
+    {
+      "id": "memory-palace",
+      "title": "Memory Palace",
+      "text": "Drop every crate of a mission within 200 km of its city.",
+      "tier": "gold"
+    },
+    {
+      "id": "frequent-flyer",
+      "title": "Frequent Flyer",
+      "text": "Deliver 100 crates in all.",
+      "tier": "gold",
+      "goal": 100
+    },
+    {
+      "id": "wrong-city",
+      "title": "Wrong City",
+      "text": "Drop a crate right on top of a different city.",
+      "tier": "bronze",
+      "secret": true
+    },
+    {
+      "id": "wrong-hemisphere",
+      "title": "Wrong Hemisphere",
+      "text": "Drop a crate 10,000 km from its city.",
+      "tier": "bronze",
+      "secret": true
+    }
+  ]
 }

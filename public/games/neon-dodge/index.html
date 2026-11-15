@@ -15,9 +15,25 @@
       // Demo game for the shelf. Replace this folder with your own game.
       const canvas = document.getElementById('c');
       const ctx = canvas.getContext('2d');
-      let W, H, player, blocks, time, over, spawn, last = 0;
+      let W, H, player, blocks, time, over, spawn, shaves, still, lastX, last = 0;
       const keys = {};
 
+      // Achievements: the shelf (Gamestation 64) shows them; see game.json for the list.
+      function achieve(id) {
+        if (parent !== window) parent.postMessage({ type: 'gs64:achievement', id }, '*');
+      }
+      function progress(id, add) {
+        if (parent !== window) parent.postMessage({ type: 'gs64:progress', id, add }, '*');
+      }
+      function survived(before) {
+        for (const [s, id] of [[10, 'still-here'], [60, 'one-minute'], [90, 'neon-dream']]) if (before < s && time >= s) achieve(id);
+        if (still >= 15) achieve('statue');
+      }
+      function crashed() {
+        if (over) return;
+        over = true;
+        progress('hundred-runs', 1);
+      }
       function resize() {
         W = canvas.width = innerWidth;
         H = canvas.height = innerHeight;
@@ -28,15 +44,21 @@
         time = 0;
         over = false;
         spawn = 0;
+        shaves = 0;
+        still = 0;
+        lastX = player.x;
       }
       function frame(t) {
         const dt = Math.min(0.033, (t - last) / 1000 || 0);
         last = t;
         if (!over) {
+          const before = time;
           time += dt;
           if (keys.ArrowLeft) player.x -= 640 * dt;
           if (keys.ArrowRight) player.x += 640 * dt;
           player.x = Math.max(player.size / 2, Math.min(W - player.size / 2, player.x));
+          still = Math.abs(player.x - lastX) > 0.5 ? 0 : still + dt;
+          lastX = player.x;
           spawn -= dt;
           if (spawn <= 0) {
             const w = 50 + Math.random() * 110;
@@ -47,9 +69,16 @@
           for (const b of blocks) {
             b.y += b.v * dt;
             if (b.y + b.h > py && b.y < py + player.size && b.x < player.x + player.size / 2 && b.x + b.w > player.x - player.size / 2) {
-              over = true;
+              crashed();
+            }
+            // a close shave: the block went past the player's row less than 10 px from it
+            if (!over && !b.passed && b.y > py + player.size) {
+              b.passed = true;
+              const gap = Math.max(b.x - (player.x + player.size / 2), player.x - player.size / 2 - (b.x + b.w));
+              if (gap >= 0 && gap < 10 && ++shaves === 20) achieve('close-shave');
             }
           }
+          if (!over) survived(before);
           blocks = blocks.filter((b) => b.y < H + 40);
         }
         ctx.fillStyle = '#07061a';

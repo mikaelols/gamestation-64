@@ -1,11 +1,11 @@
 // The two dialogs of the shelf: Achievements (the star) and Settings (the gear).
 // Loaded the first time either button is pressed, so the opening of the page never pays for them.
 
-import { forGame } from './achievements.js';
+import { forGame, TIERS } from './achievements.js';
+import { STAR, coin } from './coin.js';
 import { canSave, loadAll, setPicture, urlFor } from './labelstore.js';
 import { drawFrontLabel, loadLabelImage, LABEL_PX } from './label.js';
 
-const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.7 6.2.8-4.6 4.3 1.2 6.2L12 16.7 6.5 19.8l1.2-6.2L3.1 9.3l6.2-.8z"/></svg>';
 const CLOSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
 
 function el(tag, className, children = [], attrs = {}) {
@@ -78,27 +78,72 @@ const when = (ms) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric'
 /** The achievements of one game (the star on the shelf). */
 export function openAchievements({ game, onClose } = {}) {
   const snap = forGame(game);
-  const item = ({ title, text, at }) => {
-    const li = el('li', `ach${at ? ' done' : ''}`);
-    const icon = el('span');
-    icon.innerHTML = STAR;
-    const words = el('div', '', [el('b', '', title), el('span', '', text)]);
-    if (at) words.append(el('small', '', `Unlocked ${when(at)}`));
-    li.append(icon.firstChild, words);
+  // earned first (newest on top), then the ones counting up, then the rest, then the secrets
+  const order = (a) => (a.at ? 0 : a.goal && a.have ? 1 : a.secret ? 3 : 2);
+  const sorted = snap.items.slice().sort((a, b) => order(a) - order(b) || (a.at && b.at ? b.at - a.at : 0));
+
+  const item = (a) => {
+    const hidden = a.secret && !a.at;
+    const tier = TIERS[a.tier];
+    const li = el('li', `ach ${a.at ? 'done' : 'locked'}${hidden ? ' hidden' : ''} t-${hidden ? 'secret' : a.tier}`);
+    const words = el('div', 'words', [
+      el('b', '', hidden ? 'Secret achievement' : a.title),
+      el('span', '', hidden ? 'Keep playing to find it.' : a.text),
+    ]);
+    if (a.at) {
+      words.append(el('small', '', `Earned ${when(a.at)}${a.secret ? ' · Secret' : ''}`));
+    } else if (a.goal) {
+      const bar = el('div', 'mini', el('i'), { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(a.goal), 'aria-valuenow': String(a.have) });
+      bar.style.setProperty('--p', `${(a.have / a.goal) * 100}%`);
+      words.append(bar, el('small', '', `${a.have.toLocaleString()} / ${a.goal.toLocaleString()}`));
+    }
+    const side = hidden
+      ? el('div', 'side', el('em', 'chip', '???'))
+      : el('div', 'side', [el('em', 'chip', tier.name), el('small', 'pts', `${a.points} pts`)]);
+    li.append(coin(hidden ? 'secret' : a.tier, { question: hidden }), words, side);
     return li;
   };
 
   const body = [];
   if (snap.total) {
-    const bar = el('div', 'trophy-bar', el('i'), { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(snap.total), 'aria-valuenow': String(snap.done) });
+    const bar = el('div', 'trophy-bar', el('i'), { role: 'progressbar', 'aria-label': 'Achievements earned', 'aria-valuemin': '0', 'aria-valuemax': String(snap.total), 'aria-valuenow': String(snap.done) });
     bar.style.setProperty('--done', `${Math.round((snap.done / snap.total) * 100)}%`);
-    body.push(bar, el('ul', 'ach-list', snap.items.map(item)));
+    const tiers = el(
+      'div',
+      'ach-tiers',
+      Object.entries(TIERS).map(([k, t]) => el('span', `t-${k}`, [el('i'), `${t.name} ${snap.tiers[k].done}/${snap.tiers[k].total}`])),
+    );
+    const head = el('div', 'ach-summary', [
+      el('div', 'ach-game', [el('b', '', game.title), el('span', 'pts', `${snap.points} / ${snap.maxPoints} pts`)]),
+      bar,
+      tiers,
+    ]);
+    if (snap.complete) head.prepend(el('div', 'ach-complete', [coin('gold'), el('span', '', 'Cartridge complete')]));
+
+    const list = el('ul', 'ach-list');
+    let filter = 'all';
+    const paint = () => {
+      const shown = sorted.filter((a) => filter === 'all' || (filter === 'done' ? a.at : !a.at));
+      list.replaceChildren(...(shown.length ? shown.map(item) : [el('li', 'ach-none', filter === 'done' ? 'Nothing earned yet. Press start and go get one.' : 'You have earned them all.')]));
+    };
+    const filters = el('div', 'ach-filters', [], { role: 'group', 'aria-label': 'Show' });
+    for (const [k, label] of [['all', 'All'], ['done', 'Earned'], ['todo', 'To go']]) {
+      const b = el('button', '', label, { type: 'button', 'aria-pressed': String(k === filter) });
+      b.addEventListener('click', () => {
+        filter = k;
+        for (const x of filters.children) x.setAttribute('aria-pressed', String(x === b));
+        paint();
+      });
+      filters.append(b);
+    }
+    paint();
+    body.push(head, filters, list);
   } else {
     body.push(
       el('div', 'ach-empty', [
         el('span', 'big'),
         el('p', '', `${game.title} has no achievements yet.`),
-        el('p', 'note', 'They are coming later. Each game will have its own, and they will show up here as you earn them.'),
+        el('p', 'note', 'Each game has its own, and they show up here as you earn them.'),
       ]),
     );
     body[0].firstChild.innerHTML = STAR;

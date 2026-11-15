@@ -12,7 +12,8 @@ import { bindInput } from './input.js';
 import { initRoom } from './background.js';
 import { paintAvatar } from './account.js';
 import { applyOverrides } from './labelstore.js';
-import { onUnlock, unlockFromGame, forGame } from './achievements.js';
+import { onUnlock, onProgress, onComplete, unlockFromGame, progressFromGame, forGame } from './achievements.js';
+import { initPopups, showUnlock, showProgress, showComplete } from './popups.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -67,6 +68,7 @@ const els = {
   settings: $('btn-settings'),
   trophies: $('btn-trophies'),
   trophyCount: $('trophy-count'),
+  pops: $('ach-pops'),
 };
 
 const state = {
@@ -272,8 +274,9 @@ async function initAccount() {
 function paintTrophies(game = games[stage?.index]) {
   if (!game) return;
   els.trophies.hidden = game.status !== 'playable';
-  const { done } = forGame(game);
+  const { done, complete } = forGame(game);
   els.trophyCount.textContent = done ? String(done) : '';
+  els.trophies.classList.toggle('complete', complete);
   els.trophies.title = `Achievements · ${game.title}`;
   els.trophies.setAttribute('aria-label', `Achievements for ${game.title}`);
 }
@@ -317,19 +320,35 @@ function labelChanged(slug, which, url) {
 
 function initAchievements() {
   paintTrophies();
+  initPopups(els.pops);
   onUnlock((a) => {
     paintTrophies();
     els.trophies.classList.remove('pulse');
     void els.trophies.offsetWidth;
     els.trophies.classList.add('pulse');
-    toast(`★ ${a.title} · ${a.game}`);
-    sfx.cheat();
+    // over the game while it is played; on the shelf (a game that reports late) as a toast
+    if (state.playing) showUnlock(a);
+    else toast(`${a.title} · ${a.game}`);
+    sfx.achieve(a.secret ? 'secret' : a.tier);
+  });
+  onProgress((p) => {
+    if (!state.playing) return;
+    showProgress(p);
+    sfx.progress();
+  });
+  onComplete((c) => {
+    paintTrophies();
+    if (!state.playing) return;
+    showComplete(c);
+    setTimeout(() => sfx.complete(), 1400);
   });
   // A game can award one itself (see the README): it posts a message to the page that embeds it.
   window.addEventListener('message', (ev) => {
     if (!frame || !playing || ev.source !== frame.contentWindow) return;
     const msg = ev.data;
-    if (msg && typeof msg === 'object' && msg.type === 'gs64:achievement') unlockFromGame(playing, msg);
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'gs64:achievement') unlockFromGame(playing, msg);
+    else if (msg.type === 'gs64:progress') progressFromGame(playing, msg);
   });
 }
 

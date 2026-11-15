@@ -143,6 +143,32 @@ export const sfx = {
     notes.forEach((f, i) => tone({ type: 'square', from: f, at: i * 0.06, dur: 0.12, gain: 0.09 }));
   },
 
+  /** An achievement: a longer jingle the higher the tier ('bronze', 'silver', 'gold', 'secret'). */
+  achieve(tier = 'bronze') {
+    const notes = {
+      bronze: [659.25, 880],
+      silver: [659.25, 880, 1108.7],
+      gold: [659.25, 880, 1108.7, 1318.5],
+      secret: [440, 554.4, 740, 880],
+    }[tier] || [659.25, 880];
+    const type = tier === 'secret' ? 'triangle' : 'square';
+    notes.forEach((f, i) => tone({ type, from: f, at: i * 0.08, dur: 0.22, gain: 0.08 }));
+    if (tier === 'gold') noise({ at: 0.3, dur: 0.3, gain: 0.06, from: 6000, q: 0.7 });
+  },
+
+  /** A goal passed a quarter mark. */
+  progress() {
+    tone({ type: 'square', from: 880, dur: 0.07, gain: 0.06 });
+    tone({ type: 'square', from: 1174.7, at: 0.07, dur: 0.1, gain: 0.06 });
+  },
+
+  /** Every achievement of a game. */
+  complete() {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568];
+    notes.forEach((f, i) => tone({ type: 'square', from: f, at: i * 0.09, dur: 0.24, gain: 0.08 }));
+    tone({ type: 'triangle', from: 1046.5, at: 0.6, dur: 0.8, gain: 0.1 });
+  },
+
   /** Slot machine: the lever. */
   spinStart() {
     noise({ dur: 0.4, gain: 0.14, from: 400, to: 2200, q: 0.7 });

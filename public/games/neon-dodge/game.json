@@ -7,6 +7,49 @@
   "year": 2026,
   "controls": "Mouse, touch or ← → to move. Space to restart.",
   "shell": "charcoal",
-  "colors": ["#00e5ff", "#7a3cff"],
-  "order": 2
+  "colors": [
+    "#00e5ff",
+    "#7a3cff"
+  ],
+  "order": 2,
+  "achievements": [
+    {
+      "id": "still-here",
+      "title": "Still Here",
+      "text": "Last 10 seconds.",
+      "tier": "bronze"
+    },
+    {
+      "id": "hundred-runs",
+      "title": "Fifty Runs",
+      "text": "Play 50 runs.",
+      "tier": "bronze",
+      "goal": 50
+    },
+    {
+      "id": "one-minute",
+      "title": "One Minute",
+      "text": "Last 60 seconds.",
+      "tier": "silver"
+    },
+    {
+      "id": "close-shave",
+      "title": "Close Shave",
+      "text": "Slip past 20 blocks by a hair in one run.",
+      "tier": "silver"
+    },
+    {
+      "id": "neon-dream",
+      "title": "Neon Dream",
+      "text": "Last 90 seconds.",
+      "tier": "gold"
+    },
+    {
+      "id": "statue",
+      "title": "Statue",
+      "text": "Stand still for 15 seconds.",
+      "tier": "silver",
+      "secret": true
+    }
+  ]
 }

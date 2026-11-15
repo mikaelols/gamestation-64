@@ -7,7 +7,56 @@
   "year": 2026,
   "controls": "Mouse, touch or ← → to move. Space to restart.",
   "shell": "grey",
-  "colors": ["#3a2bd6", "#ff5ad1"],
+  "colors": [
+    "#3a2bd6",
+    "#ff5ad1"
+  ],
   "badge": "Demo",
-  "order": 1
+  "order": 1,
+  "achievements": [
+    {
+      "id": "first-wish",
+      "title": "First Wish",
+      "text": "Catch your first star.",
+      "tier": "bronze"
+    },
+    {
+      "id": "handful",
+      "title": "A Handful",
+      "text": "Catch 25 stars in one night.",
+      "tier": "bronze"
+    },
+    {
+      "id": "clean-night",
+      "title": "Clean Night",
+      "text": "Catch 30 stars without a miss.",
+      "tier": "silver"
+    },
+    {
+      "id": "bucket-list",
+      "title": "Bucket List",
+      "text": "Catch 100 stars in one night.",
+      "tier": "silver"
+    },
+    {
+      "id": "insomniac",
+      "title": "Insomniac",
+      "text": "Catch 200 stars in one night.",
+      "tier": "gold"
+    },
+    {
+      "id": "stargazer",
+      "title": "Stargazer",
+      "text": "Catch 1,000 stars in all.",
+      "tier": "gold",
+      "goal": 1000
+    },
+    {
+      "id": "last-second",
+      "title": "Last Second",
+      "text": "Catch a star a hair above the grass.",
+      "tier": "bronze",
+      "secret": true
+    }
+  ]
 }

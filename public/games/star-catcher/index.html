@@ -15,9 +15,26 @@
       // Demo game for the shelf. Replace this folder with your own game.
       const canvas = document.getElementById('c');
       const ctx = canvas.getContext('2d');
-      let W, H, bucket, stars, score, lives, over, spawn, last = 0;
+      let W, H, bucket, stars, score, lives, over, spawn, missed, last = 0;
       const keys = {};
 
+      // Achievements: the shelf (Gamestation 64) shows them; see game.json for the list.
+      function achieve(id) {
+        if (parent !== window) parent.postMessage({ type: 'gs64:achievement', id }, '*');
+      }
+      function progress(id, add) {
+        if (parent !== window) parent.postMessage({ type: 'gs64:progress', id, add }, '*');
+      }
+      function caught(s) {
+        score++;
+        progress('stargazer', 1);
+        if (score === 1) achieve('first-wish');
+        if (score === 25) achieve('handful');
+        if (score === 30 && !missed) achieve('clean-night');
+        if (score === 100) achieve('bucket-list');
+        if (score === 200) achieve('insomniac');
+        if (s.y > H - 38) achieve('last-second');
+      }
       function resize() {
         W = canvas.width = innerWidth;
         H = canvas.height = innerHeight;
@@ -28,6 +45,7 @@
         score = 0;
         lives = 3;
         over = false;
+        missed = false;
         spawn = 0;
       }
       function star(x, y, r) {
@@ -55,10 +73,11 @@
           for (const s of stars) s.y += s.v * dt;
           stars = stars.filter((s) => {
             if (s.y > H - 70 && s.y < H - 30 && Math.abs(s.x - bucket.x) < bucket.w / 2 + 10) {
-              score++;
+              caught(s);
               return false;
             }
             if (s.y > H + 20) {
+              missed = true;
               if (--lives <= 0) over = true;
               return false;
             }

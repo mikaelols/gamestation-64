@@ -83,23 +83,38 @@ Add `label.png`, `label.jpg` or `label.webp` to the game folder. The label area 
 
 ### Achievements
 
-The star next to **Press start** opens the achievements of the game that is selected. Each game has its own; the shelf has none of its own. A game with none yet says so, and the star is hidden on the empty cartridge.
+The star coin next to **Press start** opens the achievements of the game that is selected, with how many you have earned on it. Each game has its own; the shelf has none of its own. A game with none yet says so, and the coin is hidden on the empty cartridge. Earn every achievement of a game and the coin gets a gold ring and the list says "Cartridge complete".
 
 A game lists its achievements in `game.json`:
 
 ```json
 "achievements": [
-  { "id": "long-jump", "title": "Long jump", "description": "Fly 200 m." }
+  { "id": "first-wish", "title": "First Wish", "text": "Catch your first star.", "tier": "bronze" },
+  { "id": "stargazer", "title": "Stargazer", "text": "Catch 1,000 stars in all.", "tier": "gold", "goal": 1000 },
+  { "id": "last-second", "title": "Last Second", "text": "Catch a star a hair above the grass.", "tier": "bronze", "secret": true }
 ]
 ```
 
-and awards one while it is played by posting a message to the page that embeds it:
+- `tier` is `bronze` (10 points), `silver` (25) or `gold` (50). It sets the coin's colour and the points.
+- `secret: true` hides the title and text until it is earned.
+- `goal` makes it count up over many plays: the list shows a bar, and the shelf awards it when the count reaches the goal.
+
+While it is played, a game tells the page that embeds it:
 
 ```js
-parent.postMessage({ type: 'gs64:achievement', id: 'long-jump' }, '*');
+parent.postMessage({ type: 'gs64:achievement', id: 'first-wish' }, '*');      // earned
+parent.postMessage({ type: 'gs64:progress', id: 'stargazer', add: 1 }, '*');   // count up (or value: 742 to set it)
 ```
 
+The shelf draws the popup over the game (so every game looks the same): an unlock drops in at the top with its coin, a goal passing 25, 50 and 75% gets a smaller note, and the last achievement of a game shows "Cartridge complete". Several at once stack.
+
 The `id` only has to be unique inside that game, and sending it again does nothing. A game can also send `title` and `description` for an achievement it did not list. What a player has earned is kept in their browser. Games that open as a full page (`"launch": "navigate"`) cannot report them.
+
+Where the four games report theirs:
+
+- **Star Catcher** and **Neon Dodge**: in their `index.html`.
+- **Globe Courier**: `src/gamestation.ts` in the game's own project, listening to its game events. Rebuild the game and copy `dist/` in as usual.
+- **Vikersund GP**: `public/games/monsterhoppet/gs64.js`. Its source is not here, so the built `assets/index-*.js` has a one-line hook: the function that scores a jump (the one returning `{ distance, touchdown, judges, windAvg, bonus, ... }`) calls `__gs64jump(result)`. A new build of the game needs that hook again.
 
 ## The room background
 

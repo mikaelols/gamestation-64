@@ -36,14 +36,17 @@
     transform 0.15s cubic-bezier(0.3, 1.6, 0.5, 1),
     box-shadow 0.15s;
 }
+/* The pixel-art star (index.html and panels.js). Solid colours only: outline, shade, fill, highlight. */
+.px-star {
+  image-rendering: pixelated;
+}
+.px-star .px-o { fill: var(--px-o, #16112e); }
+.px-star .px-s { fill: var(--px-s, #e08a00); }
+.px-star .px-f { fill: var(--px-f, #ffc72c); }
+.px-star .px-h { fill: var(--px-h, #fff3b8); }
 .trophy svg {
-  width: 26px;
-  height: 26px;
-  fill: #ffc72c;
-  stroke: #fff3b8;
-  stroke-width: 1.4;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.5));
+  width: 30px;
+  height: 30px;
 }
 .trophy[hidden] {
   display: none;
@@ -233,21 +236,127 @@ body.is-empty #btn-settings {
   color: #ffd9de;
 }
 
-/* achievements */
+/* achievements: solid colours only, no see-through tints */
+.coin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.coin svg {
+  width: 100%;
+  height: 100%;
+}
+.coin .q {
+  position: absolute;
+  inset: 34% 0 auto;
+  text-align: center;
+  font: 700 15px/1 var(--font-pixel);
+  font-style: normal;
+  color: #fff;
+  text-shadow: 2px 2px 0 #16112e;
+}
+.m-gold { --px-s: #e08a00; --px-f: #ffc72c; --px-h: #fff3b8; }
+.m-silver { --px-s: #7d8aa3; --px-f: #c3cede; --px-h: #ffffff; }
+.m-bronze { --px-s: #9a4f1f; --px-f: #d9894a; --px-h: #ffd2a8; }
+.m-secret { --px-s: #6b3fd1; --px-f: #a77bff; --px-h: #e6d8ff; }
+.t-bronze { --c: #d9894a; --cb: #3a2418; }
+.t-silver { --c: #c3cede; --cb: #2c3346; }
+.t-gold { --c: #ffc72c; --cb: #3d3016; }
+.t-secret { --c: #a77bff; --cb: #2e1f55; }
+
+.ach-summary {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.ach-game {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ach-game b {
+  font: 400 20px var(--font-title);
+}
+.ach-game .pts {
+  margin-left: auto;
+  font: 700 12px var(--font-pixel);
+  letter-spacing: 0.06em;
+  color: #ffc72c;
+}
 .trophy-bar {
-  height: 8px;
-  margin: 0 0 16px;
+  height: 12px;
   border-radius: 99px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.12);
+  background: #0d0b1a;
+  border: 2px solid #16112e;
 }
 .trophy-bar i {
   display: block;
   height: 100%;
   width: var(--done, 0%);
   border-radius: inherit;
-  background: linear-gradient(90deg, #ffc72c, #ff8a3d);
+  background: #ffc72c;
+  box-shadow: inset 0 2px 0 #fff3b8, inset 0 -2px 0 #e08a00;
   transition: width 0.5s ease;
+}
+.ach-tiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font: 700 11px var(--font-pixel);
+  letter-spacing: 0.06em;
+  color: #c9c2ee;
+}
+.ach-tiers span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ach-tiers i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--c);
+  border: 2px solid #16112e;
+}
+.ach-complete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #3d3016;
+  border: 2px solid #ffc72c;
+  font: 700 12px var(--font-pixel);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffc72c;
+}
+.ach-complete .coin {
+  width: 30px;
+  height: 30px;
+}
+.ach-filters {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.ach-filters button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  font: 700 11px var(--font-pixel);
+  letter-spacing: 0.06em;
+  color: #c9c2ee;
+  background: #1d1740;
+  border: 2px solid #3a3466;
+}
+.ach-filters button[aria-pressed='true'] {
+  color: #fff;
+  background: #3a3466;
+  border-color: #8c84c4;
 }
 .ach-list {
   display: grid;
@@ -258,50 +367,124 @@ body.is-empty #btn-settings {
 }
 .ach {
   display: grid;
-  grid-template-columns: 40px 1fr;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  background: #262052;
+  border: 2px solid #3a3466;
 }
-.ach svg {
-  width: 36px;
-  height: 36px;
-  fill: rgba(255, 255, 255, 0.14);
-  stroke: rgba(255, 255, 255, 0.35);
-  stroke-width: 1.4;
-  stroke-linejoin: round;
+.ach > .coin {
+  width: 44px;
+  height: 44px;
+}
+.ach.locked > .coin {
+  --px-o: #0d0b1a;
+  --px-s: #3a3466;
+  --px-f: #5a5390;
+  --px-h: #8c84c4;
+}
+.ach.hidden > .coin {
+  --px-o: #16112e;
+  --px-s: #4b2d99;
+  --px-f: #7a52e0;
+  --px-h: #b9a0ff;
+}
+.ach .words {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
 }
 .ach b {
-  display: block;
   font: 700 15px var(--font-body);
 }
-.ach span {
-  display: block;
+.ach .words > span {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.64);
+  color: #c9c2ee;
 }
-.ach small {
-  display: block;
-  margin-top: 2px;
+.ach .words > small {
+  margin-top: 3px;
   font: 700 10px var(--font-pixel);
   letter-spacing: 0.08em;
-  color: #ffc72c;
+  color: #9890cc;
+}
+.ach.done .words > small {
+  color: var(--c);
+}
+.ach .mini {
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: #0d0b1a;
+}
+.ach .mini i {
+  display: block;
+  height: 100%;
+  width: var(--p);
+  border-radius: inherit;
+  background: var(--c);
+}
+.ach .side {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+.ach .chip {
+  padding: 2px 8px 1px;
+  border-radius: 99px;
+  font: 700 10px var(--font-pixel);
+  font-style: normal;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #16112e;
+  background: var(--c);
+  border: 2px solid #16112e;
+}
+.ach.locked .chip {
+  color: var(--c);
+  background: #16112e;
+  border-color: var(--c);
+}
+.ach .pts {
+  font: 700 11px var(--font-pixel);
+  color: #9890cc;
+}
+.ach.done .pts {
+  color: #fff;
 }
 .ach.done {
-  background: linear-gradient(90deg, rgba(255, 199, 44, 0.16), rgba(255, 199, 44, 0.04));
-  border-color: rgba(255, 199, 44, 0.5);
+  background: var(--cb);
+  border-color: var(--c);
 }
-.ach.done svg {
-  fill: #ffc72c;
-  stroke: #fff3b8;
-  filter: drop-shadow(0 0 8px rgba(255, 199, 44, 0.6));
+.ach.hidden {
+  background: #2e1f55;
+  border-color: #6b3fd1;
 }
-.ach:not(.done) b,
-.ach:not(.done) span {
-  opacity: 0.75;
+.ach.hidden b {
+  color: #e6d8ff;
+}
+.ach-none {
+  padding: 14px;
+  text-align: center;
+  font-size: 14px;
+  color: #c9c2ee;
+}
+@media (max-width: 420px) {
+  .ach {
+    grid-template-columns: 38px minmax(0, 1fr);
+  }
+  .ach > .coin {
+    width: 38px;
+    height: 38px;
+  }
+  .ach .side {
+    grid-column: 2;
+    grid-auto-flow: column;
+    justify-content: start;
+    align-items: center;
+  }
 }
 
 /* settings: label pictures */
@@ -450,11 +633,256 @@ body:has(.modal) #toast {
 .ach-empty .big svg {
   width: 64px;
   height: 64px;
-  fill: rgba(255, 255, 255, 0.1);
-  stroke: rgba(255, 255, 255, 0.3);
-  stroke-width: 1.2;
-  stroke-linejoin: round;
+  --px-o: #0d0b1a;
+  --px-s: #3a3466;
+  --px-f: #5a5390;
+  --px-h: #8c84c4;
 }
 .ach-empty p {
   margin: 0;
+}
+
+/* ------------------------------------------------------------------
+   Achievement popups over a game (src/popups.js), inside #player.
+   ------------------------------------------------------------------ */
+#ach-pops {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 10px;
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+.pop {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: min(440px, 100%);
+  padding: 9px 16px 9px 9px;
+  border-radius: 99px;
+  color: #fff;
+  background: #16112e;
+  border: 3px solid #0d0b1a;
+  outline: 2px solid var(--c);
+  outline-offset: -6px;
+  box-shadow: 0 6px 0 #000;
+  overflow: hidden;
+  animation: pop-in 0.55s cubic-bezier(0.25, 1.6, 0.45, 1) both;
+}
+.pop.leaving {
+  animation: pop-out 0.4s ease-in forwards;
+}
+.pop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 42%, #fff 42% 46%, transparent 46% 50%, #fff 50% 52%, transparent 52%);
+  transform: translateX(-120%);
+  animation: pop-shine 1.1s ease-out 0.45s;
+  pointer-events: none;
+}
+.pop > .coin {
+  width: 50px;
+  height: 50px;
+  animation: pop-spin 0.9s cubic-bezier(0.3, 1.4, 0.5, 1) 0.15s both;
+}
+.pop .w {
+  min-width: 0;
+  display: grid;
+}
+.pop .k {
+  font: 700 10px var(--font-pixel);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--c);
+}
+.pop .t {
+  font: 400 20px/1.1 var(--font-title);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pop .d {
+  font-size: 12.5px;
+  color: #c9c2ee;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pop .p {
+  display: grid;
+  justify-items: center;
+  font: 700 10px var(--font-pixel);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #c9c2ee;
+}
+.pop .p b {
+  font: 400 20px/1 var(--font-display);
+  color: #fff;
+}
+.pop.progress {
+  grid-template-columns: auto minmax(0, 1fr);
+  width: min(340px, 100%);
+  padding: 7px 18px 7px 7px;
+  outline-color: #8c84c4;
+}
+.pop.progress > .coin {
+  width: 38px;
+  height: 38px;
+  animation: none;
+}
+.pop.progress .t {
+  font-size: 16px;
+}
+.pop .mini {
+  height: 7px;
+  margin-top: 4px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: #0d0b1a;
+}
+.pop .mini i {
+  display: block;
+  height: 100%;
+  width: var(--p);
+  border-radius: inherit;
+  background: var(--c);
+}
+.pop .sparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pop .sparks i {
+  position: absolute;
+  left: 34px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  background: var(--c);
+  animation: pop-spark 0.9s ease-out 0.3s both;
+}
+.pop-complete {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  pointer-events: none;
+  animation: pop-fade 0.4s both, pop-fade 0.5s ease-in 5.2s reverse forwards;
+}
+.pop-complete .card {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 22px 34px;
+  border-radius: 20px;
+  text-align: center;
+  color: #fff;
+  background: #16112e;
+  border: 4px solid #ffc72c;
+  box-shadow: 0 8px 0 #000;
+  animation: pop-in 0.7s cubic-bezier(0.25, 1.6, 0.45, 1) 0.15s both;
+}
+.pop-complete .seal {
+  width: clamp(84px, 16vmin, 140px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: #ffc72c;
+  box-shadow: inset 0 0 0 6px #e08a00;
+  clip-path: polygon(50% 0%, 61% 11%, 75% 6%, 79% 21%, 94% 25%, 89% 39%, 100% 50%, 89% 61%, 94% 75%, 79% 79%, 75% 94%, 61% 89%, 50% 100%, 39% 89%, 25% 94%, 21% 79%, 6% 75%, 11% 61%, 0% 50%, 11% 39%, 6% 25%, 21% 21%, 25% 6%, 39% 11%);
+  animation: pop-turn 6s linear infinite;
+}
+.pop-complete .seal span {
+  font: 400 clamp(16px, 3vmin, 24px)/1 var(--font-display);
+  color: #16112e;
+  animation: pop-turn 6s linear infinite reverse;
+}
+.pop-complete .k {
+  font: 700 12px var(--font-pixel);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #ffc72c;
+}
+.pop-complete h3 {
+  margin: 0;
+  font: 400 clamp(26px, 5vmin, 44px)/1 var(--font-display);
+  text-shadow: 0 4px 0 #0d0b1a;
+}
+.pop-complete p {
+  margin: 0;
+  font-size: 14px;
+  color: #c9c2ee;
+}
+@keyframes pop-in {
+  from { transform: translateY(-160%) scale(0.8); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes pop-out {
+  to { transform: translateY(-170%) scale(0.9); opacity: 0; }
+}
+@keyframes pop-spin {
+  from { transform: rotateY(540deg) scale(0.4); }
+  to { transform: none; }
+}
+@keyframes pop-shine {
+  to { transform: translateX(120%); }
+}
+@keyframes pop-spark {
+  from { transform: translate(0, 0) scale(1); opacity: 1; }
+  to { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+}
+@keyframes pop-fade {
+  from { opacity: 0; }
+}
+@keyframes pop-turn {
+  to { rotate: 360deg; }
+}
+@media (max-width: 520px) {
+  .pop {
+    gap: 8px;
+    padding: 6px 12px 6px 6px;
+  }
+  .pop > .coin {
+    width: 40px;
+    height: 40px;
+  }
+  .pop .t {
+    font-size: 16px;
+  }
+  .pop .d {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop,
+  .pop > .coin,
+  .pop::after,
+  .pop .sparks i,
+  .pop-complete,
+  .pop-complete .card,
+  .pop-complete .seal,
+  .pop-complete .seal span {
+    animation: none;
+  }
+  .pop .sparks {
+    display: none;
+  }
+}
+
+/* the star button gets a gold ring once every achievement of the selected game is earned */
+.trophy.complete {
+  outline-color: #ffc72c;
+  box-shadow:
+    0 5px 0 #8a5a00,
+    0 0 0 3px #ffc72c;
 }
