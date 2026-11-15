@@ -64,6 +64,48 @@
       "tier": "gold"
     },
     {
+      "id": "forgot-to-jump",
+      "title": "Forgot to Jump",
+      "text": "Miss the take-off completely.",
+      "tier": "bronze"
+    },
+    {
+      "id": "bunny-hop",
+      "title": "Bunny Hop",
+      "text": "Land a jump shorter than 100 m. On a monster hill.",
+      "tier": "bronze"
+    },
+    {
+      "id": "bird-strike",
+      "title": "Bird Strike",
+      "text": "Hit a seagull or a drone in flight. Sorry, Gary.",
+      "tier": "bronze"
+    },
+    {
+      "id": "participation",
+      "title": "Participation Trophy",
+      "text": "Score fewer than 20 points on a jump.",
+      "tier": "bronze"
+    },
+    {
+      "id": "so-close",
+      "title": "So Close",
+      "text": "Fly past the K-point, then fall over.",
+      "tier": "silver"
+    },
+    {
+      "id": "ugly-but-long",
+      "title": "Ugly but Long",
+      "text": "Land past the K-point with no judge giving more than 14.",
+      "tier": "silver"
+    },
+    {
+      "id": "daredevil",
+      "title": "Daredevil",
+      "text": "Get three near misses in one jump.",
+      "tier": "silver"
+    },
+    {
       "id": "golden-bell",
       "title": "Ring the Bell",
       "text": "Ring a golden cowbell in flight.",
@@ -75,6 +117,27 @@
       "title": "Snow Angel",
       "text": "Fall on three jumps in a row.",
       "tier": "bronze",
+      "secret": true
+    },
+    {
+      "id": "show-off",
+      "title": "Show-off",
+      "text": "Land a telemark on a jump shorter than 100 m.",
+      "tier": "bronze",
+      "secret": true
+    },
+    {
+      "id": "pinball",
+      "title": "Pinball",
+      "text": "Hit three things in one jump.",
+      "tier": "silver",
+      "secret": true
+    },
+    {
+      "id": "deja-vu",
+      "title": "Déjà Vu",
+      "text": "Land two jumps in a row within half a metre of each other.",
+      "tier": "silver",
       "secret": true
     }
   ]

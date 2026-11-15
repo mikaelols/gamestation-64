@@ -63,6 +63,152 @@
       "goal": 100
     },
     {
+      "id": "fish-food",
+      "title": "Fish Food",
+      "text": "Drop a crate into the sea.",
+      "tier": "bronze"
+    },
+    {
+      "id": "return-to-sender",
+      "title": "Return to Sender",
+      "text": "Deliver a crate to the wrong city on your manifest.",
+      "tier": "bronze"
+    },
+    {
+      "id": "double-or-nothing",
+      "title": "Double or Nothing",
+      "text": "Stake a drop and get nothing.",
+      "tier": "bronze"
+    },
+    {
+      "id": "say-again",
+      "title": "Say Again?",
+      "text": "Ask HQ to read the manifest one more time.",
+      "tier": "bronze"
+    },
+    {
+      "id": "youre-fired",
+      "title": "You're Fired",
+      "text": "Miss the quota and lose the job.",
+      "tier": "bronze"
+    },
+    {
+      "id": "scenic-route",
+      "title": "The Scenic Route",
+      "text": "Drop a crate more than ten minutes into a mission.",
+      "tier": "silver"
+    },
+    {
+      "id": "next-day-air",
+      "title": "Next-Day Air",
+      "text": "Land an express drop within 50 km of its city.",
+      "tier": "silver"
+    },
+    {
+      "id": "probation-over",
+      "title": "Probation Over",
+      "text": "Reach mission 3 in one run.",
+      "tier": "bronze"
+    },
+    {
+      "id": "regular-route",
+      "title": "Regular Route",
+      "text": "Reach mission 5 in one run.",
+      "tier": "bronze"
+    },
+    {
+      "id": "senior-courier",
+      "title": "Senior Courier",
+      "text": "Reach mission 10 in one run.",
+      "tier": "silver"
+    },
+    {
+      "id": "legend-of-the-skies",
+      "title": "Legend of the Skies",
+      "text": "Reach mission 20 in one run.",
+      "tier": "gold"
+    },
+    {
+      "id": "flight-log",
+      "title": "Flight Log",
+      "text": "Fly 50 missions in all.",
+      "tier": "silver",
+      "goal": 50
+    },
+    {
+      "id": "fully-loaded",
+      "title": "Fully Loaded",
+      "text": "Pick five perks in one run.",
+      "tier": "silver"
+    },
+    {
+      "id": "no-borders",
+      "title": "No Borders",
+      "text": "Pass a mission in hardcore mode.",
+      "tier": "silver"
+    },
+    {
+      "id": "early-bird",
+      "title": "Early Bird",
+      "text": "Earn a time bonus of 400 or more.",
+      "tier": "bronze"
+    },
+    {
+      "id": "skin-of-your-teeth",
+      "title": "By the Skin of Your Teeth",
+      "text": "Pass a mission by less than 5% over the minimum.",
+      "tier": "bronze"
+    },
+    {
+      "id": "five-grand",
+      "title": "Five Grand",
+      "text": "Score 5,000 points in one mission.",
+      "tier": "silver"
+    },
+    {
+      "id": "employee-of-the-month",
+      "title": "Employee of the Month",
+      "text": "Earn the perfect bonus.",
+      "tier": "silver"
+    },
+    {
+      "id": "on-a-roll",
+      "title": "On a Roll",
+      "text": "Make 10 deliveries in a row inside the hit radius.",
+      "tier": "silver"
+    },
+    {
+      "id": "quarter-run",
+      "title": "Twenty-Five Grand",
+      "text": "Score 25,000 points in one run.",
+      "tier": "silver"
+    },
+    {
+      "id": "big-payday",
+      "title": "Big Payday",
+      "text": "Score 10,000 points in one mission.",
+      "tier": "gold"
+    },
+    {
+      "id": "textbook",
+      "title": "Textbook Delivery",
+      "text": "Score 90% of the most a mission can give.",
+      "tier": "gold"
+    },
+    {
+      "id": "courier-tycoon",
+      "title": "Courier Tycoon",
+      "text": "Score 100,000 points in one run.",
+      "tier": "gold"
+    },
+    {
+      "id": "lifetime-earnings",
+      "title": "Lifetime Earnings",
+      "text": "Score 250,000 points in all.",
+      "tier": "gold",
+      "goal": 250000
+    },
+    {
       "id": "wrong-city",
       "title": "Wrong City",
       "text": "Drop a crate right on top of a different city.",
@@ -73,6 +219,34 @@
       "id": "wrong-hemisphere",
       "title": "Wrong Hemisphere",
       "text": "Drop a crate 10,000 km from its city.",
+      "tier": "bronze",
+      "secret": true
+    },
+    {
+      "id": "lost-at-sea",
+      "title": "Lost at Sea",
+      "text": "Drop every crate of a mission into the sea.",
+      "tier": "silver",
+      "secret": true
+    },
+    {
+      "id": "coffee-break",
+      "title": "Coffee Break",
+      "text": "Pause five times in one mission.",
+      "tier": "bronze",
+      "secret": true
+    },
+    {
+      "id": "lost-luggage",
+      "title": "Lost Luggage Specialist",
+      "text": "Score exactly zero points in a mission.",
+      "tier": "bronze",
+      "secret": true
+    },
+    {
+      "id": "shortest-career",
+      "title": "Shortest Career",
+      "text": "Lose the job on the very first mission.",
       "tier": "bronze",
       "secret": true
     }
