@@ -1,12 +1,12 @@
 # Game quality plan
 
-How the Cartridge Forge ([FORGE.md](FORGE.md)) gets from "a game that loads" to "a game worth playing". Version 6, 2026-11-15.
+How the Cartridge Forge ([FORGE.md](FORGE.md)) gets from "a game that loads" to "a game worth playing". Version 7, 2026-11-16.
 
-**Phase 1 is built** (15 November 2026): the engine and the kit, the templates with their bots, the headless runner and its gates, the first playbooks, a Lead Engineer with tools and a Game Director who writes a design instead of code contracts. [What phase 1 built](#what-phase-1-built) says what exists, what was read differently from this plan and what was cut. **Everything else is still a plan, and nothing is measured**: no live build has run, because there is no API key yet. The plan covers what is wrong with game creation today, who should make a game (the agents), what they need (an engine, playbooks, art, sound, tools) and how we know the result is good (QA and an eval set). What it does to cost is tracked in [PRICING.md](PRICING.md).
+**Phase 1 is built** (15 November 2026): the engine and the kit, the templates with their bots, the headless runner and its gates, the first playbooks, a Lead Engineer with tools and a Game Director who writes a design instead of code contracts. [What phase 1 built](#what-phase-1-built) says what exists, what was read differently from this plan and what was cut. **Phase 0 is prepared** (16 November 2026): the eval set, the rubric, the score sheet and an eval runner with a dry run are in `evals/`, so the baseline can start the day a key exists ([Evals](#evals-how-we-know-it-is-better)). **The baseline itself has not run. Everything else is still a plan, and nothing is measured**: no live build has run, because there is no API key yet. The plan covers what is wrong with game creation today, who should make a game (the agents), what they need (an engine, playbooks, art, sound, tools) and how we know the result is good (QA and an eval set). What it does to cost is tracked in [PRICING.md](PRICING.md).
 
 ## The short version
 
-1. **Nobody has run the live pipeline yet**, so today's quality is unknown. Step zero is a baseline on a fixed set of ideas.
+1. **Nobody has run the live pipeline yet**, so today's quality is unknown. Step zero is a baseline on a fixed set of ideas: the set and the runner are built, the run waits for an API key.
 2. **The ceiling was low by design.** Until phase 1, games were drawn with shapes and emoji, written by builders who could not see each other's code or run anything, and checked by pressing a few keys. Prompting could not fix that.
 3. **Give the team an engine and a kit.** Phaser plus a small Gamestation kit (input, sprites and animation, isometric maths, sound, save, test hooks), and a working template per perspective to start from.
 4. **Write the craft down as playbooks**, one per perspective, genre and craft topic. This is where "an isometric hero needs eight facings of walk frames" lives: as a rule the Art Director must follow and QA can check.
@@ -17,7 +17,7 @@ How the Cartridge Forge ([FORGE.md](FORGE.md)) gets from "a game that loads" to 
 9. **Measure every change** on the same set of ideas, and keep what raises the score per dollar.
 10. **It costs more.** A Standard game probably lands at $4 to $8 and 12 to 25 minutes, against about $2 and 10 minutes before phase 1 (about $2.70 and 8 to 20 minutes after it). These are estimates until measured.
 
-Built so far: points 3, 4 (the first playbooks) and 6, the bots and gates of point 8, and of point 5 the Producer, the Game Director and the Lead Engineer.
+Built so far: points 3, 4 (the first playbooks) and 6, the bots and gates of point 8, of point 5 the Producer, the Game Director and the Lead Engineer, and for point 9 the eval set and its runner (not yet run live).
 
 ## What phase 1 built
 
@@ -58,7 +58,7 @@ Built on 15 November 2026 without an API key. Everything here is verified by tes
 * Playbooks not written yet: the genres other than arcade (`platformer`, `shooter`, `racing`, `puzzle`, `sports`, `adventure`) and the craft topics `difficulty-and-pacing`, `pixel-art`, `sound`, `two-players` and `accessibility`.
 * The asset gate (phase 2), the judge (phase 3), intake questions and the originality check at intake (phase 5). Until then the Director's instructions carry the "original games only" rule.
 * The Phaser docs MCP entry in `.mcp.json`: not added, because it changes your Claude Code setup. Say the word.
-* The baseline, and "live games beat the baseline": phase 0 needs an API key. **Nothing about live quality or live cost is measured.**
+* The baseline, and "live games beat the baseline": phase 0 needs an API key. Everything of phase 0 that needs no key was built in version 7. **Nothing about live quality or live cost is measured.**
 
 **How to check it.** `npm test` runs the kit, the checks, the playbooks and the tools, the pipeline with a scripted client (and once with the real headless browser), demo mode, every template through every gate, and the pricing tables. `npm run qa -- isometric --out qa-out` shows the gates on one template and keeps the screenshots.
 
@@ -398,7 +398,20 @@ Since phase 1 the playtest runs on the server (Playwright driving your installed
 * **The set.** 24 fixed briefs (idea, options, tier) and 6 held back. They cover every genre and perspective, and the awkward cases: the isometric hero with 8 facings, two players, touch only, a long session, a vague idea, an idea far too big for its tier, an idea written in Norwegian.
 * **Recorded per run:** gates passed, rubric scores, defects by severity, cost, minutes, fix rounds used, asset failures. Results live in `evals/` with one table that grows by a row per pipeline version.
 * **The rule.** A change stays when the score rises or the cost falls with no gate lost. The held-back briefs are run before a phase is called done.
-* **Cost.** Twelve Standard games cost about $32 on the pipeline as it is after phase 1 (an estimate) and perhaps $50 to $100 with the whole plan in place. It comes out of the same monthly credits as everything else.
+* **Cost.** Twelve Standard games cost about $16 to $40 on the pipeline as it is after phase 1 (an estimate, without label artwork), and the whole baseline, with its four Fable builds, $22 to $56, typical $39 (`npm run eval -- --dry`). With the whole plan in place perhaps $50 to $100. It comes out of the same monthly credits as everything else.
+
+**Built for phase 0 (version 7), without an API key.** Nothing here has run live.
+
+| Piece | Where | State |
+| --- | --- | --- |
+| The set | `evals/briefs/fixed.json` (24) and `held-back.json` (6): an idea, the dashboard's options and a tier, in the job spec's shape, each with what it tests and what a good build looks like. Every genre and every template; the awkward cases, plus a gamepad brief, an accessible one and an isometric puzzle. Original ideas only | written; checked by `npm run test:forge` (each option must survive the dashboard's own `cleanSpec` unchanged) |
+| Suites | `evals/suites.json`: `baseline` (the 12 Standard briefs, 4 of them again with a Fable 5.2 Director), `fixed`, `held-back`, `smoke` | written |
+| Rubric | `evals/rubric.md`: the six criteria with anchors at 1, 3 and 5, pass marks by tier, the brief's own checks, defects with severity and owner, and the judge's JSON answer. The same page for you and for the judge | written |
+| Your sheet | `evals/score-sheet.md`; every run writes its own with five games filled in, and a `scores.json` for the numbers | written |
+| Runner | `npm run eval` (`scripts/eval.mjs`, `server/forge/eval.js`): builds the briefs one at a time through the pitch, `runLive()` and the real gates, outside the browser; records per build the gates, cost per role, minutes, engineer turns, change rounds, rejected hand-overs, the game folder and the screenshots; per run a report with the failures ranked and Director against Director; and the results table `evals/results/RESULTS.md`, one row per pipeline version, suite and Director | built; proven in demo mode over 3 briefs with the real browser, and scripted in `npm run test:forge` |
+| Dry run | `npm run eval -- --dry`: the cost of a run from `server/forge/pricing.js` before anything starts, with the hard ceiling of every spending cap | built |
+
+Read differently from this plan: eval builds make no label artwork (it is billed by OpenAI and is not what is being measured) and do not touch the wallet or the spending ledger in `.forge/`; their spend is in the results. A Director other than the pipeline's own is passed to `runLive()` per build, so the Fable runs need no code change. Builds live in `evals/runs/` (not committed); the result files and the table in `evals/results/` are.
 
 ## Scope, cost and time by tier
 
@@ -427,7 +440,7 @@ Where a Standard game's money goes, roughly: engineer $1.50 to $3, QA $0.80 to $
 
 | Phase | What | Needs | Done when |
 | --- | --- | --- | --- |
-| **0. Baseline** | The eval set and rubric; the pipeline as it is after phase 1 on 12 ideas, and 4 of them again with a Fable 5.2 Director; you score 5. The headless playtest it needed is built | An Anthropic API key and about $50 of credits | A baseline table and a ranked list of real failures. It is now also the first measurement of phase 1 |
+| **0. Baseline** | **Prepared** (version 7): the eval set, the rubric, your score sheet, the runner and its dry run. **Not run**: the pipeline as it is after phase 1 on 12 ideas, and 4 of them again with a Fable 5.2 Director; you score 5 | An Anthropic API key and about $40 of credits ($22 to $56 by the dry run; at most $96 if every build hit its cap) | A baseline table and a ranked list of real failures (the runner writes both). It is now also the first measurement of phase 1 |
 | **1. Kit, templates, playbooks, an engineer with tools** | **Built** (version 6): Phaser 4.2.1 and the kit; the templates with their bots; the first playbooks; the Lead Engineer loop in place of the blind builders; a Director who writes design, not contracts; gates from bots | Nothing new. The kit and templates needed no key. | Templates pass their bots: **yes**. Live games beat the baseline on gates and feel: **not known**, it waits for a key and phase 0 |
 | **2. Art and sound** | Bible, manifest, placeholders; the library index; the OpenAI adapter with reference images; the normaliser, asset checks and packing; the walk-cycle test of four routes; Audio Director, default pack, ZzFX | An OpenAI key (labels already use one). A second vendor only if the walk-cycle test calls for it | The isometric brief ships with 8 facings that pass the direction bot |
 | **3. QA Lead and fix loop** | Evidence pack, the judge, calibration on your scores, routed fixes, the truth pass | Your scores on about 20 games | The judge is within one point of you on 80% of scores |
@@ -435,7 +448,7 @@ Where a Standard game's money goes, roughly: engineer $1.50 to $3, QA $0.80 to $
 | **5. Player loop** | Adaptive questions, the target mock in the preview, a notes round on the first playable (the "Remix" row in PRICING.md) | | |
 | **6. Later** | A 3D path on three.js, more genres | | |
 
-Phase 1 is built, in the order this plan gave: the engine pin, the kit's core, the `single-screen` and `isometric` templates with their bots, the headless runner, eight playbooks, the engineer loop and the new Director prompt, then the remaining templates. Phase 0 starts the day a key exists, and its first live builds are also the first test of phase 1: expect to tune the two agents' instructions, and check that prompt caching works on the engineer's conversation before any larger run.
+Phase 1 is built, in the order this plan gave: the engine pin, the kit's core, the `single-screen` and `isometric` templates with their bots, the headless runner, eight playbooks, the engineer loop and the new Director prompt, then the remaining templates. Phase 0 starts the day a key exists (`npm run eval`), and its first live builds are also the first test of phase 1: expect to tune the two agents' instructions, and check that prompt caching works on the engineer's conversation before any larger run.
 
 ## Risks
 
@@ -464,7 +477,7 @@ Still open:
 1. **Spend more per game for better games?** Recommended: yes for Standard and Polished, and keep Quick sketch cheap. Prices follow measured cost.
 2. **Phaser as the 2D engine?** Recommended: yes, Phaser 4, pinned. Phase 1 was built on this recommendation, on 4.2.1. It is still yours to overturn: only the kit touches the engine's setup, and 3.90 stays the fall-back if the eval set shows API mistakes.
 3. **Accounts for art and sound.** Recommended: none new. OpenAI's image models first, on the key the labels already need. PixelLab or a video model only if the walk-cycle test shows the need. ElevenLabs only if synth and library sound prove thin.
-4. **An API key for the baseline.** Phase 0 needs one, and about $40.
+4. **An API key for the baseline.** Phase 0 needs one, and about $40 (the dry run says $22 to $56). Everything else for it is built.
 5. **Where the agents run.** Recommended: our own loops now, the Agent SDK tested in Phase 4. Phase 1 was built this way, with agents, tools and playbooks in shapes that can move.
 
 ## Not planned
@@ -493,6 +506,7 @@ Added for version 2. Reddit was not readable; posts marked (vendor) sell a compe
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 7 | 2026-11-16 | **Phase 0 is prepared; the baseline has not run** (no API key). In `evals/`: 24 fixed and 6 held-back briefs in the job spec's shape, covering every genre and template and the awkward cases; suites (`baseline`: 12 Standard builds and 4 again with a Fable 5.2 Director); the rubric for you and the judge; your score sheet. `npm run eval` builds briefs through the real pipeline and gates outside the browser, records gates, cost, minutes, fix rounds, the game and the screenshots, ranks the failures and writes `evals/results/RESULTS.md`; it installs nothing on the shelf and leaves `.forge/` alone. `npm run eval -- --dry` estimates the baseline at $22 to $56 (typical $39, ceiling $96). Proven in demo mode over 3 briefs with the real browser and in a scripted test in `npm run test:forge`. Small pipeline changes: `cleanSpec` moved to `options.js`, `Job` takes a folder, `runLive()` takes a Director model. No cost or price changed. |
 | 6 | 2026-11-15 | **Phase 1 is built**, without an API key. Phaser 4.2.1 is pinned and copied into each game. The kit has `boot`, `input`, `assets`, `actor`, `iso`, `audio`, `ui`, `fx`, `tuning` and `qa`. Templates: `single-screen` (Spark Sweep), `top-down` (Hedge Hustle), `side-scroller` (Dusk Dash), `isometric` (Glimmer Grove) and `grid-puzzle` (Frost Glide), each an original small game with a bot, each passing seven gates (boot, flow, controls, play, soak, replay, screens) in a headless runner on playwright-core. Playbooks written: `gs64-kit`, `phaser`, `single-screen`, `top-down`, `side-scroller`, `isometric-2to1`, `grid-puzzle`, `arcade`, `game-feel`, `controls-and-touch` and `screens-and-hud`. The blind builders are replaced by one Lead Engineer (Sonnet 5.5) with tools and no shell; the Director (Opus 5.5) writes `design.md` with acceptance criteria and signs off; a hand-over is only accepted when every blocking gate passes, and a game that cannot pass does not ship. Demo mode builds a themed template game through the real gates. **Cut:** ZzFX and library sound (moved to phase 2; the kit has its own synth), `delegate` and Gameplay Engineers, the `difficulty` module beyond `ramp()`, gamepad focus navigation, the Phaser docs MCP connector (the engineer reads the pinned package's own guides instead), the playbooks for the genres other than arcade (`platformer`, `shooter`, `racing`, `puzzle`, `sports`, `adventure`) and the craft topics `difficulty-and-pacing`, `pixel-art`, `sound`, `two-players` and `accessibility`. **Not known:** whether live games beat the baseline, and what a live build costs: no live build has run. Estimates rise to $1.00, $2.70 and $5.78 a game ([PRICING.md](PRICING.md) version 10); no coin price changed. New sections: "What phase 1 built", and the assessment table now shows before and after. |
 | 5 | 2026-11-14 | The brief the pitch writer and the Director get now names the round length the way the player picked it ("medium (90-second rounds)", "endless (no clock, lives only)") instead of a bare key, and carries up to five extras in the player's own words, marked as such. The eval set should include a brief with the player's own extras. The dashboard was rebuilt in four steps, which changes no phase of this plan. |
 | 4 | 2026-11-14 | The pipeline that exists now runs its Director on Opus 5.5 instead of Fable 5.2 (`server/forge/pricing.js`), so the baseline measures the setup this plan assumes. "Today" estimates fall to $0.86, $2.15 and $5.40 a game, and twelve Standard games to about $26. The coins a planned game needs are now stated against the pricing plan's 60% target, not against the margin of the day. What the switch does to the games is not measured: the Fable runs in Phase 0 are the test. Nothing else is built. |

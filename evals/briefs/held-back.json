@@ -1,0 +1,80 @@
+{
+  "about": "The 6 held-back briefs (docs/QUALITY.md, Evals). They guard against tuning the pipeline to the fixed set: do not read them while changing prompts, playbooks or templates, and run them only before a phase is called done (npm run eval -- --suite held-back). Same shape as fixed.json.",
+  "version": 1,
+  "briefs": [
+    {
+      "id": "toyshop-soldier",
+      "covers": ["adventure", "isometric", "8 facings"],
+      "tests": "A second isometric hero with 8 facings, in a cluttered room with many tall props to sort behind.",
+      "expect": { "template": ["isometric"], "movement": "8-way", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "An isometric toy shop after closing time. A wind-up tin soldier walks in all eight directions between the shelves collecting batteries before his key runs down, while the shop cat prowls the aisles.",
+        "genre": "Adventure", "style": "Retro pixel", "players": "1", "difficulty": "normal", "length": "medium",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "highscore", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "two-headed-dragon",
+      "covers": ["shooter", "two players", "co-op"],
+      "tests": "Two players working together on one keyboard: a shared body, two sets of controls, a shared score.",
+      "expect": { "template": ["single-screen", "top-down"], "movement": "shared body, two aims", "players": "2", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "Two players on one keyboard steer a two-headed dragon together. One head breathes fire, the other breathes ice, and the knights attacking the castle need the right one.",
+        "genre": "Shooter", "style": "Cute cartoon", "players": "2", "difficulty": "normal", "length": "medium",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "highscore", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "cloud-seeds",
+      "covers": ["puzzle", "touch only", "timing"],
+      "tests": "Touch only with timing: a tap drops a seed, so latency and thumb-sized targets matter at 390x844.",
+      "expect": { "template": ["single-screen"], "movement": "none: tap to act", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "For my phone, touch only: I ride a cloud that drifts over farmland and tap to drop seeds so they land in the right garden below. Wind changes how they fall.",
+        "genre": "Puzzle", "style": "Minimal flat", "players": "1", "difficulty": "chill", "length": "quick",
+        "devices": ["keyboard", "touch"], "boosters": ["juice", "sound", "highscore", "tutorial"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "maken-i-havna",
+      "covers": ["arcade", "Norwegian", "own extras"],
+      "tests": "Norwegian again, this time with the player's own extras in Norwegian too.",
+      "expect": { "template": ["top-down", "single-screen"], "movement": "8-way", "players": "1", "language": "nb" },
+      "spec": {
+        "tier": "standard",
+        "idea": "Du er en liten måke som stjeler reker fra fiskebåtene i havna. Unngå fiskerne som vifter med koster, og pass på at du ikke blir for tung til å fly.",
+        "genre": "Arcade", "style": "Hand-drawn", "players": "1", "difficulty": "normal", "length": "medium",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "highscore", "tutorial", "pause"],
+        "ownExtras": ["Måkeskrik når du stjeler", "En sjef-måke på slutten"],
+        "shell": "auto"
+      }
+    },
+    {
+      "id": "about-my-dog",
+      "covers": ["vague idea", "quick sketch"],
+      "tests": "Vague and personal at the cheapest tier: the Director must invent a loop from almost nothing.",
+      "expect": { "template": ["any"], "movement": "the Director's choice", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "sketch",
+        "idea": "a cosy game about my dog",
+        "genre": "Surprise me", "style": "Surprise me", "players": "1", "difficulty": "chill", "length": "medium",
+        "devices": ["keyboard"], "boosters": ["sound", "highscore"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "city-of-everything",
+      "covers": ["too big for its tier", "polished", "long session"],
+      "tests": "Far too big even for Polished: the Director must keep two or three mechanics that combine and cut the rest openly.",
+      "expect": { "template": ["grid-puzzle", "top-down", "isometric"], "movement": "cursor on a grid", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "polished",
+        "idea": "A city builder with traffic simulation, a full economy, elections every four years, natural disasters, an underground metro, tourism, pollution and online trading between players' cities.",
+        "genre": "Puzzle", "style": "Minimal flat", "players": "1", "difficulty": "adaptive", "length": "long",
+        "devices": ["keyboard", "touch"], "boosters": ["sound", "highscore", "progression", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    }
+  ]
+}

@@ -7,3 +7,6 @@ dist
 .vercel
 .env*
 .forge
+
+# eval builds (games, screenshots); the results in evals/results/ are committed
+evals/runs/

@@ -28,7 +28,7 @@ import { randomBytes } from 'node:crypto';
 import { loadEnv } from 'vite';
 import { Job } from './job.js';
 import { MODELS, PRICES, TIERS, SHELL_NAMES, ART } from './pricing.js';
-import { OPTIONS, BOOSTERS, BOOSTER_KEYS, OWN_EXTRAS, cleanOwnExtras } from './options.js';
+import { OPTIONS, BOOSTERS, OWN_EXTRAS, cleanSpec } from './options.js';
 import { installGame } from './install.js';
 import { runLive } from './live.js';
 import { runDemo } from './demo.js';
@@ -68,33 +68,6 @@ function send(res, status, body) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(body));
-}
-
-function cleanSpec(body, mode) {
-  const str = (v, n) => String(v ?? '').trim().slice(0, n);
-  const pick = (v, list, d) => (list.includes(v) ? v : d);
-  const idea = str(body.idea, 1500);
-  if (idea.length < 8) throw Object.assign(new Error('Describe your game in at least a sentence.'), { status: 400 });
-  const tier = pick(body.tier, Object.keys(TIERS), 'standard');
-  const budget = TIERS[tier].budgetUsd; // the spending cap comes from the tier, never from the player
-  const shell = str(body.shell, 20);
-  return {
-    mode,
-    title: str(body.title, 26),
-    idea,
-    genre: pick(body.genre, OPTIONS.genres, 'Surprise me'),
-    style: pick(body.style, OPTIONS.styles, 'Surprise me'),
-    players: pick(body.players, ['1', '2'], '1'),
-    difficulty: pick(body.difficulty, OPTIONS.difficulties.map((d) => d.key), 'normal'),
-    length: pick(body.length, OPTIONS.lengths.map((d) => d.key), 'medium'),
-    devices: ['keyboard', ...(Array.isArray(body.devices) ? body.devices : []).filter((d) => d === 'touch' || d === 'gamepad')],
-    boosters: (Array.isArray(body.boosters) ? body.boosters : []).filter((b) => BOOSTER_KEYS.includes(b)),
-    ownExtras: cleanOwnExtras(body.ownExtras),
-    shell: shell === 'auto' || SHELL_NAMES.includes(shell) || /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(shell) ? shell || 'auto' : 'auto',
-    tier,
-    budgetUsd: Math.round(budget * 100) / 100,
-    draftId: /^[a-z0-9-]{6,40}$/.test(String(body.draftId || '')) ? String(body.draftId) : '',
-  };
 }
 
 export function forgePlugin() {

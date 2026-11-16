@@ -1,0 +1,22 @@
+{
+  "about": "Which briefs a run builds. `runs` lists the builds: each brief once with the pipeline's own Director, and the `alsoWith` briefs again with another Director model. The baseline is the run of docs/QUALITY.md, phase 0: twelve Standard builds with the Opus 5.5 Director, and four of them again with a Fable 5.2 Director.",
+  "suites": {
+    "baseline": {
+      "label": "Baseline (QUALITY.md phase 0)",
+      "briefs": ["lantern-keeper", "pond-hockey-duel", "bath-bubbles", "abyss-bell", "something-space", "twelve-towns", "elgen-og-broytebilene", "bakery-rush", "crumb-vacuum", "mower-derby", "lighthouse-beam", "market-crates"],
+      "alsoWith": { "director": "claude-fable-5-2", "briefs": ["lantern-keeper", "something-space", "twelve-towns", "bakery-rush"] }
+    },
+    "fixed": {
+      "label": "Every fixed brief",
+      "briefs": "fixed"
+    },
+    "held-back": {
+      "label": "The held-back briefs, before a phase is called done",
+      "briefs": "held-back"
+    },
+    "smoke": {
+      "label": "Three quick briefs to check the runner itself",
+      "briefs": ["diner-eggs", "market-crates", "lantern-keeper"]
+    }
+  }
+}

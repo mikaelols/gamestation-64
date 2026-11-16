@@ -1,5 +1,6 @@
 // The choices on the creation dashboard. The browser builds its form from this list
 // (GET /api/forge/config), and the Director's brief is written from the same wording.
+import { TIERS, SHELL_NAMES } from './pricing.js';
 
 export const BOOSTERS = [
   { key: 'juice', label: 'Juicy effects', hint: 'Particles, screen shake, floating score', text: 'Juicy feedback: particles, screen shake, floating score text, squash and stretch', on: true },
@@ -98,4 +99,32 @@ export function lengthText(key) {
 export function extrasText(spec, none) {
   const lines = [...(spec.boosters || []).map(boosterText), ...(spec.ownExtras || []).map((x) => `${x} (the player's own words)`)];
   return lines.length ? lines.join('; ') : none;
+}
+
+/** A job spec from what the dashboard (or an eval brief) sent: every field checked, every default filled. */
+export function cleanSpec(body, mode) {
+  const str = (v, n) => String(v ?? '').trim().slice(0, n);
+  const pick = (v, list, d) => (list.includes(v) ? v : d);
+  const idea = str(body.idea, 1500);
+  if (idea.length < 8) throw Object.assign(new Error('Describe your game in at least a sentence.'), { status: 400 });
+  const tier = pick(body.tier, Object.keys(TIERS), 'standard');
+  const budget = TIERS[tier].budgetUsd; // the spending cap comes from the tier, never from the player
+  const shell = str(body.shell, 20);
+  return {
+    mode,
+    title: str(body.title, 26),
+    idea,
+    genre: pick(body.genre, OPTIONS.genres, 'Surprise me'),
+    style: pick(body.style, OPTIONS.styles, 'Surprise me'),
+    players: pick(body.players, ['1', '2'], '1'),
+    difficulty: pick(body.difficulty, OPTIONS.difficulties.map((d) => d.key), 'normal'),
+    length: pick(body.length, OPTIONS.lengths.map((d) => d.key), 'medium'),
+    devices: ['keyboard', ...(Array.isArray(body.devices) ? body.devices : []).filter((d) => d === 'touch' || d === 'gamepad')],
+    boosters: (Array.isArray(body.boosters) ? body.boosters : []).filter((b) => BOOSTER_KEYS.includes(b)),
+    ownExtras: cleanOwnExtras(body.ownExtras),
+    shell: shell === 'auto' || SHELL_NAMES.includes(shell) || /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(shell) ? shell || 'auto' : 'auto',
+    tier,
+    budgetUsd: Math.round(budget * 100) / 100,
+    draftId: /^[a-z0-9-]{6,40}$/.test(String(body.draftId || '')) ? String(body.draftId) : '',
+  };
 }

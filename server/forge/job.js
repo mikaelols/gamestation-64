@@ -2,12 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { costOf } from './pricing.js';
 
-/** One game-creation run: its settings, event log, usage meter and staging folder. */
+/**
+ * One game-creation run: its settings, event log, usage meter and staging folder. The folder is
+ * <root>/.forge/jobs/<id> unless `dir` says otherwise (the eval runner keeps its builds in evals/runs/).
+ */
 export class Job {
-  constructor(id, spec, root) {
+  constructor(id, spec, root, dir = '') {
     this.id = id;
     this.spec = spec;
-    this.dir = path.join(root, '.forge', 'jobs', id);
+    this.dir = dir || path.join(root, '.forge', 'jobs', id);
     this.gameDir = path.join(this.dir, 'game');
     fs.mkdirSync(this.gameDir, { recursive: true });
 

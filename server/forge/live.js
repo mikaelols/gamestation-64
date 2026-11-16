@@ -435,6 +435,8 @@ export async function runLive(job, ctx) {
 
   // ---------- the Game Director's loop ----------
 
+  // the eval runner may put another model in the Director's chair (QUALITY.md, phase 0: Fable against Opus)
+  const directorModel = ctx.directorModel || directorAgent.model;
   const directorTier = directorAgent.effort[tierKey];
   const directorPlaybooks = pickPlaybooks({ role: 'director', spec });
   const directorSystem = directorPlaybooks.length ? `${directorAgent.prompt}\n\n# Playbooks\nCraft rules for this kind of game. Design inside them.\n\n${playbookText(directorPlaybooks)}` : directorAgent.prompt;
@@ -444,7 +446,7 @@ export async function runLive(job, ctx) {
   let nudges = 0;
   let cutoffs = 0;
   job.emit('phase', { phase: 'plan' });
-  job.emit('agent', { id: 'director', role: 'Director', model: directorAgent.model, state: 'working' });
+  job.emit('agent', { id: 'director', role: 'Director', model: directorModel, state: 'working' });
   send('info', 'director', 'Reading the brief');
 
   try {
@@ -452,7 +454,7 @@ export async function runLive(job, ctx) {
       assertBudget();
       const msg = await ask(
         {
-          model: directorAgent.model,
+          model: directorModel,
           max_tokens: 48000,
           thinking: { type: 'adaptive', display: 'summarized' },
           output_config: { effort: directorTier },
@@ -464,7 +466,7 @@ export async function runLive(job, ctx) {
         { onThinking: noteFrom('Director'), onText: noteFrom('Director') },
       );
       flushNotes();
-      job.addUsage('director', directorAgent.model, msg.usage);
+      job.addUsage('director', directorModel, msg.usage);
 
       if (msg.stop_reason === 'refusal') throw new Error('The Director declined this request. Try describing the game differently.');
       messages.push({ role: 'assistant', content: msg.content });

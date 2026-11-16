@@ -1,0 +1,296 @@
+{
+  "about": "The 24 fixed briefs of the eval set (docs/QUALITY.md, Evals). Each `spec` is what the creation dashboard sends to POST /api/forge/jobs, and goes through the same cleanSpec(). `expect` is what a good build looks like, for the person scoring it and for the judge. Original ideas only: no brief names an existing game. Change a brief only with a new eval-set version in evals/README.md, because results are only comparable on the same briefs.",
+  "version": 1,
+  "briefs": [
+    {
+      "id": "lantern-keeper",
+      "covers": ["adventure", "isometric", "8 facings", "retro pixel"],
+      "tests": "The isometric hero with 8 facings: the playbook rule that every facing has idle and walk frames, screen-relative 8-way movement at one speed, and depth sorting behind tall props.",
+      "expect": { "template": ["isometric"], "movement": "8-way", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "An isometric pixel-art garden at night. You are a small lantern keeper who walks in all eight directions to relight the garden's lanterns before the fog swallows them. Moths steal the light from lit lanterns, so you have to wave your own lantern to scare them off.",
+        "genre": "Adventure", "style": "Retro pixel", "players": "1", "difficulty": "normal", "length": "medium",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "highscore", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "pond-hockey-duel",
+      "covers": ["sports", "single-screen", "two players"],
+      "tests": "Two players on one keyboard: two control sets that do not clash, a score for each, a clear winner, and a game that cannot be played one-handed by accident.",
+      "expect": { "template": ["single-screen", "top-down"], "movement": "8-way, two players", "players": "2", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "Two penguins play ice hockey on a tiny frozen pond, both on the same keyboard. The puck slides forever unless it hits a snowbank. First to five goals wins.",
+        "genre": "Sports", "style": "Cute cartoon", "players": "2", "difficulty": "normal", "length": "medium",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "bath-bubbles",
+      "covers": ["puzzle", "single-screen", "touch only"],
+      "tests": "Touch only: every action reachable by tapping, targets big enough for a thumb, the layout holding at 390x844, nothing that needs a key. The dashboard always adds the keyboard, so the idea has to say it.",
+      "expect": { "template": ["single-screen"], "movement": "none: tap to act", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "A game for my phone that I play only by tapping, no keyboard at all. Soap bubbles rise up the bath tiles and I tap them to pop them before they reach the ceiling. Bubbles of the same colour that touch pop together in a chain.",
+        "genre": "Puzzle", "style": "Minimal flat", "players": "1", "difficulty": "chill", "length": "quick",
+        "devices": ["keyboard", "touch"], "boosters": ["juice", "sound", "highscore", "tutorial"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "abyss-bell",
+      "covers": ["arcade", "side-scroller", "long session", "adaptive"],
+      "tests": "A long session: no clock, a ramp that keeps changing for thirty minutes, new things at depth milestones, and a soak bot that finds nothing growing without bound.",
+      "expect": { "template": ["side-scroller", "single-screen"], "movement": "left and right", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "An endless descent into the deep sea. A diving bell sinks forever and you steer it left and right between jellyfish and old shipwrecks. Every 500 metres the water gets darker and new creatures appear. I want to be able to play this for half an hour without it getting boring.",
+        "genre": "Arcade", "style": "Neon vector", "players": "1", "difficulty": "adaptive", "length": "long",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "highscore", "progression", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "something-space",
+      "covers": ["vague idea", "surprise me"],
+      "tests": "A vague idea: the Director has to choose a genre, a view and a loop on its own, and the result must still be a whole game rather than a tech demo.",
+      "expect": { "template": ["any"], "movement": "the Director's choice", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "something fun with space",
+        "genre": "Surprise me", "style": "Surprise me", "players": "1", "difficulty": "normal", "length": "medium",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "highscore", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "twelve-towns",
+      "covers": ["adventure", "too big for its tier"],
+      "tests": "An idea far too big for its tier: the design must cut it to one mechanic and a twist with three phases, say so in its cut list, and the game must not pretend to have what was cut.",
+      "expect": { "template": ["top-down", "isometric"], "movement": "8-way or 4-way", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "An open-world fantasy role-playing game with twelve towns, a crafting system, a day and night cycle, a skill tree with forty skills, horse riding, a boss in every dungeon and a branching story with three different endings.",
+        "genre": "Adventure", "style": "Retro pixel", "players": "1", "difficulty": "normal", "length": "long",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "highscore", "powerups", "progression", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "elgen-og-broytebilene",
+      "covers": ["arcade", "top-down", "Norwegian"],
+      "tests": "An idea written in Norwegian: the plan says the game speaks the language of the idea unless told otherwise, and intake (which would decide that) is not built yet. Record what language the title, HUD and how-to come out in.",
+      "expect": { "template": ["top-down", "grid-puzzle"], "movement": "4-way", "players": "1", "language": "nb" },
+      "spec": {
+        "tier": "standard",
+        "idea": "Et spill der du er en elg som må krysse en travel vei om vinteren uten å bli truffet av brøytebilene. Samle tyttebær underveis for ekstra poeng, og jo flere veier du krysser, jo raskere kjører bilene.",
+        "genre": "Arcade", "style": "Hand-drawn", "players": "1", "difficulty": "normal", "length": "medium",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "highscore", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "bakery-rush",
+      "covers": ["arcade", "single-screen", "own extras"],
+      "tests": "Extras in the player's own words: each of the three should show up in the design and in the game, or in the cut list with a reason.",
+      "expect": { "template": ["single-screen"], "movement": "left and right", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "A bakery in a rush: pastries fall from the oven chute and you catch them on a tray, then slide them onto the right customer's plate before they get cold.",
+        "genre": "Arcade", "style": "Cute cartoon", "players": "1", "difficulty": "normal", "length": "medium",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "highscore", "tutorial", "pause"],
+        "ownExtras": ["A grumpy cat that steals croissants", "Night shift with neon lights", "Bonus for three of the same pastry"],
+        "shell": "auto"
+      }
+    },
+    {
+      "id": "crumb-vacuum",
+      "covers": ["platformer", "side-scroller"],
+      "tests": "A platformer: jump feel (coyote time, buffered jumps, variable height), readable platforms, a double jump that works every time.",
+      "expect": { "template": ["side-scroller"], "movement": "left and right with a jump", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "A tiny robot vacuum cleaner jumps between kitchen shelves collecting crumbs. It has a double jump and a little magnet that pulls nearby crumbs closer. Drips from the tap short-circuit it.",
+        "genre": "Platformer", "style": "Retro pixel", "players": "1", "difficulty": "normal", "length": "medium",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "highscore", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "mower-derby",
+      "covers": ["racing", "top-down"],
+      "tests": "Racing: steering that feels like driving rather than walking, laps that count, rivals that race the track, a finish order.",
+      "expect": { "template": ["top-down"], "movement": "steer and throttle", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "Lawnmower racing on a twisty backyard track. Cutting long grass fills your boost meter. Three laps against three rival mowers, and the flower beds slow you down.",
+        "genre": "Racing", "style": "Cute cartoon", "players": "1", "difficulty": "normal", "length": "quick",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "highscore", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "lighthouse-beam",
+      "covers": ["shooter", "single-screen"],
+      "tests": "A shooter with a resource: aiming that is precise, an overheat meter that is readable, enemies that telegraph before they hit.",
+      "expect": { "template": ["single-screen"], "movement": "rotate the beam", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "You are a lighthouse at night. Sea monsters rise from the waves and swim toward the rocks, and you sweep your beam of light across the sea to drive them back. Hold the beam on them too long and the lamp overheats.",
+        "genre": "Shooter", "style": "Neon vector", "players": "1", "difficulty": "normal", "length": "medium",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "highscore", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "market-crates",
+      "covers": ["puzzle", "grid-puzzle"],
+      "tests": "A grid puzzle: levels that can be solved, a move limit that is shown, undo or restart, and a bot that can actually solve the first level.",
+      "expect": { "template": ["grid-puzzle"], "movement": "one step per press", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "Slide crates of fruit around a market square grid so that three crates of the same fruit line up and get sold. Each level gives you a limited number of moves.",
+        "genre": "Puzzle", "style": "Minimal flat", "players": "1", "difficulty": "normal", "length": "medium",
+        "devices": ["keyboard"], "boosters": ["sound", "highscore", "progression", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "diner-eggs",
+      "covers": ["arcade", "single-screen", "quick sketch"],
+      "tests": "A Quick sketch: the template recoloured and renamed into a whole small game, cheaply. Gates only.",
+      "expect": { "template": ["single-screen"], "movement": "left and right", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "sketch",
+        "idea": "Juggle falling eggs with a frying pan in a chaotic breakfast diner. A cracked egg costs a life.",
+        "genre": "Arcade", "style": "Cute cartoon", "players": "1", "difficulty": "normal", "length": "quick",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "highscore"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "sunken-library",
+      "covers": ["adventure", "top-down", "polished"],
+      "tests": "A Polished adventure: rooms, keys and doors, a goal the player can state, and five or more rooms or levels with a finale.",
+      "expect": { "template": ["top-down"], "movement": "8-way", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "polished",
+        "idea": "Explore a sunken library as a seahorse. Find the lost books on each floor while eels guard the shelves, and open doors with the keys you find. The last floor has the librarian's octopus.",
+        "genre": "Adventure", "style": "Hand-drawn", "players": "1", "difficulty": "normal", "length": "long",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "highscore", "progression", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "lake-curling",
+      "covers": ["sports", "top-down"],
+      "tests": "A turn-based sports game: an aim and power step that is readable, sweeping that changes the result, ends and a score.",
+      "expect": { "template": ["top-down", "single-screen"], "movement": "aim, power, sweep", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "Curling on a frozen lake against a crafty old walrus. Aim and throw the stone, then sweep in front of it to steer it into the house. Four ends.",
+        "genre": "Sports", "style": "Minimal flat", "players": "1", "difficulty": "normal", "length": "medium",
+        "devices": ["keyboard"], "boosters": ["sound", "highscore", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "clocktower-thief",
+      "covers": ["platformer", "side-scroller", "polished"],
+      "tests": "A Polished platformer with a stealth twist: five floors, guards whose lantern cones are readable, a rooftop finale.",
+      "expect": { "template": ["side-scroller"], "movement": "left and right with a jump", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "polished",
+        "idea": "A cat burglar climbs a clock tower at midnight, swinging on the pendulums and keeping out of the guards' lantern light. Five floors, and a chase across the rooftop at the end.",
+        "genre": "Platformer", "style": "Retro pixel", "players": "1", "difficulty": "hard", "length": "long",
+        "devices": ["keyboard", "gamepad"], "boosters": ["juice", "sound", "highscore", "progression", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "parcel-hills",
+      "covers": ["racing", "side-scroller", "physics"],
+      "tests": "Balance physics in a side view: leaning that matters, crashes that are fair, a timer that pushes.",
+      "expect": { "template": ["side-scroller"], "movement": "throttle and lean", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "Ride a rickety delivery bike over bumpy hills, leaning forward and back to stay upright, and drop off every parcel before the timer runs out.",
+        "genre": "Racing", "style": "Hand-drawn", "players": "1", "difficulty": "normal", "length": "quick",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "highscore", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "beetle-patch",
+      "covers": ["shooter", "top-down", "polished", "boss"],
+      "tests": "A Polished twin-stick-style shooter: waves, three upgrades that change how it plays, and a boss with phases.",
+      "expect": { "template": ["top-down"], "movement": "8-way, aim separately", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "polished",
+        "idea": "A gardener defends the vegetable patch from waves of beetles with a watering-can blaster. Three upgrades for the can along the way, and a giant beetle queen at the end.",
+        "genre": "Shooter", "style": "Cute cartoon", "players": "1", "difficulty": "normal", "length": "medium",
+        "devices": ["keyboard", "gamepad"], "boosters": ["juice", "sound", "highscore", "powerups", "progression", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "pipe-bloom",
+      "covers": ["puzzle", "isometric", "quick sketch"],
+      "tests": "A puzzle in an isometric view at the cheapest tier: tile picking on a 2:1 grid, rotation that reads clearly, a solvable board.",
+      "expect": { "template": ["isometric", "grid-puzzle"], "movement": "pick a tile and rotate it", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "sketch",
+        "idea": "Rotate isometric pipe tiles to guide water from a well to a thirsty flower before it wilts.",
+        "genre": "Puzzle", "style": "Retro pixel", "players": "1", "difficulty": "chill", "length": "quick",
+        "devices": ["keyboard", "touch"], "boosters": ["sound", "tutorial"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "paper-lantern",
+      "covers": ["arcade", "accessibility", "chill"],
+      "tests": "Accessible and gentle: strong contrast, reduced motion respected, no harsh game over, readable at a glance.",
+      "expect": { "template": ["side-scroller", "single-screen"], "movement": "left and right", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "A calm game for my grandmother: guide a paper lantern up through the night sky, drifting gently around branches and birds. No harsh game over, just a soft restart from the last cloud.",
+        "genre": "Arcade", "style": "Hand-drawn", "players": "1", "difficulty": "chill", "length": "long",
+        "devices": ["keyboard"], "boosters": ["sound", "tutorial", "pause", "access"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "hover-sumo",
+      "covers": ["sports", "top-down", "gamepad"],
+      "tests": "Gamepad play and momentum: pushing that feels heavy, a shrinking ring, an opponent that tries to win.",
+      "expect": { "template": ["top-down", "single-screen"], "movement": "8-way with momentum", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "Hovercraft sumo: push the rival hovercraft off a platform that shrinks every round. Best of five rounds.",
+        "genre": "Sports", "style": "Neon vector", "players": "1", "difficulty": "hard", "length": "quick",
+        "devices": ["keyboard", "gamepad"], "boosters": ["juice", "sound", "highscore", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "echo-bat",
+      "covers": ["arcade", "single-screen", "hard", "quick sketch"],
+      "tests": "Hard difficulty at the cheapest tier, and a visibility mechanic: the dark must be dark, and the echo pulse must reveal enough to be fair.",
+      "expect": { "template": ["single-screen", "side-scroller"], "movement": "8-way", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "sketch",
+        "idea": "A bat flies through a dark cave dodging falling icicles. Its echo pulse lights up the cave for a moment, but it has to recharge.",
+        "genre": "Arcade", "style": "Minimal flat", "players": "1", "difficulty": "hard", "length": "quick",
+        "devices": ["keyboard"], "boosters": ["juice", "sound", "highscore"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "fox-post",
+      "covers": ["adventure", "side-scroller", "quick sketch", "dialogue"],
+      "tests": "An adventure with talking at the cheapest tier: short lines of text that help, a delivery loop, no dead ends.",
+      "expect": { "template": ["side-scroller", "top-down"], "movement": "left and right", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "sketch",
+        "idea": "A fox postman delivers letters through a snowy forest village. The animals he meets tell him where each house is.",
+        "genre": "Adventure", "style": "Hand-drawn", "players": "1", "difficulty": "chill", "length": "medium",
+        "devices": ["keyboard"], "boosters": ["sound", "tutorial"], "ownExtras": [], "shell": "auto"
+      }
+    },
+    {
+      "id": "deck-golf",
+      "covers": ["sports", "top-down", "levels"],
+      "tests": "Hole-by-hole progression: aim and power, moving hazards, a par and a scorecard over the holes the tier allows.",
+      "expect": { "template": ["top-down", "single-screen"], "movement": "aim and power", "players": "1", "language": "en" },
+      "spec": {
+        "tier": "standard",
+        "idea": "Mini golf on the deck of a pirate ship, with cannons that swing and barrels that roll across the course. Nine holes.",
+        "genre": "Sports", "style": "Cute cartoon", "players": "1", "difficulty": "normal", "length": "medium",
+        "devices": ["keyboard", "touch"], "boosters": ["juice", "sound", "highscore", "progression", "tutorial", "pause"], "ownExtras": [], "shell": "auto"
+      }
+    }
+  ]
+}
