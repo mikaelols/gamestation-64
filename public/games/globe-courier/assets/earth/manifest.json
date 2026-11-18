@@ -29,5 +29,9 @@
     }
   },
   "landmask": "landmask_4k.png",
+  "countries": {
+    "image": "countries_4k.png",
+    "index": "countries.json"
+  },
   "miniColor": "color_2k.jpg"
 }
