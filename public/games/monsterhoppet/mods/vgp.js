@@ -151,10 +151,11 @@
     // ---------- dialogs ----------
     /**
      * A dialog in the game's own style (the same markup as its Settings sheet).
-     * { title, sub?, body: Node[], className?, onClose? } -> { el, sheet, close }
-     * Esc, the Close button and a click on the dim background close it; the game ignores keys meanwhile.
+     * { title, sub?, body: Node[], className?, onClose?, backdrop? } -> { el, sheet, close }
+     * Esc, the Close button and a click on the dim background close it (unless `backdrop: false`, when the background
+     * is left to the caller); the game ignores keys meanwhile.
      */
-    sheet({ title, sub, body, className = '', onClose }) {
+    sheet({ title, sub, body, className = '', onClose, backdrop = true }) {
       const { el } = vgp;
       const release = vgp.lockInput();
       const closeBtn = el('button', 'mb-btn ghost', [el('span', '', vgp.t({ en: 'Close', nb: 'Lukk' })), el('kbd', 'kb-only', 'Esc')], { type: 'button' });
@@ -176,7 +177,7 @@
         return true; // every key stays with the dialog
       });
       closeBtn.addEventListener('click', close);
-      modal.addEventListener('pointerdown', (ev) => ev.target === modal && close());
+      if (backdrop) modal.addEventListener('pointerdown', (ev) => ev.target === modal && close());
       closeBtn.focus({ preventScroll: true });
       return { el: modal, sheet, head, close };
     },
@@ -209,6 +210,9 @@
             console.error('[vgp] key handler failed', err);
           }
           if (keep) {
+            // a text field still gets its own keys (Enter, digits ...): the game ignores keys typed into fields anyway
+            const field = ev.target instanceof HTMLElement && ev.target.matches('input:not([type=range]):not([type=radio]):not([type=checkbox]), textarea, select');
+            if (field && ev.code !== 'Escape') return;
             ev.stopImmediatePropagation();
             // Space and the arrows would also scroll or press things: only a focused control may use them
             const control = ev.target instanceof HTMLElement && ev.target.closest('button, input, select, textarea');

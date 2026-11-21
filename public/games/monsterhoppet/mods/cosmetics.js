@@ -51,9 +51,9 @@
       if (!item.unlock) return '';
       if (item.unlock.achievement) {
         const def = vgp.achievements?.all().find((x) => x.id === item.unlock.achievement);
-        return vgp.t({ en: `Earn "${def?.title || item.unlock.achievement}"`, nb: `Oppnå «${def?.title || item.unlock.achievement}»` });
+        return def?.title || item.unlock.achievement;
       }
-      return vgp.t({ en: `${item.unlock.points} achievement points`, nb: `${item.unlock.points} prestasjonspoeng` });
+      return vgp.t({ en: `${item.unlock.points} points`, nb: `${item.unlock.points} poeng` });
     },
 
     /** What is worn right now. A pick that is (no longer) unlocked falls back to the free one. */

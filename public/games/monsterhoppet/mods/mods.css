@@ -155,134 +155,163 @@
 .mb-ui.vgp-locker-open .mb-title {
   display: none;
 }
-/* the jumper is on show beside the panel: no dark veil over him */
+/* the jumper stands in the changing room beside the panel: no veil over him */
 .mb-modal.vgp-locker {
   justify-content: flex-start;
   align-items: stretch;
-  padding: calc(1.2 * var(--u));
-  background: linear-gradient(90deg, rgba(3, 9, 20, 0.86) 0, rgba(3, 9, 20, 0.5) 46%, rgba(3, 9, 20, 0) 62%);
+  padding: calc(1 * var(--u));
+  background: linear-gradient(90deg, rgba(3, 9, 20, 0.55) 0, rgba(3, 9, 20, 0.15) 34%, rgba(3, 9, 20, 0) 50%);
+  cursor: grab;
+}
+.mb-modal.vgp-locker.turning {
+  cursor: grabbing;
 }
 .mb-sheet.vgp-locker {
-  width: min(calc(40 * var(--u)), 52vw);
+  width: min(calc(30 * var(--u)), 44vw);
   max-height: 100%;
+  cursor: default;
+}
+.vgp-locker .sheet-body {
+  padding-top: calc(0.2 * var(--u));
+}
+.vgp-locker .sheet-body h3 {
+  margin: calc(0.8 * var(--u)) 0 calc(0.35 * var(--u));
+  font-size: calc(0.7 * var(--u));
+}
+.vgp-turn-hint {
+  position: absolute;
+  right: calc(1.2 * var(--u));
+  bottom: calc(1 * var(--u));
+  padding: calc(0.25 * var(--u)) calc(0.7 * var(--u));
+  border-radius: calc(0.3 * var(--u));
+  background: rgba(6, 14, 28, 0.6);
+  font-size: calc(0.75 * var(--u));
+  color: var(--dim);
+  pointer-events: none;
 }
 .vgp-points {
   display: flex;
   align-items: center;
-  gap: calc(0.5 * var(--u));
+  gap: calc(0.4 * var(--u));
   margin: 0;
-  font-size: calc(0.86 * var(--u));
+  font-size: calc(0.78 * var(--u));
   color: var(--dim);
 }
 .vgp-points .star svg {
   display: block;
-  width: calc(1.5 * var(--u));
-  height: calc(1.5 * var(--u));
+  width: calc(1.1 * var(--u));
+  height: calc(1.1 * var(--u));
   fill: var(--gold);
 }
 .vgp-points b {
   font-family: var(--px-font);
-  font-size: calc(1.3 * var(--u));
+  font-size: calc(1 * var(--u));
   color: var(--gold);
 }
+.vgp-hint {
+  margin: calc(0.8 * var(--u)) 0 0;
+  font-size: calc(0.72 * var(--u));
+  color: var(--dim);
+}
+
+/* the bib number: a small number field */
 .vgp-bib {
   display: flex;
   align-items: center;
   gap: calc(0.6 * var(--u));
+  margin-top: calc(0.7 * var(--u));
+  font-family: var(--px-font);
+  font-size: calc(0.7 * var(--u));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
 }
-.vgp-bib .mb-range {
-  flex: 1;
-  min-width: 0;
+.vgp-bib small {
+  font-family: inherit;
+  font-size: calc(0.6 * var(--u));
+  opacity: 0.7;
+  letter-spacing: 0;
 }
-.vgp-bib > b {
-  min-width: calc(3.4 * var(--u));
-  padding: calc(0.2 * var(--u)) calc(0.5 * var(--u));
+.mb-ui .vgp-bib-input {
+  width: calc(4.4 * var(--u));
+  min-width: 52px;
+  height: calc(2.2 * var(--u));
+  min-height: 30px;
+  padding: 0 calc(0.3 * var(--u));
+  border: 2px solid rgba(255, 255, 255, 0.3);
   border-radius: calc(0.3 * var(--u));
   background: var(--gold);
   color: #14161a;
   font-family: var(--px-font);
-  font-size: calc(1.6 * var(--u));
+  font-size: calc(1.15 * var(--u));
   text-align: center;
-  text-shadow: none;
-}
-.mb-ui .vgp-step {
-  flex: none;
-  width: calc(3 * var(--u));
-  height: calc(3 * var(--u));
-  min-width: 36px;
-  min-height: 36px;
-  padding: 0;
-  border-radius: calc(0.4 * var(--u));
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  background: rgba(8, 20, 40, 0.8);
-  color: #fff;
-  font-size: calc(1.3 * var(--u));
-  line-height: 1;
-  cursor: pointer;
   pointer-events: auto;
-  touch-action: manipulation;
+  user-select: text;
+  -webkit-user-select: text;
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
-.mb-ui .vgp-step:disabled {
-  opacity: 0.3;
+.mb-ui .vgp-bib-input::-webkit-outer-spin-button,
+.mb-ui .vgp-bib-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
+.mb-ui .vgp-bib-input:focus {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* the items: small tiles */
 .vgp-items {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(9.5 * var(--u)), 1fr));
-  gap: calc(0.6 * var(--u));
+  grid-template-columns: repeat(auto-fill, minmax(calc(5.6 * var(--u)), 1fr));
+  gap: calc(0.35 * var(--u));
 }
 .vgp-items.kind-ski {
   grid-template-columns: repeat(2, 1fr);
 }
 .mb-ui .vgp-item {
   display: grid;
-  gap: calc(0.25 * var(--u));
-  justify-items: start;
-  padding: calc(0.6 * var(--u));
-  border-radius: calc(0.45 * var(--u));
-  border: 2px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.05);
+  align-content: start;
+  gap: calc(0.2 * var(--u));
+  justify-items: stretch;
+  padding: calc(0.3 * var(--u));
+  border-radius: calc(0.3 * var(--u));
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
   color: #fff;
   text-align: left;
   cursor: pointer;
   font-family: inherit;
+  min-width: 0;
 }
 .vgp-item .pic {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: calc(0.25 * var(--u));
-  image-rendering: auto;
+  border-radius: calc(0.2 * var(--u));
   background: #0a1426;
 }
 .vgp-item.kind-suit .pic,
 .vgp-item.kind-helmet .pic {
-  height: calc(5.6 * var(--u));
+  height: calc(3.2 * var(--u));
   object-fit: cover;
   object-position: center 30%;
 }
 .vgp-item.kind-ski .pic {
-  height: calc(1.5 * var(--u));
-  border-radius: calc(0.75 * var(--u)) calc(0.3 * var(--u)) calc(0.3 * var(--u)) calc(0.75 * var(--u));
+  height: calc(0.85 * var(--u));
+  border-radius: calc(0.45 * var(--u)) calc(0.2 * var(--u)) calc(0.2 * var(--u)) calc(0.45 * var(--u));
 }
 .vgp-item b {
-  font-size: calc(0.95 * var(--u));
-}
-.vgp-item span {
-  font-size: calc(0.76 * var(--u));
-  color: var(--dim);
-  line-height: 1.3;
+  font-size: calc(0.68 * var(--u));
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .vgp-item.sel {
   border-color: var(--gold);
   background: rgba(255, 199, 44, 0.14);
-  box-shadow: 0 0 calc(1 * var(--u)) rgba(255, 199, 44, 0.3);
-}
-.vgp-item.sel span {
-  font-family: var(--px-font);
-  font-size: calc(0.62 * var(--u));
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--gold);
 }
 .vgp-item.locked {
   cursor: default;
@@ -296,30 +325,41 @@
 .vgp-item .req {
   display: flex;
   align-items: center;
-  gap: calc(0.3 * var(--u));
+  gap: calc(0.2 * var(--u));
+  min-width: 0;
+  font-size: calc(0.58 * var(--u));
+  line-height: 1.2;
   color: var(--amber);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .vgp-item .lock svg {
   display: block;
-  width: calc(1 * var(--u));
-  height: calc(1 * var(--u));
+  flex: none;
+  width: calc(0.75 * var(--u));
+  height: calc(0.75 * var(--u));
   fill: var(--amber);
 }
 @media (hover: hover) {
   .mb-ui .vgp-item:not(.locked):not(.sel):hover {
-    border-color: rgba(255, 255, 255, 0.6);
+    border-color: rgba(255, 255, 255, 0.5);
   }
 }
 /* a phone held upright: the jumper on top, the locker in the lower part */
 @media (orientation: portrait) {
   .mb-modal.vgp-locker {
     align-items: flex-end;
-    padding: calc(0.8 * var(--u));
-    background: linear-gradient(0deg, rgba(3, 9, 20, 0.9) 0, rgba(3, 9, 20, 0.6) 55%, rgba(3, 9, 20, 0) 72%);
+    padding: calc(0.6 * var(--u));
+    background: linear-gradient(0deg, rgba(3, 9, 20, 0.6) 0, rgba(3, 9, 20, 0.2) 45%, rgba(3, 9, 20, 0) 55%);
   }
   .mb-sheet.vgp-locker {
     width: 100%;
-    max-height: 62%;
+    max-height: 54%;
+  }
+  .vgp-turn-hint {
+    top: calc(1 * var(--u));
+    bottom: auto;
   }
   .mb-sheet.vgp-ach-sheet {
     width: 100%;

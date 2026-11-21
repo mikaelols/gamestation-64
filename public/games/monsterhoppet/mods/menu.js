@@ -19,6 +19,7 @@
     helmet: { en: 'Helmet', nb: 'Hjelm' },
     wearing: { en: 'Wearing', nb: 'I bruk' },
     lockerHint: { en: 'Unlock more by earning achievements.', nb: 'Lås opp mer ved å oppnå prestasjoner.' },
+    turn: { en: 'Drag to turn him', nb: 'Dra for å snu ham' },
     tier: { bronze: { en: 'Bronze', nb: 'Bronse' }, silver: { en: 'Silver', nb: 'Sølv' }, gold: { en: 'Gold', nb: 'Gull' } },
   };
   const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.7 6.2.8-4.6 4.3 1.2 6.2L12 16.7 6.5 19.8l1.2-6.2L3.1 9.3l6.2-.8z"/></svg>';
@@ -70,31 +71,36 @@
 
   // ---------- the locker ----------
 
-  let lockerOpen = false;
-
-  function openLocker(game) {
+  function openLocker() {
     const locker = vgp.locker;
     const ui = vgp.ui();
     const body = el('div', 'vgp-locker-body');
+
+    /** The bib number: a plain number field (1 to 99), taken when it is left or Enter is pressed. */
+    function bibField(now) {
+      const input = el('input', 'vgp-bib-input', [], {
+        type: 'number',
+        min: '1',
+        max: '99',
+        step: '1',
+        inputmode: 'numeric',
+        value: String(now.bib),
+        'aria-label': vgp.t(TEXT.bib),
+      });
+      input.addEventListener('change', () => {
+        locker.setBib(input.value);
+        render(); // the suit pictures carry the number too
+      });
+      input.addEventListener('keydown', (ev) => ev.key === 'Enter' && input.blur());
+      return el('label', 'vgp-bib', [el('span', '', vgp.t(TEXT.bib)), input, el('small', '', '1–99')]);
+    }
 
     function render() {
       const now = locker.current();
       const pts = vgp.achievements.points();
       body.replaceChildren();
-      body.append(el('p', 'vgp-points', [icon(STAR, 'star'), el('b', 'mb-num', String(pts)), el('span', '', `${vgp.t(TEXT.yourPoints).toLowerCase()} · ${vgp.t(TEXT.lockerHint)}`)]));
-
-      // the bib number: a slider, with one-step buttons either side
-      const value = el('b', 'mb-num', String(now.bib));
-      const range = el('input', 'mb-range', [], { type: 'range', min: '1', max: '99', step: '1', value: String(now.bib), 'aria-label': vgp.t(TEXT.bib) });
-      const nudge = (by) => el('button', 'vgp-step', by < 0 ? '−' : '+', { type: 'button', onclick: () => { locker.setBib(locker.current().bib + by); render(); } });
-      range.addEventListener('input', () => {
-        value.textContent = range.value;
-      });
-      range.addEventListener('change', () => {
-        locker.setBib(range.value);
-        render(); // the suit pictures carry the number too
-      });
-      body.append(el('h3', '', vgp.t(TEXT.bib)), el('div', 'vgp-bib', [nudge(-1), range, nudge(1), value]));
+      body.append(el('p', 'vgp-points', [icon(STAR, 'star'), el('b', 'mb-num', String(pts)), el('span', '', vgp.t(TEXT.yourPoints).toLowerCase())]));
+      body.append(bibField(now));
 
       for (const kind of locker.kinds) {
         const cards = locker.catalogue[kind].map((it) => {
@@ -105,12 +111,8 @@
           const card = el(
             'button',
             `vgp-item kind-${kind}${selected ? ' sel' : ''}${open ? '' : ' locked'}`,
-            [
-              picture,
-              el('b', '', vgp.t(it.name)),
-              open ? el('span', '', selected ? vgp.t(TEXT.wearing) : vgp.t(it.note)) : el('span', 'req', [icon(LOCK, 'lock'), locker.requirement(it)]),
-            ],
-            { type: 'button', 'aria-pressed': String(selected) },
+            [picture, el('b', '', vgp.t(it.name)), open ? null : el('span', 'req', [icon(LOCK, 'lock'), locker.requirement(it)])],
+            { type: 'button', 'aria-pressed': String(selected), title: open ? vgp.t(it.note) : locker.requirement(it) },
           );
           if (!open) card.disabled = true;
           card.addEventListener('click', () => locker.pick(kind, it.id) && render());
@@ -118,39 +120,50 @@
         });
         body.append(el('h3', '', vgp.t(TEXT[kind])), el('div', `vgp-items kind-${kind}`, cards));
       }
+      body.append(el('p', 'vgp-hint', vgp.t(TEXT.lockerHint)));
     }
 
-    lockerOpen = true; // the camera turns to the jumper (see the frame hook below)
+    const offAchievement = vgp.on('achievement', () => render()); // something new may have unlocked
+    vgp.room?.enter(); // the jumper stands in the changing room while the locker is open
     ui?.classList.add('vgp-locker-open');
     render();
-    vgp.sheet({
+    const { el: modal } = vgp.sheet({
       title: vgp.t(TEXT.locker),
       className: 'vgp-locker',
       body: [body],
+      backdrop: false, // the room behind is for turning the jumper round, not for closing
       onClose: () => {
-        lockerOpen = false;
+        offAchievement();
+        vgp.room?.leave();
         ui?.classList.remove('vgp-locker-open');
       },
     });
+
+    // drag across the room to turn him
+    let from = null;
+    modal.addEventListener('pointerdown', (ev) => {
+      if (ev.target !== modal) return;
+      from = ev.clientX;
+      modal.setPointerCapture?.(ev.pointerId);
+      modal.classList.add('turning');
+    });
+    modal.addEventListener('pointermove', (ev) => {
+      if (from == null) return;
+      vgp.room?.turnBy(ev.clientX - from);
+      from = ev.clientX;
+    });
+    const stop = () => {
+      from = null;
+      modal.classList.remove('turning');
+    };
+    modal.addEventListener('pointerup', stop);
+    modal.addEventListener('pointercancel', stop);
+    modal.append(el('div', 'vgp-turn-hint', vgp.t(TEXT.turn)));
   }
 
   // ---------- the menu row ----------
 
-  vgp.ready((game) => {
-    // While the locker is open the camera looks at the jumper, sitting on the start bar, so every pick shows at once.
-    vgp.beforeRender(() => {
-      if (!lockerOpen) return;
-      const p = game.jumper.pos;
-      const cam = game.camera;
-      const tall = (cam.aspect || 1.6) < 1;
-      cam.position.set(p.x + 4.3, p.y + 1.25, p.z - 3.1);
-      // aim to the side (or below) of him, so he stands clear of the panel
-      if (tall) cam.lookAt(p.x + 0.3, p.y - 0.35, p.z);
-      else cam.lookAt(p.x + 0.9, p.y + 0.55, p.z + 1.55);
-      cam.fov = tall ? 50 : 34;
-      cam.updateProjectionMatrix();
-    });
-
+  vgp.ready(() => {
     let tries = 0;
     const wait = setInterval(() => {
       const buttons = document.querySelector('.menu-buttons');
@@ -174,7 +187,7 @@
         achCount.textContent = a && a.total() ? `${a.count()}/${a.total()}` : '';
       };
       ach.addEventListener('click', () => vgp.achievements && openAchievements());
-      lockerBtn.addEventListener('click', () => vgp.locker && openLocker(game));
+      lockerBtn.addEventListener('click', () => vgp.locker && openLocker());
       vgp.on('achievement', paint);
       vgp.on('lang', paint);
       paint();
