@@ -114,7 +114,23 @@ Where the four games report theirs:
 
 - **Star Catcher** and **Neon Dodge**: in their `index.html`.
 - **Globe Courier**: `src/gamestation.ts` in the game's own project, listening to its game events. Rebuild the game and copy `dist/` in as usual.
-- **Vikersund GP**: `public/games/monsterhoppet/gs64.js`. Its source is not here, so the built `assets/index-*.js` has a one-line hook: the function that scores a jump (the one returning `{ distance, touchdown, judges, windAvg, bonus, ... }`) calls `__gs64jump(result)`. A new build of the game needs that hook again.
+- **Vikersund GP**: `public/games/monsterhoppet/mods/achievements.js`. Its source is not here, so the built `assets/index-*.js` has a one-line hook: the function that scores a jump (the one returning `{ distance, touchdown, judges, windAvg, bonus, ... }`) calls `__gs64jump(result)`. A new build of the game needs that hook again. See "Vikersund GP's mods" below.
+
+### Vikersund GP's mods
+
+Vikersund GP is in the repository only as a built bundle, so its extra features are plain scripts in `public/games/monsterhoppet/mods/` that hook into the running game. Start with the comment at the top of `mods/vgp.js`.
+
+| File | What it adds |
+| --- | --- |
+| `vgp.js` | The shared base: finds the game, storage, texts in English and Norwegian, dialogs, keys, a per-frame hook. |
+| `achievements.js` | Which achievements a jump earns. Kept in the browser and reported to the shelf. |
+| `gate.js` | The starting gate: W / S (or the arrows) before pushing off. Each gate lower pays a gate compensation bonus, scaled to the hill size. |
+| `record-replay.js` | A hill record the player can move, and a slow-motion side-camera replay when it is beaten. `?replay=1` plays it after every jump. |
+| `cosmetics.js` | The locker's catalogue: bib number, skis, suit and helmet styles, and what unlocks them. |
+| `jumper-kit.js` | Paints those onto the jumper. |
+| `menu.js` | The Achievements and Locker buttons in the main menu, and their screens. |
+
+The bundle itself carries a few small hooks for them, each noted where it is used: the `__gs64jump(result)` call in the scoring function, and `__vgpHillRecord` where the hill is built and in the menu's record tile. A new build of the game needs those again.
 
 ## The room background
 
