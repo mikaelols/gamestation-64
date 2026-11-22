@@ -123,14 +123,62 @@ Vikersund GP is in the repository only as a built bundle, so its extra features 
 | File | What it adds |
 | --- | --- |
 | `vgp.js` | The shared base: finds the game, storage, texts in English and Norwegian, dialogs, keys, a per-frame hook. |
+| `sponsors.js` | The one list of sponsors: name, logo, colours. Everything that shows a sponsor reads it. |
 | `achievements.js` | Which achievements a jump earns. Kept in the browser and reported to the shelf. |
 | `gate.js` | The starting gate: W / S (or the arrows) before pushing off. Each gate lower pays a gate compensation bonus, scaled to the hill size. |
 | `record-replay.js` | A hill record the player can move, and a slow-motion side-camera replay when it is beaten. `?replay=1` plays it after every jump. |
 | `cosmetics.js` | The locker's catalogue: bib number, skis, suit and helmet styles, and what unlocks them. |
 | `jumper-kit.js` | Paints those onto the jumper. |
+| `jumper-models.js` | Gives the jumper modelled shapes: skis with bindings, boots, body, gloves, helmet and goggles. See "Vikersund GP's models" below. |
+| `changing-room.js` | The room the jumper stands in while the locker is open: painted walls, modelled furnishing, his skis leaning on the wall. |
 | `menu.js` | The Achievements and Locker buttons in the main menu, and their screens. |
+| `sponsor-boards.js` | "Presented by": the logos of the sponsors marked `presents` in `sponsors.js`, in a strip on the scorecard and one at a time on the replay. |
 
-The bundle itself carries a few small hooks for them, each noted where it is used: the `__gs64jump(result)` call in the scoring function, and `__vgpHillRecord` where the hill is built and in the menu's record tile. A new build of the game needs those again.
+The bundle itself carries a few small hooks for them, each noted where it is used: the `__gs64jump(result)` call in the scoring function, `__vgpHillRecord` where the hill is built and in the menu's record tile, and `__vgpJumper = { rig, anim, shadow }` where the jumper is set up (the changing room and the jumper models use it), and `__vgpSponsors` where the hill's sponsor list is set (function `Lg`'s list: the fence banners, the tower's panels and the window stickers go through it in turn, and the fence banners run the whole landing hill). A new build of the game needs those again.
+
+**Adding a sponsor:** put the logo in `public/games/monsterhoppet/assets/` and add a line to `mods/sponsors.js`. It then appears on the fence banners, the tower and the windows. The banner picture has room for eight sponsors. Add `presents: true` to name it under "Presented by" on the scorecard and the replay. The patches on the jumper's thighs (`sponsorPatch` in `mods/jumper-kit.js`) name their sponsor by its place in the list.
+
+### Vikersund GP's models
+
+The jumper and the changing room's furnishing are modelled in Blender, by scripts, and read by the mods from small files in `public/games/monsterhoppet/assets/models/`.
+
+The game builds its jumper from stretched balls and tubes. `mods/jumper-models.js` swaps the geometry of those 16 meshes for shapes modelled in Blender. The meshes, their materials and the rig stay, so the poses, the replay and the locker's painted pictures work as before. The models are two small files in `public/games/monsterhoppet/assets/models/`: `skis.vgm` (the ski with its binding) and `jumper.vgm` (hips, chest, head, goggle lens, thigh, shin, upper arm, forearm with glove, boot). About 15,000 triangles for the whole jumper, 150 kB together.
+
+**Building them** needs Blender 4.2 or newer. It runs headless and writes all the files (the jumper's two and the changing room's `room.vgm`):
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 4.2\blender.exe" --background --factory-startup --python scripts/vikersund-models/build.py -- --render shots
+```
+
+`--render <folder>` also saves check pictures (each part, the whole jumper standing, the changing room) to look at before opening the game; leave it out to only export. `--only skis`, `--only jumper` or `--only room` builds one file. Building again gives the same files, byte for byte. In the game, `__vgp.models.reload()` in the console reads the files again without loading the page again.
+
+| File in `scripts/vikersund-models/` | What it holds |
+| --- | --- |
+| `build.py` | The entry point: builds, exports, renders the check pictures. |
+| `skis.py` | The ski (the same running-surface curve as the game's own) and the binding. |
+| `body.py` | Every body part, as cross-sections along the part. The rig's sizes are at the top. |
+| `room.py` | The changing room's furnishing, and the light worked into its colours. |
+| `vgpm.py` | The helpers: shapes from cross-sections, the export format, the check renders. |
+
+Rules the models follow, and that a change has to keep:
+
+- **Each part is modelled in its part group's own frame**: +x forward, +y up along the body or bone, +z to the jumper's right, in metres. A limb hangs from its joint: the joint is at the origin and the limb runs down to negative y. The joints must stay where the rig has them, and both parts that meet in a joint end in a ball round it, so every pose closes.
+- **Limbs and the boot are modelled once, for the right side**, and mirrored in the game for the left.
+- **A face's material says how it is coloured** (its "zone"): `paint` takes the part's picture from the locker, `solid` keeps its own colour whatever the locker says (soles, buckles, the binding, the goggles' frame), `second` takes the part's second picture (the face; the first is the helmet). The lens is a part of its own because the game gives it its own material.
+- **The pictures are still wrapped on by `mods/jumper-kit.js`** (round the part's Y axis; the ski from above), so no UV maps are exported. Its painters place details by height in metres. Where a detail sits differently on a modelled part than on the game's own (the boot's tilted collar, the glove, the stripe over the helmet, the boot's tongue), the painter asks `look.modelled`. If you move such a thing in `body.py` (`BOOT_CUFF`, `CUFF_TILT`, `GLOVE_CUFF`, the helmet's radius, the boot's instep), move it in the painter too.
+
+What the mod does besides swapping: it bends and shakes the skis as the game does its own (it listens in on the game's `setBend`), makes the suit flutter in the wind (it hands the game's flutter its own entries), puts the skis back when the game rebuilds them after a suit colour change, and gives the changing room the modelled ski for the pair leaning on the wall.
+
+If a file does not load, or the jumper is not built the way the mod expects, the meshes keep the shapes the game gave them (each file falls back on its own). `?models=0` turns the models off, and `__vgp.models.set(false)` swaps back while the game runs, for comparing.
+
+**The changing room** (`mods/changing-room.js`) paints its walls, floor, ceiling, mat and poster itself, and takes its furnishing from `room.vgm` (about 8,700 triangles, 130 kB): four lockers with louvres, handles, hinges and number plates, a slatted bench with a kit bag, a shelf with hooks (a jacket, a towel, the spare helmet, a bottle), a boot rack with a pair of boots, the poster's frame, skirting boards and the ceiling lamp. The file is fetched the first time the locker opens, not when the game starts.
+
+- **The room is drawn unlit**, with the light painted into its pictures, so `room.py` works the light into every corner's colour instead: a lamp strip under the ceiling, a little light from all round, and shade in corners and under things. Nothing in the room needs a normal, so the file leaves them out.
+- **Three parts, one for each way they are drawn**: `room` (colour only), `roomWood` (colour times a picture of pine boards that the mod paints; each plank is laid on one painted board, so the file carries texture coordinates for this part alone) and `roomGlow` (the lamp, in its own colours).
+- **The file also says where things go** (`meta` in its header): where the lockers' number plates and the jumper's name card sit, and where to lay soft shadows on the floor and the back wall. The mod paints the plates itself, so the jumper's own locker shows his bib number and changes with it.
+- **The room's frame**: +x to the right as the camera sees it, +y up, +z towards the camera, the jumper on the origin. The room's size at the top of `room.py` has to match `ROOM` in the mod, and the skis, the mat and the poster keep the places the mod gives them: furnish round them.
+
+If `room.vgm` does not load (or with `?models=0`), the room gets the plain lockers, bench and lamp the mod can build from boxes.
 
 ## The room background
 

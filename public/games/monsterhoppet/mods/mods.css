@@ -542,3 +542,82 @@
 .vgp-toast.out {
   opacity: 0;
 }
+
+/* ---------- sponsors: a row of logo cards ---------- */
+.vgp-sponsors {
+  --logo: calc(1.8 * var(--u)); /* how tall a logo is */
+  display: flex;
+  align-items: center;
+  gap: calc(0.6 * var(--u));
+  pointer-events: none;
+}
+.vgp-sponsors .lbl {
+  font-family: var(--px-font);
+  font-size: calc(0.62 * var(--u));
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.vgp-sponsors .logos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(0.4 * var(--u));
+}
+.vgp-sponsors .card {
+  display: block;
+  padding: calc(0.25 * var(--u)) calc(0.5 * var(--u));
+  border-radius: calc(0.25 * var(--u));
+  line-height: 0;
+  box-shadow: 0 calc(0.1 * var(--u)) calc(0.4 * var(--u)) rgba(0, 0, 0, 0.35);
+}
+.vgp-sponsors .card img {
+  display: block;
+  height: var(--logo);
+  width: auto;
+}
+/* under the scorecard's buttons */
+.vgp-sponsors.on-card {
+  --logo: calc(1.5 * var(--u));
+  justify-content: center;
+  padding: calc(0.5 * var(--u)) calc(0.8 * var(--u)) calc(0.7 * var(--u));
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+/* on the replay: one logo, over the lower right corner */
+.vgp-replay-ui .vgp-sponsors {
+  --logo: calc(2.6 * var(--u));
+  position: absolute;
+  right: max(calc(1.4 * var(--u)), env(safe-area-inset-right, 0px));
+  bottom: calc(3.6 * var(--u));
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(0.3 * var(--u));
+}
+/* a phone held sideways: there is no room to spare on the scorecard */
+@media (orientation: landscape) and (max-height: 520px) {
+  .vgp-sponsors.on-card {
+    display: none;
+  }
+}
+/* a phone held upright */
+@media (orientation: portrait) {
+  .vgp-replay-ui .vgp-sponsors {
+    --logo: calc(2 * var(--u));
+    bottom: calc(12 * var(--u));
+  }
+  /* the scorecard's strip: the label over one row of logos */
+  .vgp-sponsors.on-card {
+    --logo: calc(1.4 * var(--u));
+    flex-direction: column;
+    gap: calc(0.3 * var(--u));
+  }
+  .vgp-sponsors.on-card .logos {
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: calc(0.3 * var(--u));
+  }
+  .vgp-sponsors.on-card .card {
+    padding: calc(0.2 * var(--u)) calc(0.35 * var(--u));
+  }
+}

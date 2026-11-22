@@ -9,6 +9,9 @@
 // wraps the picture round it: across = the angle round the axis (front in the middle, the seam at the back),
 // up = the height along the part. The skis are flat, so their picture is laid on from above.
 //
+// The shapes themselves come from jumper-models.js (modelled in Blender). The painters below know both: where a
+// detail sits differently on a modelled part than on the game's own, they ask `look.modelled`.
+//
 // If the jumper is not built the way this file expects (the game was rebuilt), it does nothing and the game looks as
 // it did.
 (() => {
@@ -25,6 +28,9 @@
   const SKI_WIDTH = 0.105;
   const SPONSOR = 'ADTRACTION';
   const FRONT = CELL / 2;
+  // the sponsors' logos, for the patches on the suit (the list is in sponsors.js); they load in their own time
+  const SPONSORS = globalThis.__vgpSponsors || [];
+  const LOGOS = SPONSORS.map((sp) => Object.assign(new Image(), { src: sp.src }));
 
   // ---------- colours ----------
 
@@ -167,6 +173,21 @@
     ctx.arcTo(x, y, x + w, y, r);
     ctx.closePath();
   };
+  /** A sponsor's logo as a sewn-on patch, `w` pixels wide, centred on (cx, cy). Nothing until its picture has loaded. */
+  function sponsorPatch(ctx, index, cx, cy, w) {
+    const sp = SPONSORS[index];
+    const im = LOGOS[index];
+    if (!sp || !im || !im.complete || !im.naturalWidth) return;
+    const h = (w * im.naturalHeight) / im.naturalWidth;
+    ctx.fillStyle = sp.bg;
+    rounded(ctx, cx - w / 2 - 7, cy - h / 2 - 7, w + 14, h + 14, 8);
+    ctx.fill();
+    ctx.drawImage(im, cx - w / 2, cy - h / 2, w, h);
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+    ctx.lineWidth = 2.5;
+    rounded(ctx, cx - w / 2 - 7, cy - h / 2 - 7, w + 14, h + 14, 8);
+    ctx.stroke();
+  }
   /** Three stripes down the outside of a limb, at `x` (the middle one). */
   function stripes(ctx, x, y0, y1, colour) {
     ctx.fillStyle = colour;
@@ -186,6 +207,40 @@
     if (s.weave) weave(ctx);
     else grain(ctx, s.knit ? 0.12 : 0.05);
     if (s.sparkle) sparkle(ctx);
+  }
+
+  /** How far the modelled helmet's shell is from its axis at a height (as scripts/vikersund-models/body.py has it). */
+  const helmetRadius = (y) => 0.101 * Math.max(0, 1 - Math.min(1, Math.max(0, (y - 0.09) / 0.122)) ** 2.25) ** (1 / 2.25);
+  /**
+   * A band over the top of the modelled helmet, front to back, `half` metres to each side of the middle. Wrapped
+   * round the helmet, a band of even width is a wedge that opens towards the crown: this draws that wedge.
+   */
+  function overTheTop(ctx, py, half, colour) {
+    const rows = [];
+    for (let y = 0.214; y >= 0.098; y -= 0.003) {
+      const r = helmetRadius(y);
+      rows.push([((r > half ? Math.asin(half / r) : Math.PI / 2) / (2 * Math.PI)) * CELL + 0.5, py(y)]);
+    }
+    ctx.fillStyle = colour;
+    for (const x of [0, FRONT, CELL]) {
+      ctx.beginPath();
+      rows.forEach(([w, y], i) => (i ? ctx.lineTo(x - w, y) : ctx.moveTo(x - w, y)));
+      for (let i = rows.length - 1; i >= 0; i--) ctx.lineTo(x + rows[i][0], rows[i][1]);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  /** Fill between two curves across the picture: rowTop(x) down to rowBottom(x) (or to the lower edge). */
+  function fillBelow(ctx, rowTop, rowBottom) {
+    ctx.beginPath();
+    for (let x = 0; x <= CELL; x += 8) ctx.lineTo(x, rowTop(x));
+    if (rowBottom) for (let x = CELL; x >= 0; x -= 8) ctx.lineTo(x, rowBottom(x));
+    else {
+      ctx.lineTo(CELL, CELL);
+      ctx.lineTo(0, CELL);
+    }
+    ctx.closePath();
+    ctx.fill();
   }
 
   // ---------- the painters ----------
@@ -266,7 +321,7 @@
       }
     },
 
-    hips(ctx, s, py) {
+    hips(ctx, s, py, side, look) {
       cloth(ctx, s, s.legs);
       if (s.panels) {
         ctx.fillStyle = css(s.accent);
@@ -285,8 +340,17 @@
         ctx.fillRect(0, py(0.1), CELL, 10); // a belt
       } else seam(ctx, [[0, py(0.2)], [CELL, py(0.2)]], 3); // waist
       seam(ctx, [[FRONT, py(0.1)], [FRONT, CELL]]);
+      // shadow between the legs (the modelled hips are a seat, not a ball: only their underside is in shade)
+      if (look.modelled) {
+        const g = ctx.createLinearGradient(0, py(-0.085), 0, py(-0.15));
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(1, 'rgba(0,0,0,0.24)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, py(-0.085), CELL, CELL - py(-0.085));
+        return;
+      }
       ctx.fillStyle = 'rgba(0,0,0,0.16)';
-      ctx.fillRect(0, py(-0.06), CELL, CELL - py(-0.06)); // shadow between the legs
+      ctx.fillRect(0, py(-0.06), CELL, CELL - py(-0.06));
     },
 
     thigh(ctx, s, py, side) {
@@ -294,10 +358,15 @@
       if (s.stripes) stripes(ctx, side, 0, CELL, css(s.accent));
       seam(ctx, [[FRONT, 0], [FRONT, CELL]], 2);
       seam(ctx, [[0, py(-0.4)], [CELL, py(-0.4)]], 3); // above the knee
+      // a sponsor on the front of each thigh (the third and fourth on the list; the first two have bib and helmet)
+      if (s.sponsor) sponsorPatch(ctx, side === 384 ? 2 : 3, FRONT, py(-0.15), 178);
     },
 
-    shin(ctx, s, py, side) {
-      const cuff = py(-0.231); // where the boot starts
+    shin(ctx, s, py, side, look) {
+      // where the boot starts: level on the game's own leg; on the modelled one higher at the back than in front
+      const tilt = look.modelled ? 0.022 : 0;
+      const cuffAt = (x) => py(-0.231 - tilt * Math.cos((x / CELL - 0.5) * 2 * Math.PI));
+      const cuff = py(-0.231 - tilt); // its lowest point, at the front
       if (s.knit) {
         // plus-fours end under the knee; long socks below
         cloth(ctx, s, s.accent);
@@ -312,15 +381,17 @@
       }
       // the boot's shaft: a collar, two buckle straps (or laces), a patch on the outside
       ctx.fillStyle = css(s.boot);
-      ctx.fillRect(0, cuff, CELL, CELL - cuff);
+      fillBelow(ctx, cuffAt);
       ctx.fillStyle = css(s.bootTrim);
-      ctx.fillRect(0, cuff, CELL, 16);
+      fillBelow(ctx, cuffAt, (x) => cuffAt(x) + 16);
       ctx.fillStyle = css(BLACK);
-      ctx.fillRect(0, cuff + 16, CELL, 4);
+      fillBelow(ctx, (x) => cuffAt(x) + 16, (x) => cuffAt(x) + 20);
+      // the modelled boot's foot covers the lower part of the shaft, so its straps sit higher
+      const straps = look.modelled ? [-0.285, -0.335] : [-0.3, -0.38];
       if (s.knit) {
         for (let y = py(-0.27); y < CELL - 20; y += 22) seam(ctx, [[FRONT - 46, y], [FRONT + 46, y + 10]], 3); // laces
       } else {
-        for (const y of [-0.3, -0.38]) {
+        for (const y of straps) {
           ctx.fillStyle = css(GRAPHITE);
           ctx.fillRect(150, py(y) - 7, 260, 14);
           ctx.fillStyle = 'rgba(255,255,255,0.5)';
@@ -355,11 +426,26 @@
       ctx.strokeRect(x, y, w, h);
     },
 
-    fore(ctx, s, py, side) {
+    fore(ctx, s, py, side, look) {
       cloth(ctx, s, s.suit);
       const cuff = py(-0.225);
       const glove = py(-0.27);
       if (s.stripes) stripes(ctx, side, 0, cuff, css(s.accent));
+      if (look.modelled) {
+        // a modelled hand, with fingers: a glove with a band at the wrist, a coloured back and a darker palm
+        ctx.fillStyle = css(s.glove);
+        ctx.fillRect(0, cuff, CELL, CELL - cuff);
+        ctx.fillStyle = css(mix(s.glove, [0, 0, 0], 0.32));
+        ctx.fillRect(CELL - side - 100, py(-0.262), 200, CELL); // the palm faces the body
+        ctx.fillStyle = css(s.knit ? s.accent : s.gloveBack);
+        ctx.fillRect(0, cuff, CELL, py(-0.25) - cuff);
+        if (s.knit) for (let x = 6; x < CELL; x += 12) seam(ctx, [[x, cuff], [x, py(-0.25)]], 1.5); // a ribbed cuff
+        ctx.fillStyle = css(s.gloveBack);
+        rounded(ctx, side - 58, py(-0.284), 116, py(-0.34) - py(-0.284), 16);
+        ctx.fill();
+        seam(ctx, [[0, py(-0.25)], [CELL, py(-0.25)]], 2);
+        return;
+      }
       ctx.fillStyle = css(s.knit ? s.accent : s.dark);
       ctx.fillRect(0, cuff, CELL, glove - cuff);
       if (s.knit) for (let x = 6; x < CELL; x += 12) seam(ctx, [[x, cuff], [x, glove]], 1.5); // a ribbed cuff
@@ -399,6 +485,12 @@
       const base = style === 'chrome' ? [206, 211, 219] : style === 'gold' ? [226, 184, 60] : WHITE;
       ctx.fillStyle = css(base);
       ctx.fillRect(0, 0, CELL, CELL);
+      // a stripe over the top, front to back
+      const stripe = (px, colour) => {
+        if (look.modelled) return overTheTop(ctx, py, (px / CELL) * 2 * Math.PI * 0.101, colour);
+        ctx.fillStyle = colour;
+        for (const x of [0, FRONT, CELL]) ctx.fillRect(x - px, 0, px * 2, py(0.1));
+      };
       if (metal) {
         // bands of light and dark, as a polished shell picks up the sky and the snow
         const g = ctx.createLinearGradient(0, 0, 0, strapTop);
@@ -408,20 +500,12 @@
         g.addColorStop(1, 'rgba(255,255,255,0.3)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, CELL, strapTop);
-        for (const x of [0, FRONT, CELL]) {
-          ctx.fillStyle = css(BLACK);
-          ctx.fillRect(x - 7, 0, 14, py(0.1));
-        }
+        stripe(7, css(BLACK));
       } else {
-        // a stripe over the top, front to back: red, white, blue
-        for (const x of [0, FRONT, CELL]) {
-          ctx.fillStyle = '#ba0c2f';
-          ctx.fillRect(x - 26, 0, 52, py(0.1));
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(x - 15, 0, 30, py(0.1));
-          ctx.fillStyle = '#00205b';
-          ctx.fillRect(x - 9, 0, 18, py(0.1));
-        }
+        // red, white, blue
+        stripe(26, '#ba0c2f');
+        stripe(15, '#ffffff');
+        stripe(9, '#00205b');
       }
       // decals on the sides
       for (const x of [128, 384]) {
@@ -429,10 +513,12 @@
         ctx.fillStyle = css(style === 'gold' ? BLACK : NAVY);
         ctx.fillRect(x - 46, py(0.112), 92, 5);
       }
-      // the goggle strap, and a dark rim along the lower edge
+      // the goggle strap (on the modelled head the goggles' frame reaches further back, so its name sits further back too)
       ctx.fillStyle = css(BLACK);
       ctx.fillRect(0, strapTop, CELL, strapBottom - strapTop);
-      for (const x of [128, 384]) text(ctx, 'VIKERSUND', x, (strapTop + strapBottom) / 2 + 1, '700 17px Arial, Helvetica, sans-serif', 'rgba(255,255,255,0.85)');
+      for (const x of look.modelled ? [100, 412] : [128, 384]) text(ctx, 'VIKERSUND', x, (strapTop + strapBottom) / 2 + 1, '700 17px Arial, Helvetica, sans-serif', 'rgba(255,255,255,0.85)');
+      // a dark rim along the lower edge (the modelled shell has a rim of its own)
+      if (look.modelled) return;
       ctx.fillStyle = css(GRAPHITE);
       ctx.fillRect(0, py(0.012), CELL, CELL - py(0.012));
     },
@@ -474,10 +560,45 @@
       ctx.stroke();
     },
 
-    boot(ctx, s, py) {
+    boot(ctx, s, py, side, look) {
       ctx.fillStyle = css(s.boot);
       ctx.fillRect(0, 0, CELL, CELL);
       if (s.knit) grain(ctx, 0.12);
+      if (look.modelled) {
+        // The modelled foot of the boot: a shoe with a sole of its own. The picture is wrapped round the ankle's
+        // upright axis, so "across" is the direction from the ankle: the toe in the middle, the heel at the edges.
+        // A tongue with laces runs up the instep. The instep's height tells how far forward a row is, and so how
+        // wide the tongue has to be drawn there to come out even.
+        const instep = [[0.205, 0.03], [0.184, 0.04], [0.152, 0.072], [0.127, 0.108], [0.111, 0.144], [0.099, 0.176], [0.086, 0.2]];
+        const forward = (y) => {
+          for (let i = 1; i < instep.length; i++) {
+            if (y >= instep[i][0]) {
+              const [y0, x0] = instep[i - 1];
+              const [y1, x1] = instep[i];
+              return x0 + ((x1 - x0) * (y0 - Math.min(y0, y))) / (y0 - y1);
+            }
+          }
+          return instep[instep.length - 1][1];
+        };
+        const half = (y) => (Math.atan(0.02 / forward(y)) / (2 * Math.PI)) * CELL;
+        ctx.fillStyle = css(mix(s.boot, [0, 0, 0], s.knit ? 0.3 : 0.13));
+        ctx.beginPath();
+        for (let y = 0.206; y >= 0.085; y -= 0.004) ctx.lineTo(FRONT - half(y), py(y));
+        for (let y = 0.086; y <= 0.207; y += 0.004) ctx.lineTo(FRONT + half(y), py(y));
+        ctx.closePath();
+        ctx.fill();
+        for (const y of [0.186, 0.165, 0.146, 0.13, 0.117, 0.106]) seam(ctx, [[FRONT - half(y) + 2, py(y)], [FRONT + half(y) - 2, py(y)]], 3.5); // laces
+        // a heel counter and a band above the sole, in the boot's second colour
+        ctx.fillStyle = css(s.bootTrim);
+        for (const x of [0, CELL]) {
+          rounded(ctx, x - 78, py(0.168), 156, py(0.05) - py(0.168), 30);
+          ctx.fill();
+        }
+        ctx.fillRect(0, py(0.083), CELL, py(0.05) - py(0.083));
+        ctx.fillStyle = css(BLACK);
+        ctx.fillRect(0, py(0.085), CELL, 3);
+        return;
+      }
       ctx.fillStyle = css(s.bootTrim);
       ctx.fillRect(0, py(0.19), CELL, py(0.16) - py(0.19)); // collar
       ctx.fillRect(FRONT - 60, py(0.13), 120, py(0.07) - py(0.13)); // toe cap, at the front
@@ -619,7 +740,8 @@ varying vec3 vRestN;
 varying vec4 vKit;
 `;
   // vKit = (picture, low, high, kind). kind 0: wrapped round the part's Y axis. 1: a ski, laid on from above.
-  // 2: the head, where the skin-coloured shapes take the next picture (the face) and the rest the helmet.
+  // 2: the game's own head, where the skin-coloured shapes take the next picture (the face) and the rest the helmet.
+  // 3: no picture, the corner's own colour (a modelled sole, buckle or binding). 4: wrapped like 0, and skin.
   const FRAG_COLOUR = `
 float kitCell = floor(vKit.x + 0.5);
 vec2 kitUv;
@@ -628,10 +750,10 @@ if (vKit.w > 0.5 && vKit.w < 1.5) {
 } else {
   kitUv = vec2(0.5 - atan(vRest.z, vRest.x) / 6.2831853, (vRest.y - vKit.y) / (vKit.z - vKit.y));
 }
-bool kitSkin = false;
-bool kitCloth = vKit.w < 0.5;
+bool kitSkin = vKit.w > 3.5;
+bool kitSolid = vKit.w > 2.5 && vKit.w < 3.5;
 #ifdef USE_COLOR
-  if (vKit.w > 1.5) { kitSkin = vColor.r > vColor.b * 1.35 && vColor.g > 0.15; if (kitSkin) kitCell += 1.0; }
+  if (vKit.w > 1.5 && vKit.w < 2.5) { kitSkin = vColor.r > vColor.b * 1.35 && vColor.g > 0.15; if (kitSkin) kitCell += 1.0; }
 #endif
 kitUv = clamp(kitUv, 0.003, 0.997);
 vec2 kitAt = vec2((mod(kitCell, ${GRID}.0) + kitUv.x) / ${GRID}.0, 1.0 - (floor(kitCell / ${GRID}.0) + 1.0 - kitUv.y) / ${GRID}.0);
@@ -641,14 +763,18 @@ if (vKit.w > 0.5 && vKit.w < 1.5) {
   if (vRestN.y < -0.4) kitTexel = uSkiBase;
   else if (vRestN.y < 0.4) kitTexel = uSkiEdge;
 }
+#ifdef USE_COLOR
+  if (kitSolid) kitTexel = vColor.rgb;
+#endif
 diffuseColor.rgb = kitTexel;
 `;
   // skin is never glossy or metallic, whatever the helmet it shares a material with is made of
   const FRAG_ROUGH = `
 if (kitSkin) roughnessFactor = 0.78;
+if (kitSolid) roughnessFactor = 0.5;
 `;
   const FRAG_METAL = `
-if (kitSkin) metalnessFactor = 0.0;
+if (kitSkin || kitSolid) metalnessFactor = 0.0;
 `;
 
   function patchMaterial(material, uniforms) {
@@ -663,7 +789,7 @@ if (kitSkin) metalnessFactor = 0.0;
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
         .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${FRAG_METAL}`);
     };
-    material.customProgramCacheKey = () => 'vgp-kit-2';
+    material.customProgramCacheKey = () => 'vgp-kit-3';
     material.needsUpdate = true;
   }
 
@@ -713,6 +839,7 @@ if (kitSkin) metalnessFactor = 0.0;
       return role === 'ski' ? [b.min.x, b.max.x] : [b.min.y, b.max.y];
     };
     const ranges = {}; // by picture name, for the locker's previews
+    const modelled = {}; // by picture name: is that part a modelled one (jumper-models.js) or the game's own?
 
     const lookNow = () => vgp.locker?.current() || { bib: 64, ski: 'vikersund', suit: 'classic', helmet: 'classic' };
 
@@ -726,7 +853,7 @@ if (kitSkin) metalnessFactor = 0.0;
       target.beginPath();
       target.rect(0, 0, CELL, CELL);
       target.clip();
-      painter(target, suit, (y) => (1 - (y - lo) / (hi - lo)) * CELL, side, look);
+      painter(target, suit, (y) => (1 - (y - lo) / (hi - lo)) * CELL, side, { ...look, modelled: !!modelled[name] });
       target.restore();
     }
 
@@ -736,7 +863,10 @@ if (kitSkin) metalnessFactor = 0.0;
       meshes.forEach((mesh, i) => {
         const role = ORDER[i];
         if (role === 'lens') return;
-        for (const name of role === 'head' ? ['helmet', 'face'] : [role]) ranges[name] = range(mesh, role);
+        for (const name of role === 'head' ? ['helmet', 'face'] : [role]) {
+          ranges[name] = range(mesh, role);
+          modelled[name] = !!mesh.geometry.userData.vgpModel;
+        }
       });
       for (const [name, cell] of Object.entries(CELLS)) {
         if (!ranges[name]) continue;
@@ -758,27 +888,46 @@ if (kitSkin) metalnessFactor = 0.0;
       helmetMaterial.roughness = finish.roughness;
     }
 
-    /** Tell every corner of a mesh which picture it uses, and where it was before the suit's flutter moved it. */
-    function tag(mesh, role) {
-      const g = mesh.geometry;
+    /**
+     * Tell every corner of a geometry which picture it uses, and where it was before the suit's flutter moved it.
+     * A modelled part (jumper-models.js) says more with its `aZone`: 0 the part's picture, 1 the corner's own
+     * colour, 2 the part's second picture (the face, on the head).
+     */
+    function tagGeometry(g, role) {
       if (g.attributes.aKit && g.userData.kitFor === role) return;
       const pos = g.attributes.position;
       const Attribute = pos.constructor;
-      const [lo, hi] = range(mesh, role);
-      const kind = role === 'ski' ? 1 : role === 'head' ? 2 : 0;
+      const [lo, hi] = range({ geometry: g }, role);
+      const zone = g.attributes.aZone?.array;
+      const kind = role === 'ski' ? 1 : role === 'head' && !zone ? 2 : 0;
       const cell = CELLS[role === 'head' ? 'helmet' : role];
       const kit = new Float32Array(pos.count * 4);
-      for (let i = 0; i < pos.count; i++) kit.set([cell, lo, hi, kind], i * 4);
+      for (let i = 0; i < pos.count; i++) {
+        if (zone?.[i] === 1) kit.set([cell, lo, hi, 3], i * 4);
+        else if (zone?.[i] === 2) kit.set([cell + 1, lo, hi, 4], i * 4);
+        else kit.set([cell, lo, hi, kind], i * 4);
+      }
       g.setAttribute('aRest', new Attribute(Float32Array.from(pos.array), 3));
       g.setAttribute('aKit', new Attribute(kit, 4));
       g.userData.kitFor = role;
     }
-    const tagAll = () => meshes.forEach((mesh, i) => ORDER[i] !== 'lens' && tag(mesh, ORDER[i]));
+    const tagAll = () => meshes.forEach((mesh, i) => ORDER[i] !== 'lens' && tagGeometry(mesh.geometry, ORDER[i]));
 
     tagAll();
     paint();
+    for (const im of LOGOS) if (!im.complete) im.addEventListener('load', () => paint()); // the patches, once their pictures are in
     const materials = new Set(meshes.filter((_, i) => ORDER[i] !== 'lens').map((m) => m.material));
     for (const material of materials) patchMaterial(material, uniforms);
+
+    // The skis lie in the in-run's track, and the game draws the track's dark grooves a little towards the camera
+    // (a polygon offset) so they never flicker against the ice: seen from behind that put the grooves over the skis.
+    // The skis' material is drawn a little further towards the camera still. (The body shares it: no harm there.)
+    const skiMaterial = meshes[ORDER.indexOf('ski')]?.material;
+    if (skiMaterial) {
+      skiMaterial.polygonOffset = true;
+      skiMaterial.polygonOffsetFactor = -6;
+      skiMaterial.polygonOffsetUnits = -8;
+    }
 
     // Paint again when the locker's pick or the suit colour changes. The game rebuilds the skis with the suit colour,
     // so they need tagging again then (and every so often, in case that happens some other way).
@@ -814,6 +963,18 @@ if (kitSkin) metalnessFactor = 0.0;
       return out;
     }
 
-    vgp.kit = { canvas, texture, paint, preview };
+    vgp.kit = {
+      canvas,
+      texture,
+      paint,
+      preview,
+      /** The jumper's shapes changed (jumper-models.js swapped them): find the pictures' places again, and repaint. */
+      refresh() {
+        tagAll();
+        paint();
+      },
+      /** Dress a geometry that is not on the jumper (the skis leaning in the changing room). */
+      tagGeometry,
+    };
   });
 })();

@@ -169,6 +169,8 @@
         caption,
         el('div', 'vgp-skip', [el('kbd', 'kb-only', 'SPACE'), el('span', 'kb-only', vgp.t(TEXT.skip)), el('span', 'touch-only', vgp.t(TEXT.tap))]),
       ]);
+      const sponsor = vgp.sponsorCard?.(); // one sponsor presents each replay, in turn (sponsor-boards.js)
+      if (sponsor) overlay.append(sponsor);
       vgp.ui()?.append(overlay);
       overlay.addEventListener('pointerdown', () => finish());
 

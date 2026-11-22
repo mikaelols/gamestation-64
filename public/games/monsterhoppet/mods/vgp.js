@@ -4,12 +4,16 @@
 // readable scripts that hook into the running game instead of being compiled into it:
 //
 //   vgp.js            this file: finds the game, storage, texts in two languages, dialogs, keys, a per-frame hook
+//   sponsors.js       the one list of sponsors (name, logo, colours)
 //   achievements.js   which achievements a jump earns, kept in the browser (and reported to the Gamestation shelf)
 //   gate.js           the starting gate: lower it for a gate compensation bonus
 //   record-replay.js  a moving hill record, and a slow-motion replay when it is beaten
 //   cosmetics.js      the locker's catalogue: bib number, skis, suit and helmet styles, and what unlocks them
 //   jumper-kit.js     paints those onto the jumper
+//   jumper-models.js  gives the jumper modelled shapes (skis, bindings, boots, body, helmet) made in Blender
+//   changing-room.js  the room he stands in while the locker is open
 //   menu.js           the Achievements and Locker buttons in the main menu, and their screens
+//   sponsor-boards.js "Presented by": sponsor logos on the scorecard and on the replay
 //   mods.css          how all of it looks
 //
 // The game gives us `window.__game` (scene, renderer, camera, jumper, hill, events, input, settings, ...) and calls

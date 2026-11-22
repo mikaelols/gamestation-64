@@ -1,12 +1,16 @@
 // The changing room: where the jumper stands while the player picks his kit in the locker.
 //
-// A small wood-panelled room with lockers, a bench, a poster and a lamp, built once (the first time the locker opens)
-// somewhere high above the hill where nothing else is. While the locker is open the jumper stands in it, the camera
+// A small wood-panelled room with lockers, a bench, a shelf with hooks, a boot rack, a poster and a lamp, built once
+// (the first time the locker opens) somewhere high above the hill where nothing else is. The walls, floor and poster
+// are painted here. The furnishing is modelled in Blender (assets/models/room.vgm, made by
+// scripts/vikersund-models/room.py, read when the room is built); if that file does not load, the room gets the
+// plain lockers, bench and lamp this file can build from boxes. While the locker is open the jumper stands in it, the camera
 // looks at him, and his skis lean against the wall behind him in the picked design (they come off his feet, so they
 // can be seen). Dragging across the room turns him round.
 //
 // No three.js of our own: the classes come from objects the game already has (a mesh, a material, a texture), and the
-// lighting of the room is painted into its pictures, so it looks the same whatever the weather outside.
+// lighting of the room is painted into its pictures (and worked into the colours of the modelled furnishing), so it
+// looks the same whatever the weather outside.
 (() => {
   'use strict';
   const vgp = window.__vgp;
@@ -188,6 +192,206 @@
     let lockerTexture = null;
     let paintLockers = null;
 
+    /** The furnishing built from boxes, as it was before it was modelled: what the room gets if room.vgm does not load. */
+    function boxProps({ add }) {
+      const { halfW: hw, back, front, height: H } = ROOM;
+      // --- the lamp ---
+      const lamp = builder();
+      lamp.box(0.2, H - 0.03, 0.4, 1.7, 0.05, 0.3);
+      add(lamp.build(), material({ color: 0xfffaf0, toneMapped: false }));
+
+      // --- lockers along the back wall, left of the jumper: painted steel, vents, handles, number plates ---
+      lockerCanvas = canvasOf(1024, 1024); // four doors side by side
+      lockerTexture = texture(lockerCanvas);
+      paintLockers = (bib) => {
+        const c = lockerCanvas.getContext('2d');
+        const numbers = [11, 12, bib, 14];
+        for (let i = 0; i < 4; i++) {
+          const x = i * 256;
+          c.fillStyle = '#284a78';
+          c.fillRect(x, 0, 256, 1024);
+          c.fillStyle = linear(c, x, 0, x + 256, 0, [[0, 'rgba(255,255,255,0.10)'], [0.5, 'rgba(255,255,255,0)'], [1, 'rgba(0,0,0,0.18)']]);
+          c.fillRect(x, 0, 256, 1024);
+          c.strokeStyle = 'rgba(8,16,30,0.9)';
+          c.lineWidth = 8;
+          c.strokeRect(x + 4, 4, 248, 1016);
+          for (const top of [70, 830]) {
+            for (let s = 0; s < 6; s++) {
+              c.fillStyle = 'rgba(6,12,24,0.85)';
+              c.fillRect(x + 56, top + s * 18, 144, 8);
+              c.fillStyle = 'rgba(160,190,230,0.35)';
+              c.fillRect(x + 56, top + s * 18 + 8, 144, 2);
+            }
+          }
+          // the handle
+          c.fillStyle = '#b9c1cc';
+          c.fillRect(x + 196, 440, 16, 150);
+          c.fillStyle = 'rgba(255,255,255,0.7)';
+          c.fillRect(x + 198, 444, 4, 142);
+          // a brass number plate (the jumper's locker carries his bib number)
+          c.fillStyle = i === 2 ? '#e6b93a' : '#b89846';
+          c.fillRect(x + 78, 230, 100, 62);
+          text(c, String(numbers[i]), x + 128, 262, '900 44px Arial, Helvetica, sans-serif', '#2a1d08');
+          // floor's bounce light along the bottom, shade at the top
+          c.fillStyle = linear(c, 0, 0, 0, 1024, [[0, 'rgba(0,0,0,0.25)'], [0.15, 'rgba(0,0,0,0)'], [0.92, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.4)']]);
+          c.fillRect(x, 0, 256, 1024);
+        }
+        // the name on the jumper's own locker
+        text(c, 'VGP', 2 * 256 + 128, 360, '700 34px Silkscreen, "Courier New", monospace', 'rgba(255,255,255,0.85)');
+        lockerTexture.needsUpdate = true;
+      };
+      paintLockers(vgp.locker?.current().bib ?? 64);
+      const lockers = builder();
+      const lockerShell = builder();
+      const LW = 0.5;
+      for (let i = 0; i < 4; i++) {
+        const cx = -2.95 + LW / 2 + i * LW;
+        const u0 = i / 4;
+        // the front carries a door; the shell (sides, top) is a plain colour
+        lockers.quad([cx - LW / 2 + 0.01, 0.1, back + 0.46], [cx + LW / 2 - 0.01, 0.1, back + 0.46], [cx + LW / 2 - 0.01, 1.98, back + 0.46], [cx - LW / 2 + 0.01, 1.98, back + 0.46], [[u0, 0], [u0 + 0.25, 0], [u0 + 0.25, 1], [u0, 1]]);
+      }
+      lockerShell.box(-2.95 + LW * 2, 1.04, back + 0.225, LW * 4 + 0.04, 2.08, 0.45);
+      add(lockers.build(), material({ map: lockerTexture }), 1);
+      add(lockerShell.build(), material({ color: 0x14243d }));
+      const plinth = builder();
+      plinth.box(-2.95 + LW * 2, 0.05, back + 0.24, LW * 4 + 0.04, 0.1, 0.44);
+      add(plinth.build(), material({ color: 0x0b0f17 }));
+
+      // --- a bench in front of them ---
+      const benchC = canvasOf(512, 128);
+      pine(benchC.getContext('2d'), 512, 128, { across: 3, horizontal: true, base: [222, 172, 112], seed: 9 });
+      const seat = builder();
+      seat.box(-1.85, 0.46, -0.92, 1.8, 0.05, 0.38);
+      add(seat.build(), material({ map: texture(benchC) }));
+      const legs = builder();
+      for (const x of [-2.6, -1.1]) {
+        legs.box(x, 0.22, -1.06, 0.05, 0.44, 0.05);
+        legs.box(x, 0.22, -0.78, 0.05, 0.44, 0.05);
+        legs.box(x, 0.05, -0.92, 0.05, 0.04, 0.32);
+      }
+      add(legs.build(), material({ color: 0x1b1e24 }));
+    }
+
+    /**
+     * The furnishing modelled in Blender. `parts` are drawn unlit like the rest of the room: their colours carry the
+     * light. `roomWood` also takes a picture of pine boards (each plank is laid on one painted board), `roomGlow` is
+     * the lamp. `meta.plates` says where the lockers' number plates and the jumper's name card go: those are painted
+     * here, so his locker can carry his bib number.
+     */
+    function modelProps({ group, blobMat }, { parts, meta }) {
+      if (!parts.room) throw new Error('no room in the file');
+      const props = new Group();
+      const put = (geometry, mat, order) => {
+        const m = new Mesh(geometry, mat);
+        m.frustumCulled = false;
+        if (order != null) m.renderOrder = order;
+        props.add(m);
+      };
+      const geometryOf = (part) => {
+        const g = new Geometry();
+        g.setAttribute('position', new Attribute(part.position, 3));
+        g.setAttribute('color', new Attribute(part.colour, 3));
+        if (part.uv) g.setAttribute('uv', new Attribute(part.uv, 2));
+        g.setIndex(new Attribute(part.index, 1));
+        g.computeBoundingSphere();
+        return g;
+      };
+      put(geometryOf(parts.room), material({ vertexColors: true }));
+      if (parts.roomWood) {
+        const boards = meta.wood?.boards || 8;
+        const woodC = canvasOf(1024, 512);
+        pine(woodC.getContext('2d'), 1024, 512, { across: boards, horizontal: true, base: [226, 176, 116], seed: 9 });
+        put(geometryOf(parts.roomWood), material({ vertexColors: true, map: texture(woodC) }));
+      }
+      if (parts.roomGlow) put(geometryOf(parts.roomGlow), material({ vertexColors: true, toneMapped: false }));
+
+      // the number plates and the name card: one strip of little pictures, a cell for each
+      const plates = meta.plates || [];
+      const CELL_H = 80;
+      const widths = plates.map((p) => Math.round((CELL_H * p.size[0]) / p.size[1]));
+      const total = widths.reduce((a, b) => a + b, 0) || 1;
+      lockerCanvas = canvasOf(total, CELL_H);
+      lockerTexture = texture(lockerCanvas);
+      const quads = builder();
+      let x0 = 0;
+      const cells = plates.map((p, i) => {
+        const [x, y, z] = p.at;
+        const [w, h] = p.size;
+        const u0 = x0 / total;
+        const u1 = (x0 + widths[i]) / total;
+        quads.quad([x - w / 2, y - h / 2, z], [x + w / 2, y - h / 2, z], [x + w / 2, y + h / 2, z], [x - w / 2, y + h / 2, z], [[u0, 0], [u1, 0], [u1, 1], [u0, 1]]);
+        const cell = { ...p, x: x0, w: widths[i] };
+        x0 += widths[i];
+        return cell;
+      });
+      if (plates.length) put(quads.build(), material({ map: lockerTexture }), 1);
+      paintLockers = (bib) => {
+        const c = lockerCanvas.getContext('2d');
+        for (const cell of cells) {
+          const mid = cell.x + cell.w / 2;
+          if (cell.kind === 'name') {
+            c.fillStyle = '#cfcdc4';
+            c.fillRect(cell.x, 0, cell.w, CELL_H);
+            c.strokeStyle = 'rgba(40,44,52,0.7)';
+            c.lineWidth = 6;
+            c.strokeRect(cell.x + 3, 3, cell.w - 6, CELL_H - 6);
+            text(c, 'VGP', mid, CELL_H / 2 + 3, '700 50px Silkscreen, "Courier New", monospace', '#16233d');
+            continue;
+          }
+          // a brass plate; the jumper's own is polished and carries his bib number
+          c.fillStyle = cell.own ? '#d9ae36' : '#a58a3f';
+          c.fillRect(cell.x, 0, cell.w, CELL_H);
+          c.fillStyle = linear(c, 0, 0, 0, CELL_H, [[0, 'rgba(255,255,255,0.28)'], [0.5, 'rgba(255,255,255,0)'], [1, 'rgba(0,0,0,0.25)']]);
+          c.fillRect(cell.x, 0, cell.w, CELL_H);
+          c.strokeStyle = 'rgba(60,40,8,0.6)';
+          c.lineWidth = 4;
+          c.strokeRect(cell.x + 2, 2, cell.w - 4, CELL_H - 4);
+          for (const dx of [10, cell.w - 10]) {
+            c.fillStyle = 'rgba(50,34,8,0.75)'; // screws
+            c.beginPath();
+            c.arc(cell.x + dx, CELL_H / 2, 3.5, 0, 6.29);
+            c.fill();
+          }
+          text(c, String(cell.own ? bib : 11 + cell.locker), mid, CELL_H / 2 + 4, '900 56px Arial, Helvetica, sans-serif', '#2a1d08');
+        }
+        lockerTexture.needsUpdate = true;
+      };
+
+      // soft shadows: on the floor under what the file says stands there, on the back wall behind what hangs there
+      if (meta.shadows?.length) {
+        const blobs = builder();
+        for (const [cx, cz, w, d] of meta.shadows) blobs.quad([cx - w / 2, 0.004, cz + d / 2], [cx + w / 2, 0.004, cz + d / 2], [cx + w / 2, 0.004, cz - d / 2], [cx - w / 2, 0.004, cz - d / 2]);
+        put(blobs.build(), blobMat, 2);
+      }
+      if (meta.wallShadows?.length) {
+        const blobs = builder();
+        const z = ROOM.back + 0.004;
+        for (const [cx, cy, w, h] of meta.wallShadows) blobs.quad([cx - w / 2, cy - h / 2, z], [cx + w / 2, cy - h / 2, z], [cx + w / 2, cy + h / 2, z], [cx - w / 2, cy + h / 2, z]);
+        put(blobs.build(), material({ map: blobMat.map, transparent: true, depthWrite: false, opacity: 0.6 }), 2);
+      }
+      group.add(props);
+    }
+
+    /** Furnish a new room: with the modelled props, or with the box-built ones if those cannot be had. */
+    function furnish(room) {
+      const repaint = () => paintLockers?.(vgp.locker?.current().bib ?? 64);
+      const boxes = () => {
+        boxProps(room);
+        repaint();
+      };
+      if (!vgp.modelFile) return boxes(); // jumper-models.js is off (?models=0) or missing
+      vgp.modelFile
+        .load('./assets/models/room.vgm')
+        .then((file) => {
+          modelProps(room, file);
+          repaint();
+        })
+        .catch((err) => {
+          console.warn('[vgp] the changing room\'s models could not be used: building its furnishing from boxes', err);
+          boxes();
+        });
+    }
+
     function build() {
       const group = new Group();
       group.name = 'vgpChangingRoom';
@@ -316,82 +520,6 @@
       floor.quad([-hw, 0, front], [hw, 0, front], [hw, 0, back], [-hw, 0, back]);
       add(floor.build(), material({ map: texture(floorC) }));
 
-      // --- the lamp ---
-      const lamp = builder();
-      lamp.box(0.2, H - 0.03, 0.4, 1.7, 0.05, 0.3);
-      add(lamp.build(), material({ color: 0xfffaf0, toneMapped: false }));
-
-      // --- lockers along the back wall, left of the jumper: painted steel, vents, handles, number plates ---
-      lockerCanvas = canvasOf(1024, 1024); // four doors side by side
-      lockerTexture = texture(lockerCanvas);
-      paintLockers = (bib) => {
-        const c = lockerCanvas.getContext('2d');
-        const numbers = [11, 12, bib, 14];
-        for (let i = 0; i < 4; i++) {
-          const x = i * 256;
-          c.fillStyle = '#284a78';
-          c.fillRect(x, 0, 256, 1024);
-          c.fillStyle = linear(c, x, 0, x + 256, 0, [[0, 'rgba(255,255,255,0.10)'], [0.5, 'rgba(255,255,255,0)'], [1, 'rgba(0,0,0,0.18)']]);
-          c.fillRect(x, 0, 256, 1024);
-          c.strokeStyle = 'rgba(8,16,30,0.9)';
-          c.lineWidth = 8;
-          c.strokeRect(x + 4, 4, 248, 1016);
-          for (const top of [70, 830]) {
-            for (let s = 0; s < 6; s++) {
-              c.fillStyle = 'rgba(6,12,24,0.85)';
-              c.fillRect(x + 56, top + s * 18, 144, 8);
-              c.fillStyle = 'rgba(160,190,230,0.35)';
-              c.fillRect(x + 56, top + s * 18 + 8, 144, 2);
-            }
-          }
-          // the handle
-          c.fillStyle = '#b9c1cc';
-          c.fillRect(x + 196, 440, 16, 150);
-          c.fillStyle = 'rgba(255,255,255,0.7)';
-          c.fillRect(x + 198, 444, 4, 142);
-          // a brass number plate (the jumper's locker carries his bib number)
-          c.fillStyle = i === 2 ? '#e6b93a' : '#b89846';
-          c.fillRect(x + 78, 230, 100, 62);
-          text(c, String(numbers[i]), x + 128, 262, '900 44px Arial, Helvetica, sans-serif', '#2a1d08');
-          // floor's bounce light along the bottom, shade at the top
-          c.fillStyle = linear(c, 0, 0, 0, 1024, [[0, 'rgba(0,0,0,0.25)'], [0.15, 'rgba(0,0,0,0)'], [0.92, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.4)']]);
-          c.fillRect(x, 0, 256, 1024);
-        }
-        // the name on the jumper's own locker
-        text(c, 'VGP', 2 * 256 + 128, 360, '700 34px Silkscreen, "Courier New", monospace', 'rgba(255,255,255,0.85)');
-        lockerTexture.needsUpdate = true;
-      };
-      paintLockers(vgp.locker?.current().bib ?? 64);
-      const lockers = builder();
-      const lockerShell = builder();
-      const LW = 0.5;
-      for (let i = 0; i < 4; i++) {
-        const cx = -2.95 + LW / 2 + i * LW;
-        const u0 = i / 4;
-        // the front carries a door; the shell (sides, top) is a plain colour
-        lockers.quad([cx - LW / 2 + 0.01, 0.1, back + 0.46], [cx + LW / 2 - 0.01, 0.1, back + 0.46], [cx + LW / 2 - 0.01, 1.98, back + 0.46], [cx - LW / 2 + 0.01, 1.98, back + 0.46], [[u0, 0], [u0 + 0.25, 0], [u0 + 0.25, 1], [u0, 1]]);
-      }
-      lockerShell.box(-2.95 + LW * 2, 1.04, back + 0.225, LW * 4 + 0.04, 2.08, 0.45);
-      add(lockers.build(), material({ map: lockerTexture }), 1);
-      add(lockerShell.build(), material({ color: 0x14243d }));
-      const plinth = builder();
-      plinth.box(-2.95 + LW * 2, 0.05, back + 0.24, LW * 4 + 0.04, 0.1, 0.44);
-      add(plinth.build(), material({ color: 0x0b0f17 }));
-
-      // --- a bench in front of them ---
-      const benchC = canvasOf(512, 128);
-      pine(benchC.getContext('2d'), 512, 128, { across: 3, horizontal: true, base: [222, 172, 112], seed: 9 });
-      const seat = builder();
-      seat.box(-1.85, 0.46, -0.92, 1.8, 0.05, 0.38);
-      add(seat.build(), material({ map: texture(benchC) }));
-      const legs = builder();
-      for (const x of [-2.6, -1.1]) {
-        legs.box(x, 0.22, -1.06, 0.05, 0.44, 0.05);
-        legs.box(x, 0.22, -0.78, 0.05, 0.44, 0.05);
-        legs.box(x, 0.05, -0.92, 0.05, 0.04, 0.32);
-      }
-      add(legs.build(), material({ color: 0x1b1e24 }));
-
       // --- a poster on the wall above the skis ---
       const posterC = canvasOf(512, 720);
       {
@@ -474,10 +602,13 @@
         group.add(ski);
         skis.push(ski);
       }
-      return { group, skis, wallMat };
+      return { group, skis, wallMat, add, blobMat };
     }
 
-    /** One ski standing on its tail: the top sheet facing the room, the tip bending out from the wall. */
+    /**
+     * One ski standing on its tail: the top sheet facing the room, the tip bending out from the wall.
+     * This flat one is only used when the modelled ski is not there (see dressSkis).
+     */
     function skiGeometry() {
       const { length: L, width: W, tip, rise } = SKI;
       const N = 30;
@@ -517,15 +648,37 @@
     }
 
     let skiParts = null;
+    let skiPartsModelled = false;
     function dressSkis() {
-      if (!room || skiParts) return;
+      const modelled = !!vgp.models?.on;
+      if (!room || (skiParts && skiPartsModelled === modelled)) return;
       const kitTexture = vgp.kit?.texture;
       if (!kitTexture) return;
+      for (const mesh of skiParts || []) {
+        mesh.parent?.remove(mesh);
+        mesh.geometry.dispose();
+      }
+      skiParts = [];
+      skiPartsModelled = modelled;
+      // The modelled ski (jumper-models.js), binding and all, in the jumper's own material so it takes the picked
+      // design the same way. It lies along x with its top sheet up: stand it on its tail, the top sheet to the room.
+      const model = modelled ? vgp.models.geometry('ski') : null;
+      if (model && vgp.kit.tagGeometry) {
+        vgp.kit.tagGeometry(model, 'ski');
+        for (const ski of room.skis) {
+          const mesh = new Mesh(model, feetSkis[0].material);
+          mesh.frustumCulled = false;
+          mesh.matrixAutoUpdate = false;
+          mesh.matrix.makeBasis(new Vector(0, 1, 0), new Vector(0, 0, 1), new Vector(1, 0, 0)).setPosition(0, SKI.length * 0.4, 0);
+          ski.add(mesh);
+          skiParts.push(mesh);
+        }
+        return;
+      }
       const geo = skiGeometry();
       const topMat = material({ map: kitTexture });
       const edgeMat = material({ color: 0x0d0f12 });
       const bindingMat = material({ color: 0x2b3038 });
-      skiParts = [];
       for (const ski of room.skis) {
         for (const [g, m] of [[geo.edge, edgeMat], [geo.top, topMat], [geo.binding, bindingMat]]) {
           const mesh = new Mesh(g, m);
@@ -555,6 +708,7 @@
       if (!room) {
         room = build();
         scene.add(room.group);
+        furnish(room);
       }
       dressSkis();
       paintLockers?.(vgp.locker?.current().bib ?? 64);
@@ -621,7 +775,8 @@
       if (!inside) return;
       // the jumper: standing on the mat, facing the camera, turned a little (and as far as the player drags him)
       const toCam = Math.atan2(-(CAMERA.z - 0), CAMERA.x - 0); // the rig looks along its own +x
-      local.compose(v.set(0, -0.012, 0), q.setFromAxisAngle(yAxis, toCam + 0.42 + turn), scaleOne);
+      // (off his skis he stands on his soles: the modelled boot's sole is higher up in the ski's frame than the game's)
+      local.compose(v.set(0, meshes[13].geometry.userData.vgpModel ? -0.042 : -0.012, 0), q.setFromAxisAngle(yAxis, toCam + 0.42 + turn), scaleOne);
       at.multiplyMatrices(room.group.matrixWorld, local);
       jumperGroup.updateWorldMatrix(true, false);
       parentInverse.copy(jumperGroup.matrixWorld).invert();
@@ -652,6 +807,9 @@
 
     vgp.on('locker', () => {
       if (inside) paintLockers?.(vgp.locker.current().bib);
+    });
+    vgp.on('models', () => {
+      if (inside) dressSkis();
     });
 
     vgp.room = {
