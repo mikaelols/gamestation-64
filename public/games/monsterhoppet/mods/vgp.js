@@ -3,7 +3,8 @@
 // Vikersund GP is only here as a built bundle (assets/index-*.js), so its extra features live in this folder as plain
 // readable scripts that hook into the running game instead of being compiled into it:
 //
-//   vgp.js            this file: finds the game, storage, texts in two languages, dialogs, keys, a per-frame hook
+//   vgp.js            this file: finds the game, storage, texts in two languages, dialogs, keys, a per-frame hook,
+//                     and the start-up screen that stays until the menu is whole
 //   sponsors.js       the one list of sponsors (name, logo, colours)
 //   achievements.js   which achievements a jump earns, kept in the browser (and reported to the Gamestation shelf)
 //   gate.js           the starting gate: lower it for a gate compensation bonus
@@ -289,12 +290,58 @@
     }
   }
 
+  // ---------- the start-up screen ----------
+  // index.html shows a splash from the first paint. It stays while the game builds its hill, and until the main menu
+  // has all its buttons (ours are added a moment after the game's own, and the achievement count after game.json has
+  // come), so the menu appears in one piece. It never outstays its welcome: it goes when the menu is whole, a
+  // second and a half after the game is up at the latest, and in any case when the game does not come up at all.
+  const splash = () => document.getElementById('vgp-splash');
+  function liftSplash() {
+    const node = splash();
+    if (!node || node.classList.contains('out')) return;
+    node.classList.add('out');
+    setTimeout(() => node.remove(), 450);
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const label = splash()?.querySelector('small');
+    if (!label) return;
+    // the game is not up yet: its language is the one kept from last time, or else Norwegian, as the game's own is
+    let nb = true;
+    try {
+      const kept = JSON.parse(localStorage.getItem('monsterbakken.settings.v1') || '{}').lang;
+      if (kept) nb = kept === 'nb';
+    } catch {
+      /* Norwegian it is */
+    }
+    label.textContent = nb ? 'Preparerer bakken' : 'Preparing the hill';
+  });
+  function watchMenu() {
+    const since = performance.now();
+    const check = setInterval(() => {
+      const whole =
+        document.querySelector('.menu-buttons .vgp-row') &&
+        (!vgp.olympics || document.querySelector('.menu-buttons .vgp-oly-btn')) &&
+        (!vgp.achievements || vgp.achievements.total() > 0);
+      if (whole || performance.now() - since > 1500) {
+        clearInterval(check);
+        vgp.startup = { gameUp: Math.round(since), menuWhole: Math.round(performance.now()), whole: !!whole }; // ms since the page began
+        liftSplash();
+      }
+    }, 50);
+  }
+
   let tries = 0;
   const wait = setInterval(() => {
     const game = window.__game;
     if (game?.scene?.getObjectByName?.('jumperRoot') && document.querySelector('.mb-ui')) {
       clearInterval(wait);
       start(game);
-    } else if (++tries > 300) clearInterval(wait);
+      watchMenu();
+    } else if (++tries > 300) {
+      clearInterval(wait);
+      liftSplash();
+    }
   }, 100);
+  // a start-up error is written on the page by the game: do not cover it
+  window.addEventListener('error', liftSplash);
 })();

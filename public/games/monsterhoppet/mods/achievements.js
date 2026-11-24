@@ -84,6 +84,24 @@
     })
     .catch(() => {});
 
+  // ---------- the locker: changing what the jumper wears ----------
+  vgp.ready(() => {
+    const locker = vgp.locker;
+    if (!locker) return;
+    const { pick, setBib } = locker;
+    locker.pick = (kind, id) => {
+      const before = locker.current()[kind];
+      const ok = pick(kind, id);
+      if (ok && before !== id) api.award('fashion-passion');
+      return ok;
+    };
+    locker.setBib = (n) => {
+      const before = locker.current().bib;
+      setBib(n);
+      if (locker.current().bib !== before) api.award('fashion-passion');
+    };
+  });
+
   // ---------- the rules: what a scored jump earns ----------
 
   let fallsInARow = 0;

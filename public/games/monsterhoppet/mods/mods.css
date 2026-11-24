@@ -1192,3 +1192,71 @@
 .vgp-cer-ui.vgp-cine.night {
   background: radial-gradient(ellipse at 50% 55%, rgba(4, 8, 24, 0) 30%, rgba(4, 8, 24, 0.62) 100%);
 }
+
+/* ---------- the start-up screen (index.html: #vgp-splash; taken away by vgp.js) ---------- */
+@font-face {
+  font-family: 'VGP Splash';
+  src: url('../assets/silkscreen-700.woff2') format('woff2');
+  font-weight: 700;
+  font-display: block;
+}
+#vgp-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 99990; /* under the game's own error page */
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3.2vmin;
+  background: radial-gradient(ellipse at 50% 38%, #16365a 0, #0b1a2a 68%);
+  color: #fff;
+  font-family: 'VGP Splash', 'Courier New', monospace;
+  font-weight: 700;
+  transition: opacity 0.4s ease;
+}
+#vgp-splash.out {
+  opacity: 0;
+  pointer-events: none;
+}
+#vgp-splash .name {
+  display: grid;
+  justify-items: center;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-shadow: 0 0.5vmin 0 rgba(0, 0, 0, 0.35);
+}
+#vgp-splash .name b {
+  font-size: min(9.5vmin, 13vw);
+}
+#vgp-splash .name i {
+  margin-top: 1.2vmin;
+  font-style: normal;
+  font-size: min(8vmin, 11vw);
+  color: #e3243e;
+}
+#vgp-splash .bar {
+  width: min(46vmin, 70vw);
+  height: 0.9vmin;
+  min-height: 4px;
+  border-radius: 1vmin;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+#vgp-splash .bar span {
+  display: block;
+  width: 38%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #e3243e, #ffc83c);
+  animation: vgp-splash-run 1.15s ease-in-out infinite alternate;
+}
+@keyframes vgp-splash-run {
+  from { transform: translateX(-20%); }
+  to { transform: translateX(185%); }
+}
+#vgp-splash small {
+  font-size: max(11px, 1.9vmin);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+}

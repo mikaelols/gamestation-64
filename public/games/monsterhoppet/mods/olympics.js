@@ -2,7 +2,8 @@
 //
 // A button in the main menu opens the Games. The player picks a nation and jumps the Games as one run: the four
 // events one after the other, each a whole competition against a field of invented jumpers from twenty nations.
-// The run is kept between visits (an event that was under way starts again). Any event can also be jumped alone.
+// The run is kept between visits (an event that was under way starts again). Any event can also be jumped alone;
+// the cinematics (the opening shots, the medal ceremony, the closing ceremonies) belong to the run only.
 //
 //   Oslo 1952, Holmenkollen       individual K-72: qualification, then two rounds
 //   Lillehammer 1994, Lysgårds-   normal hill K-90 and large hill K-120: qualification, then two rounds
@@ -29,6 +30,7 @@
   const FINAL = 30;
   const TEAMS = 12;
   const TEAM_FINAL = 8;
+  const HEAVY_WIND = 1.5; // m/s, average over a flight: from here on it counts as bad weather
 
   const GAMES = [
     {
@@ -274,6 +276,7 @@
 
   // ---------- the running event ----------
   let state = null;
+  let osloGoldNow = false; // this sitting: Norway just won Oslo's gold in a run
   let expectMenu = false;
   let panelNow = null;
 
@@ -362,7 +365,7 @@
       ui()?.classList.add('vgp-oly');
 
       // the opening titles first (olympic-director.js), then the first board
-      const opening = vgp.director?.intro({ city: games.city, era: games.era, hill: t(games.hill), event: t(ev.name), nation: nationCode }) || Promise.resolve();
+      const opening = (inRun && vgp.director?.intro({ city: games.city, era: games.era, hill: t(games.hill), event: t(ev.name), nation: nationCode })) || Promise.resolve();
       const mine = state;
       const then = (fn) => opening.catch(() => {}).then(() => state === mine && fn());
 
@@ -504,6 +507,7 @@
       const place = list.indexOf(me) + 1;
       const cut = stage === 'qual' ? QUALIFY : FINAL;
       const through = place <= cut;
+      if (stage === 'qual' && !through) vgp.achievements?.award('tidlig-hjemreise');
       state.alive = list.slice(0, cut);
       panel({
         title: t(T.stage[stage]),
@@ -628,7 +632,6 @@
     function finish({ place, points, podium, board }) {
       const { ev, games, nation, era } = state;
       const medal = place <= 3 ? place - 1 : -1;
-      const firstTime = !saved.played[ev.id];
       saved.played[ev.id] = true;
       const had = saved.medals[ev.id];
       const newGold = medal === 0 && had?.medal !== 0;
@@ -637,34 +640,40 @@
       const lh = GAMES[1].events.map((e) => saved.medals[e.id]);
       const sweep = games.id === 'lh94' && medal === 0 && lh.every((m) => m?.medal === 0) && (newGold || !saved.sweep);
       if (sweep) saved.sweep = true;
-      // every gold there is, at both Games
-      const allGold = ORDER.every((o) => saved.medals[o.ev.id]?.medal === 0);
-      const grand = medal === 0 && allGold && (newGold || !saved.grand);
-      if (grand) saved.grand = true;
       // a run moves on to its next event
       const run = state.inRun ? saved.run : null;
       if (run) {
         run.medals[run.at] = medal;
         run.at += 1;
       }
+      // every gold there is, at both Games, in one run
+      const grand = !!run && run.at >= ORDER.length && ORDER.every((o, i) => run.medals[i] === 0);
+      if (grand) saved.grand = true;
       save();
 
       const a = vgp.achievements;
       a?.award('olympian');
       if (medal >= 0) a?.award('olympic-medal');
       if (medal === 0) a?.award('olympic-gold');
+      if (medal === 0 && !state.calm) a?.award('darlig-vaer'); // every one of the event's jumps in heavy wind
+      // Oslo's gold and then Lillehammer's first, for Norway, in one run and one sitting: both kings met
+      if (ev.id === ORDER[0].ev.id) osloGoldNow = !!run && nation === 'NOR' && medal === 0;
+      else {
+        if (ev.id === ORDER[1].ev.id && run && osloGoldNow && nation === 'NOR' && medal === 0) a?.award('for-vart-fedreland');
+        osloGoldNow = false;
+      }
       if (medal >= 0 && ev.kind === 'team') a?.award('team-medal');
       if (lh.every((m) => m?.medal === 0)) a?.award('clean-sweep');
-      if (allGold) a?.award('all-golds');
+      if (grand) a?.award('all-golds');
 
-      const allPlayed = games.events.every((e) => saved.played[e.id]);
       // in a run the flame goes out after the last event of each Games; alone, the first time all of them are done
-      const close = run ? games.events[games.events.length - 1] === ev : (firstTime && allPlayed) || sweep;
+      // the ceremonies belong to a run: there the flame goes out after the last event of each Games
+      const close = !!run && games.events[games.events.length - 1] === ev;
       const headline = medal >= 0 ? t(T.won, t(T.medal[medal])) : t(T.place, place);
 
       const end = async () => {
         panelNow?.close();
-        if (medal >= 0) await vgp.venue?.ceremony(ceremonyFor({ medal, podium, sweep, lh }));
+        if (run && medal >= 0) await vgp.venue?.ceremony(ceremonyFor({ medal, podium, sweep, lh }));
         if (grand && state) await vgp.venue?.grandClosing({ nation, lines: t(T.grand, vgp.nations.name(nation, era)), out: t(T.grandOut) });
         else if (close && state) await vgp.venue?.closing(t(T.closing, games.city, era));
         if (!state) return;
@@ -677,7 +686,7 @@
         title: t(T.final),
         sub: `${games.city} ${era} · ${t(ev.name)}`,
         body: [note(headline, medal >= 0 ? `good medal-${medal}` : ''), board],
-        buttons: [{ label: t(medal >= 0 ? T.ceremony : T.finish), fn: end }],
+        buttons: [{ label: t(run && medal >= 0 ? T.ceremony : T.finish), fn: end }],
       });
     }
 
@@ -871,6 +880,8 @@
       r.isPersonalBest = false;
       r.isBestTotal = false;
       original?.(r);
+      if ((r.judges || []).some((j) => j >= 20)) vgp.achievements?.award('perfectionist');
+      if (Math.abs(r.windAvg || 0) < HEAVY_WIND) state.calm = true; // one jump in quiet air: not a bad-weather win
       const ev = state.ev;
       const f = factor(ev);
       const d = toMetres(ev, r.distance);

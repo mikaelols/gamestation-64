@@ -160,9 +160,9 @@
     },
     {
       "id": "olympic-gold",
-      "title": "Olympic Champion",
-      "text": "Win an Olympic gold medal.",
-      "tier": "gold"
+      "title": "Gullfeber",
+      "text": "Win your first Olympic gold medal.",
+      "tier": "silver"
     },
     {
       "id": "clean-sweep",
@@ -172,9 +172,39 @@
     },
     {
       "id": "all-golds",
-      "title": "Every Gold There Is",
-      "text": "Win all four Olympic golds, at Oslo and at Lillehammer.",
+      "title": "Golden Boy",
+      "text": "Win every Olympic gold at Oslo 1952 and Lillehammer 1994 in one run of the Games, and carry your nation's flag at the closing ceremony.",
       "tier": "gold"
+    },
+    {
+      "id": "fashion-passion",
+      "title": "Fashion is My Passion",
+      "text": "Change your jumper's suit, helmet, skis or bib number in the Locker.",
+      "tier": "bronze"
+    },
+    {
+      "id": "tidlig-hjemreise",
+      "title": "Tidlig hjemreise",
+      "text": "Fail to qualify for an Olympic competition.",
+      "tier": "bronze"
+    },
+    {
+      "id": "perfectionist",
+      "title": "Perfectionist",
+      "text": "Get a 20.0 from a judge in an Olympic event.",
+      "tier": "silver"
+    },
+    {
+      "id": "for-vart-fedreland",
+      "title": "For Vårt Fedreland",
+      "text": "Win gold for Norway at Oslo 1952 and then at Lillehammer 1994, back to back in one sitting, and meet both King Haakon VII and King Harald V.",
+      "tier": "silver"
+    },
+    {
+      "id": "darlig-vaer",
+      "title": "Det finnes ikke dårlig vær...",
+      "text": "Win an Olympic event in which every one of your jumps had a wind of 1.5 m/s or more.",
+      "tier": "silver"
     }
   ]
 }
