@@ -139,6 +139,36 @@
       "text": "Land two jumps in a row within half a metre of each other.",
       "tier": "silver",
       "secret": true
+    },
+    {
+      "id": "olympian",
+      "title": "Olympian",
+      "text": "Finish an event in the Olympic mode.",
+      "tier": "bronze"
+    },
+    {
+      "id": "olympic-medal",
+      "title": "On the Podium",
+      "text": "Win an Olympic medal.",
+      "tier": "silver"
+    },
+    {
+      "id": "team-medal",
+      "title": "One for All",
+      "text": "Win a medal in the team event.",
+      "tier": "silver"
+    },
+    {
+      "id": "olympic-gold",
+      "title": "Olympic Champion",
+      "text": "Win an Olympic gold medal.",
+      "tier": "gold"
+    },
+    {
+      "id": "clean-sweep",
+      "title": "Clean Sweep",
+      "text": "Win all three golds at Lillehammer.",
+      "tier": "gold"
     }
   ]
 }

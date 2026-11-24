@@ -40,15 +40,28 @@
     const { el } = vgp;
     if (typeof hill?.gateS !== 'number' || typeof hill.inrunPoint !== 'function') return;
 
-    const topS = hill.gateS;
     const worldStep = STEP_M * (hill.scale || 1);
-    const factor = factorFor(hill.marks?.HS || 240);
+    let topS = hill.gateS;
+    let factor = factorFor(hill.marks?.HS || 240);
     const points = () => round1(steps * STEP_M * factor);
 
     // the start bar and its two lamps are built at the top gate: they slide down with it
-    const inrun = game.scene.getObjectByName('inrun');
-    const movers = (inrun?.children || []).filter((c) => c.name === 'startBar' || (c.isMesh && c.geometry?.type === 'SphereGeometry'));
-    const home = movers.map((m) => m.position.clone());
+    let movers = [];
+    let home = [];
+    function measure() {
+      const inrun = game.scene.getObjectByName('inrun');
+      movers = (inrun?.children || []).filter((c) => c.name === 'startBar' || (c.isMesh && c.geometry?.type === 'SphereGeometry'));
+      home = movers.map((m) => m.position.clone());
+    }
+    measure();
+    // the Olympic mode builds another hill under the game (olympic-hills.js): start again from its top gate
+    vgp.on('hill', () => {
+      topS = hill.gateS;
+      factor = factorFor(hill.marks?.HS || 240);
+      steps = 0;
+      measure();
+      paint();
+    });
     const a = game.jumper.pos.clone();
     const b = game.jumper.pos.clone();
 
@@ -136,6 +149,6 @@
     });
 
     paint();
-    vgp.gate = { get steps() { return steps; }, set(n) { steps = Math.min(MAX_DOWN, Math.max(0, n | 0)); apply(); }, factor };
+    vgp.gate = { get steps() { return steps; }, set(n) { steps = Math.min(MAX_DOWN, Math.max(0, n | 0)); apply(); }, get factor() { return factor; } };
   });
 })();

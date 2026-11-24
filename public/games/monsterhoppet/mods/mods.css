@@ -621,3 +621,513 @@
     padding: calc(0.2 * var(--u)) calc(0.35 * var(--u));
   }
 }
+
+/* ---------- the Olympic mode ---------- */
+.mb-ui .vgp-oly-btn {
+  gap: calc(0.7 * var(--u));
+}
+.vgp-oly-btn .rings {
+  height: calc(1.5 * var(--u));
+  width: auto;
+  border-radius: calc(0.2 * var(--u));
+}
+.mb-sheet.vgp-oly-sheet {
+  width: min(calc(46 * var(--u)), 94vw);
+}
+.vgp-oly-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(0.6 * var(--u));
+  justify-content: center;
+}
+.vgp-flag {
+  display: block;
+  border-radius: calc(0.15 * var(--u));
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.vgp-oly-note {
+  margin: 0 0 calc(0.6 * var(--u));
+  font-size: calc(0.95 * var(--u));
+  color: var(--dim);
+  text-align: center;
+}
+.vgp-oly-note.strong,
+.vgp-oly-note.good,
+.vgp-oly-note.bad {
+  font-family: var(--px-font);
+  font-size: calc(1 * var(--u));
+  letter-spacing: 0.03em;
+  color: #fff;
+}
+.vgp-oly-note.good {
+  color: var(--gold);
+}
+.vgp-oly-note.bad {
+  color: #ff9a8f;
+}
+.vgp-oly-note.medal-1 {
+  color: #dfe6ee;
+}
+.vgp-oly-note.medal-2 {
+  color: #e09a5a;
+}
+
+/* the hub */
+.vgp-oly-tally {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(0.5 * var(--u));
+  margin: 0 0 calc(0.9 * var(--u));
+  font-size: calc(0.9 * var(--u));
+  color: var(--dim);
+}
+.vgp-oly-tally b {
+  margin-right: calc(0.5 * var(--u));
+  font-family: var(--px-font);
+  color: #fff;
+}
+.vgp-medal {
+  display: inline-block;
+  width: calc(1 * var(--u));
+  height: calc(1 * var(--u));
+  border-radius: 50%;
+  background: #f2c230;
+  box-shadow: inset 0 0 0 calc(0.14 * var(--u)) rgba(0, 0, 0, 0.22);
+  vertical-align: middle;
+}
+.vgp-medal.m1 {
+  background: #cfd6df;
+}
+.vgp-medal.m2 {
+  background: #c57b3c;
+}
+.vgp-oly-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(0.9 * var(--u));
+  align-items: start;
+}
+.vgp-oly-games {
+  display: grid;
+  gap: calc(0.45 * var(--u));
+  padding: calc(0.8 * var(--u));
+  border-radius: calc(0.4 * var(--u));
+  background: rgba(255, 255, 255, 0.06);
+}
+.vgp-oly-games.era1952 {
+  background: linear-gradient(160deg, rgba(190, 150, 90, 0.28), rgba(255, 255, 255, 0.05));
+}
+.vgp-oly-games.era1994 {
+  background: linear-gradient(160deg, rgba(60, 255, 170, 0.18), rgba(150, 110, 255, 0.2));
+}
+.vgp-oly-games .top {
+  display: flex;
+  align-items: center;
+  gap: calc(0.7 * var(--u));
+  margin-bottom: calc(0.3 * var(--u));
+  text-align: left;
+}
+.vgp-oly-games .top canvas {
+  height: calc(2.6 * var(--u));
+  width: auto;
+  border-radius: calc(0.25 * var(--u));
+}
+.vgp-oly-games .top b {
+  display: block;
+  font-family: var(--px-font);
+  font-size: calc(1 * var(--u));
+}
+.vgp-oly-games .top span {
+  font-size: calc(0.82 * var(--u));
+  color: var(--dim);
+}
+.mb-ui .vgp-oly-event {
+  display: grid;
+  gap: calc(0.2 * var(--u));
+  justify-items: start;
+  width: 100%;
+  text-align: left;
+}
+.vgp-oly-event small {
+  font-size: calc(0.7 * var(--u));
+  color: var(--dim);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.vgp-oly-event .got {
+  display: flex;
+  align-items: center;
+  gap: calc(0.35 * var(--u));
+}
+.vgp-oly-event .got small {
+  color: #fff;
+}
+
+/* the nations */
+.vgp-oly-nations {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(8.2 * var(--u)), 1fr));
+  gap: calc(0.5 * var(--u));
+}
+.mb-ui .vgp-oly-nation {
+  display: grid;
+  justify-items: center;
+  gap: calc(0.35 * var(--u));
+  padding: calc(0.6 * var(--u)) calc(0.3 * var(--u));
+  border: calc(0.14 * var(--u)) solid transparent;
+  border-radius: calc(0.35 * var(--u));
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: inherit;
+  font-size: calc(0.76 * var(--u));
+  line-height: 1.2;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.vgp-oly-nation canvas {
+  width: calc(4.2 * var(--u));
+  height: auto;
+}
+.vgp-oly-nation.sel {
+  border-color: var(--gold);
+  background: rgba(255, 200, 60, 0.16);
+}
+.vgp-oly-nation.barred canvas {
+  filter: grayscale(0.7) brightness(0.7);
+}
+.vgp-oly-nation.barred span {
+  color: var(--dim);
+  text-decoration: line-through;
+}
+
+/* the statement behind one of the flags */
+.vgp-oly-statement .sheet-body {
+  text-align: center;
+}
+.vgp-oly-statement .sheet-body canvas {
+  width: calc(7 * var(--u));
+  height: auto;
+  margin: 0 auto calc(0.9 * var(--u));
+}
+.vgp-oly-statement .sheet-body p {
+  margin: 0 0 calc(0.7 * var(--u));
+  font-size: calc(0.98 * var(--u));
+  line-height: 1.45;
+}
+.vgp-oly-statement .sheet-body p.lead {
+  font-size: calc(1.25 * var(--u));
+  font-weight: 700;
+}
+.vgp-oly-statement .sheet-body p.slava {
+  font-family: var(--px-font);
+  font-size: calc(1.1 * var(--u));
+  color: #ffd700;
+  text-shadow: 0 0 calc(0.8 * var(--u)) rgba(0, 87, 183, 0.9);
+}
+
+/* the boards between jumps */
+.vgp-oly-table {
+  max-height: min(52vh, calc(30 * var(--u)));
+  overflow-y: auto;
+  border-radius: calc(0.35 * var(--u));
+  background: rgba(0, 0, 0, 0.22);
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+.vgp-oly-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(0.86 * var(--u));
+}
+.vgp-oly-table th {
+  position: sticky;
+  top: 0;
+  padding: calc(0.4 * var(--u)) calc(0.5 * var(--u));
+  background: #14263d;
+  font-family: var(--px-font);
+  font-size: calc(0.62 * var(--u));
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--dim);
+  text-align: left;
+}
+.vgp-oly-table td {
+  padding: calc(0.32 * var(--u)) calc(0.5 * var(--u));
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  text-align: left;
+  white-space: nowrap;
+}
+.vgp-oly-table .n {
+  text-align: right;
+}
+.vgp-oly-table td.pl {
+  width: calc(2 * var(--u));
+  color: var(--dim);
+}
+.vgp-oly-table td.tot {
+  color: #fff;
+  font-weight: 700;
+}
+.vgp-oly-table td.nm > * {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: calc(0.45 * var(--u));
+}
+.vgp-oly-table td.nm {
+  white-space: normal;
+}
+.vgp-oly-table td.nm canvas {
+  width: calc(1.7 * var(--u));
+  height: auto;
+}
+.vgp-oly-table td.nm small {
+  font-family: var(--px-font);
+  font-size: calc(0.58 * var(--u));
+  color: var(--dim);
+}
+.vgp-oly-table tr.me td {
+  background: rgba(255, 200, 60, 0.2);
+  color: #fff;
+}
+.vgp-oly-table tr.faded td {
+  opacity: 0.6;
+}
+.vgp-oly-table tr.cut td {
+  padding: calc(0.2 * var(--u)) calc(0.5 * var(--u));
+  border-top: calc(0.14 * var(--u)) dashed #d6213b;
+  font-family: var(--px-font);
+  font-size: calc(0.56 * var(--u));
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #ff9a8f;
+  text-align: center;
+}
+
+/* an Olympic jump: no second tries, and our own way on from the scorecard */
+.mb-ui.vgp-oly .mb-result .mb-btn:not(.vgp-oly-next),
+.mb-ui.vgp-oly .vgp-oly-hide {
+  display: none !important;
+}
+.vgp-oly-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(0.8 * var(--u));
+  margin-top: calc(0.8 * var(--u));
+  pointer-events: auto;
+}
+.vgp-oly-card-foot .place {
+  font-family: var(--px-font);
+  font-size: calc(0.8 * var(--u));
+  color: var(--gold);
+}
+
+/* the medal ceremony: only its own captions are on screen */
+.mb-ui.vgp-ceremony > :not(.vgp-cer-ui) {
+  display: none !important;
+}
+.vgp-cer-ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(3, 9, 20, 0.5) 0, rgba(3, 9, 20, 0) 18%, rgba(3, 9, 20, 0) 62%, rgba(3, 9, 20, 0.75) 100%);
+  animation: vgp-in 0.5s ease both;
+}
+.vgp-cer-title {
+  position: absolute;
+  left: 50%;
+  top: max(calc(1.2 * var(--u)), env(safe-area-inset-top, 0px));
+  transform: translateX(-50%);
+  max-width: 92vw;
+  padding: calc(0.5 * var(--u)) calc(1.2 * var(--u));
+  text-align: center;
+}
+.vgp-cer-title small {
+  display: block;
+  font-family: var(--px-font);
+  font-size: calc(0.62 * var(--u));
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.vgp-cer-title b {
+  font-family: var(--px-font);
+  font-size: calc(0.95 * var(--u));
+}
+.vgp-cer-caption {
+  position: absolute;
+  left: 50%;
+  bottom: calc(5.4 * var(--u) + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(calc(44 * var(--u)), 92vw);
+  padding: calc(0.8 * var(--u)) calc(1.2 * var(--u));
+  text-align: center;
+  font-size: calc(1.1 * var(--u));
+  line-height: 1.4;
+}
+.vgp-cer-caption .who {
+  display: block;
+  margin-bottom: calc(0.25 * var(--u));
+  font-family: var(--px-font);
+  font-size: calc(0.7 * var(--u));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.mb-ui .vgp-cer-skip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(1.4 * var(--u) + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+@media (orientation: portrait) {
+  .vgp-oly-cards {
+    grid-template-columns: 1fr;
+  }
+  .vgp-oly-table table {
+    font-size: calc(0.78 * var(--u));
+  }
+  .vgp-cer-caption {
+    font-size: calc(1 * var(--u));
+  }
+}
+
+.mb-ui.vgp-oly .mb-land .extra {
+  display: none;
+}
+.mb-ui.vgp-oly .mb-pause .mb-btn:has([data-k="restartJump"]),
+.mb-ui.vgp-oly .mb-pause .hint,
+.mb-ui.vgp-oly .mini-btn[data-title-key="touch.restart"] {
+  display: none !important;
+}
+
+/* ---------- the producer: cinema bars, the dip to black on a cut, the opening's title ---------- */
+.vgp-cer-ui.vgp-cine {
+  background: none;
+}
+.vgp-cine-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9vh;
+  background: #000;
+  animation: vgp-bar-in 0.6s ease both;
+}
+.vgp-cine-bar.top {
+  top: 0;
+}
+.vgp-cine-bar.bottom {
+  bottom: 0;
+  transform-origin: bottom;
+}
+.vgp-cine-bar.top {
+  transform-origin: top;
+}
+@keyframes vgp-bar-in {
+  from { transform: scaleY(0); }
+}
+.vgp-cine-fade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+.vgp-cine .vgp-cer-title {
+  top: calc(9vh + 1 * var(--u));
+}
+.vgp-cine .vgp-cer-caption {
+  bottom: calc(9vh + 1.2 * var(--u));
+}
+.vgp-cine .vgp-cer-skip {
+  bottom: calc(4.5vh - 1.3 * var(--u));
+  padding-top: calc(0.3 * var(--u));
+  padding-bottom: calc(0.3 * var(--u));
+  opacity: 0.85;
+}
+.vgp-cer-caption .fl canvas,
+.vgp-cine-line .fl canvas {
+  display: inline-block;
+  width: calc(2.2 * var(--u));
+  height: auto;
+  margin-right: calc(0.6 * var(--u));
+  vertical-align: middle;
+}
+.vgp-cine-title {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(92vw, calc(44 * var(--u)));
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 calc(0.15 * var(--u)) calc(1.2 * var(--u)) rgba(0, 0, 0, 0.85);
+  animation: vgp-title-in 1.4s ease both;
+  pointer-events: none;
+}
+.vgp-cine-title canvas {
+  display: block;
+  width: calc(11 * var(--u));
+  height: auto;
+  margin: 0 auto calc(0.6 * var(--u));
+  padding: calc(0.3 * var(--u)) calc(0.8 * var(--u));
+  border-radius: calc(0.4 * var(--u));
+  background: #fff;
+}
+.vgp-cine-title small {
+  display: block;
+  font-family: var(--px-font);
+  font-size: calc(0.8 * var(--u));
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.vgp-cine-title b {
+  display: block;
+  font-family: var(--px-font);
+  font-size: calc(3 * var(--u));
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.vgp-cine-title span {
+  display: block;
+  margin-top: calc(0.3 * var(--u));
+  font-size: calc(1.2 * var(--u));
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+@keyframes vgp-title-in {
+  from { opacity: 0; letter-spacing: 0.3em; }
+}
+.vgp-cine-line {
+  position: absolute;
+  left: max(calc(1.6 * var(--u)), env(safe-area-inset-left, 0px));
+  bottom: calc(9vh + 1.2 * var(--u));
+  max-width: 92vw;
+  padding: calc(0.6 * var(--u)) calc(1.1 * var(--u));
+  border-left: calc(0.3 * var(--u)) solid var(--gold);
+  font-family: var(--px-font);
+  font-size: calc(0.95 * var(--u));
+  letter-spacing: 0.04em;
+  animation: vgp-line-in 0.5s ease both;
+}
+@keyframes vgp-line-in {
+  from { opacity: 0; transform: translateX(calc(-2 * var(--u))); }
+}
+@media (orientation: portrait) {
+  .vgp-cine-title b {
+    font-size: calc(2.2 * var(--u));
+  }
+  .vgp-cine-line {
+    font-size: calc(0.8 * var(--u));
+  }
+}
+.vgp-cine-title {
+  padding: calc(1.2 * var(--u)) calc(1 * var(--u));
+  border-radius: calc(0.6 * var(--u));
+  background: radial-gradient(ellipse at center, rgba(6, 14, 30, 0.78) 0, rgba(6, 14, 30, 0.5) 60%, rgba(6, 14, 30, 0) 100%);
+}
