@@ -169,6 +169,12 @@
       "title": "Clean Sweep",
       "text": "Win all three golds at Lillehammer.",
       "tier": "gold"
+    },
+    {
+      "id": "all-golds",
+      "title": "Every Gold There Is",
+      "text": "Win all four Olympic golds, at Oslo and at Lillehammer.",
+      "tier": "gold"
     }
   ]
 }

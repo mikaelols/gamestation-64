@@ -1131,3 +1131,64 @@
   border-radius: calc(0.6 * var(--u));
   background: radial-gradient(ellipse at center, rgba(6, 14, 30, 0.78) 0, rgba(6, 14, 30, 0.5) 60%, rgba(6, 14, 30, 0) 100%);
 }
+
+/* ---------- the Games as one run ---------- */
+.vgp-oly-run {
+  display: grid;
+  gap: calc(0.6 * var(--u));
+  margin-bottom: calc(0.4 * var(--u));
+  padding: calc(0.9 * var(--u));
+  border-radius: calc(0.4 * var(--u));
+  background: linear-gradient(160deg, rgba(255, 200, 60, 0.2), rgba(255, 255, 255, 0.05));
+  text-align: left;
+}
+.vgp-oly-run .top b {
+  display: block;
+  font-family: var(--px-font);
+  font-size: calc(1.15 * var(--u));
+}
+.vgp-oly-run .top span {
+  font-size: calc(0.85 * var(--u));
+  color: var(--dim);
+}
+.vgp-oly-run .go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(0.6 * var(--u));
+}
+.vgp-oly-run-rows {
+  display: grid;
+  gap: calc(0.25 * var(--u));
+}
+.vgp-oly-run-rows .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(0.8 * var(--u));
+  padding: calc(0.35 * var(--u)) calc(0.6 * var(--u));
+  border-radius: calc(0.3 * var(--u));
+  background: rgba(0, 0, 0, 0.2);
+  font-size: calc(0.85 * var(--u));
+  color: var(--dim);
+  text-align: left;
+}
+.vgp-oly-run-rows .row.done {
+  color: #fff;
+}
+.vgp-oly-run-rows .row.next {
+  color: #fff;
+  box-shadow: inset calc(0.25 * var(--u)) 0 0 var(--gold);
+}
+.vgp-oly-run-rows .got {
+  display: flex;
+  align-items: center;
+  gap: calc(0.35 * var(--u));
+  white-space: nowrap;
+}
+.vgp-oly-run-rows small {
+  font-size: calc(0.72 * var(--u));
+}
+/* the all-golds closing ceremony: night falls on the picture's edges */
+.vgp-cer-ui.vgp-cine.night {
+  background: radial-gradient(ellipse at 50% 55%, rgba(4, 8, 24, 0) 30%, rgba(4, 8, 24, 0.62) 100%);
+}

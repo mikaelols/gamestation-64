@@ -7,6 +7,8 @@
 //   vgp.venue.ceremony(o)    the podium scene on the outrun; resolves when the player has seen (or skipped) it
 //                            o = { title, podium: [{ name, nation, player }] gold silver bronze, presenter, lines }
 //   vgp.venue.closing(text)  the flame goes out
+//   vgp.venue.grandClosing(o) the closing ceremony for a jumper with every gold: he marches in as flag bearer, at
+//                            night, under fireworks. o = { nation, lines: [two captions], out: the last caption }
 //
 // Everything is built from boxes and painted canvases with the classes of the game's own three.js (taken from live
 // scene objects), and added to the scene in one group, so leaving removes it in one go. The hill itself is the game's:
@@ -714,6 +716,7 @@
         if (u >= 1) tweens.splice(i, 1);
       }
 
+      if (show?.grand) return grandFrame(show, dt);
       if (show?.closing) {
         // the camera looks at the cauldron while the flame goes out
         const top = fl.top;
@@ -993,11 +996,209 @@
       if (show === s) endCeremony();
     }
 
+
+    // ---------- the closing ceremony for a jumper who won every gold ----------
+    // Night in the stadium: the player marches down the outrun as his nation's flag bearer, the flag of the era
+    // billowing over him and his team behind, fireworks overhead; then the flame goes out.
+
+    /** One firework: a star of thin rays from a middle point, one unit long (it is scaled up as it opens). */
+    function burstGeometry() {
+      const pos = [];
+      const idx = [];
+      for (let i = 0; i < 46; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const y = Math.random() * 2 - 1;
+        const r = Math.sqrt(1 - y * y);
+        const d = [Math.cos(a) * r, y, Math.sin(a) * r];
+        const side = Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+        const p1 = [d[1] * side[2] - d[2] * side[1], d[2] * side[0] - d[0] * side[2], d[0] * side[1] - d[1] * side[0]];
+        const p2 = [d[1] * p1[2] - d[2] * p1[1], d[2] * p1[0] - d[0] * p1[2], d[0] * p1[1] - d[1] * p1[0]];
+        for (const w of [p1, p2]) {
+          const n = pos.length / 3;
+          for (const [k, sgn] of [[0.15, -1], [0.15, 1], [1, 0.25], [1, -0.25]]) pos.push(d[0] * k + w[0] * 0.03 * sgn, d[1] * k + w[1] * 0.03 * sgn, d[2] * k + w[2] * 0.03 * sgn);
+          idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+        }
+      }
+      return geometry(pos, null, idx);
+    }
+    const SPARKS = ['#ffd45a', '#ff5a4a', '#6fd0ff', '#8dff8a', '#ffffff', '#ff8af0', '#ffb347', '#ffd45a', '#ff5a4a', '#6fd0ff'];
+
+    async function grandClosing(o) {
+      if (!venue?.flame) return;
+      endCeremony();
+      const games = venue.games;
+      look('dusk'); // the darkest light the hill has
+      const g = new Group();
+      const sx = venue.arena ? venue.arena.site : hill.xAtHillDistance(352);
+      const gy = groundAt(sx, 0);
+
+      // the flag: a cloth of many small squares, moved every frame, on a pole the bearer carries
+      const NX = 14;
+      const NY = 5;
+      const pos = new Array((NX + 1) * (NY + 1) * 3).fill(0);
+      const uv = [];
+      const idx = [];
+      for (let j = 0; j <= NY; j++) {
+        for (let i = 0; i <= NX; i++) {
+          uv.push(i / NX, 1 - j / NY);
+          if (i && j) {
+            const n = j * (NX + 1) + i;
+            idx.push(n - NX - 2, n - 1, n, n - NX - 2, n, n - NX - 1);
+          }
+        }
+      }
+      const cloth = new Mesh(geometry(pos, uv, idx), new Basic({ map: texture(vgp.nations.flag(o.nation, games.era, 384)), side: 2, fog: false }));
+      cloth.frustumCulled = false;
+      const pole = part(g, '#d9d9d9', 0.07, 5, 0.07, 0, 0, 0, new Basic({ color: '#d9d9d9', fog: false }));
+      g.add(cloth);
+
+      // the team marches behind him
+      const suit = SUITS[o.nation] || ['#888', '#444'];
+      const team = [[-2.4, -0.9], [-2.4, 0.9], [-4, -0.9], [-4, 0.9], [-5.6, 0]].map(([dx, dz], i) => {
+        const f = figure({ coat: suit[0], legs: suit[0], trim: suit[1], hair: i % 2 ? '#3a2a1c' : '#c9a35a', glove: suit[1], tall: 0.96 + (i % 3) * 0.03 });
+        g.add(f.group);
+        return { f, dx, dz };
+      });
+
+      // the fireworks
+      const starGeo = burstGeometry();
+      const bursts = SPARKS.map((colour, i) => {
+        const mat = new Basic({ color: colour, transparent: true, depthWrite: false, fog: false, side: 2 });
+        mat.blending = 2;
+        const m = new Mesh(starGeo, mat);
+        m.frustumCulled = false;
+        g.add(m);
+        return { m, t: 0, life: 1, size: 20, wait: i * 0.3 };
+      });
+
+      scene.add(g);
+      const st = stage('closing');
+      const dir = vgp.director;
+      dir?.dress(st.layer);
+      st.layer.classList.add('night');
+      const saved = { skis: feetSkis.map((m) => m.visible), fov: camera.fov };
+      for (const m of feetSkis) m.visible = false;
+      const J = window.__vgpJumper;
+      if (J?.anim) {
+        J.anim.forceKey = 'stand';
+        J.anim.forceSnap?.();
+      }
+      const s = (show = { grand: true, g, saved, ui: st.layer, release: st.release, offKey: st.offKey, cloth, pole, team, bursts, NX, NY, sx, gy, x: sx - 14, pace: 1.5, t: 0 });
+      const alive = () => show === s;
+      const bearer = () => [s.x, groundAt(s.x, 0) + 1.5, 0];
+      st.title.replaceChildren(el('small', '', vgp.t({ en: 'Closing ceremony', nb: 'Avslutningsseremoni' })), el('b', '', `${games.city} ${games.era}`));
+      s.audio = dir?.sting?.() || null;
+
+      // 1. the stadium at night, the fireworks over it
+      st.say('', o.lines[0] || '', vgp.nations.flag(o.nation, games.era, 64));
+      // (from the floor of the arena, between the stands, looking up the hill into the sky)
+      dir?.cut({ from: [sx + 75, groundAt(sx + 75, 10) + 15, 10], to: [sx + 48, groundAt(sx + 48, 5) + 9, 5], look: [sx - 60, gy + 60, 0], lookTo: [sx - 30, gy + 34, 0], fov: 56, seconds: 7 });
+      await st.wait(6.5);
+      if (!alive()) return;
+      // 2. beside the flag bearer as he marches
+      // (the cameras stand where he is now, not where a clock says he should be)
+      const beside = (dx, up, z) => [s.x + dx, groundAt(s.x + dx, z) + up, z];
+      dir?.cut({ from: beside(-4, 1.9, 8.5), to: beside(7, 1.7, 6.5), look: () => [s.x - 0.8, groundAt(s.x, 0) + 2.6, 0], fov: 44, seconds: 8 });
+      await st.wait(7);
+      if (!alive()) return;
+      // 3. from low in front of him: the flag fills the sky
+      st.say('', o.lines[1] || '');
+      dir?.cut({ from: beside(18, 0.9, 6.2), to: beside(15, 1.1, 4.6), look: () => [s.x - 0.8, groundAt(s.x, 0) + 3.2, 0], fov: 46, seconds: 8 });
+      await st.wait(7);
+      if (!alive()) return;
+      // 4. the flame goes out
+      const top = venue.flame.top;
+      const k = venue.flame.size || 1;
+      const ax = sx - top.x;
+      const az = -top.z;
+      const al = Math.hypot(ax, az) || 1;
+      st.say('', o.out || '');
+      dir?.cut({ from: [top.x + (ax / al) * 130 * k, top.y - 4 * k, top.z + (az / al) * 130 * k], to: [top.x + (ax / al) * 90 * k, top.y, top.z + (az / al) * 90 * k], look: [top.x, top.y - 10 * k, top.z], fov: 46, seconds: 8 });
+      await st.wait(2);
+      if (!alive()) return;
+      tween(venue.flame, 'level', 0, 5);
+      await st.wait(6);
+      if (!alive()) return;
+      await st.confirm();
+      if (alive()) endCeremony();
+    }
+
+    /** Every frame of that ceremony: the march, the cloth, the team, the fireworks. */
+    function grandFrame(s, dt) {
+      s.t += dt;
+      s.x += s.pace * dt;
+      const y = groundAt(s.x, 0);
+      const step = s.t * 6.2;
+      // the bearer
+      v.set(s.x, y + (meshes[13].geometry.userData.vgpModel ? -0.042 : -0.012) + Math.abs(Math.sin(step)) * 0.035, 0);
+      at.compose(v, q.setFromAxisAngle(yAxis, 0), scaleOne);
+      jumperGroup.updateWorldMatrix(true, false);
+      parentInverse.copy(jumperGroup.matrixWorld).invert();
+      at.premultiply(parentInverse);
+      at.decompose(root.position, root.quaternion, root.scale);
+      // the pole in his hand, leaning a little forward; the cloth streams back from its top
+      const px = s.x + 0.28;
+      const pz = 0.36;
+      const foot = y + 0.75;
+      s.pole.position.set(px + 0.12, foot + 2.5, pz);
+      s.pole.rotation.z = -0.05;
+      const topY = foot + 4.95;
+      const W = 3.6;
+      const H = 2.3;
+      const a = s.cloth.geometry.attributes.position.array;
+      let n = 0;
+      for (let j = 0; j <= s.NY; j++) {
+        for (let i = 0; i <= s.NX; i++) {
+          const u = i / s.NX;
+          const w = j / s.NY;
+          const wave = Math.sin(s.t * 6.5 - u * 7 + w * 1.3) * 0.34 * u + Math.sin(s.t * 11 - u * 13 + w * 3) * 0.1 * u;
+          a[n++] = px + 0.24 - u * W + Math.cos(s.t * 6.5 - u * 7) * 0.06 * u;
+          a[n++] = topY - w * H - u * u * 0.35 + Math.sin(s.t * 4.2 - u * 5) * 0.08 * u;
+          a[n++] = pz + wave;
+        }
+      }
+      s.cloth.geometry.attributes.position.needsUpdate = true;
+      // the team
+      for (const m of s.team) {
+        const x = s.x + m.dx;
+        m.f.group.position.set(x, groundAt(x, m.dz), m.dz);
+        const swing = Math.sin(step + m.dx) * 0.5;
+        m.f.legL.rotation.z = swing;
+        m.f.legR.rotation.z = -swing;
+        m.f.armL.rotation.z = -swing * 0.6;
+        m.f.armR.rotation.z = swing * 0.6;
+      }
+      // the fireworks: each opens, fades, and goes off again somewhere else
+      for (const b of s.bursts) {
+        if (b.wait > 0) {
+          b.wait -= dt;
+          b.m.visible = false;
+          if (b.wait <= 0) {
+            b.t = 0;
+            b.life = 1.3 + Math.random() * 0.9;
+            b.size = 24 + Math.random() * 22;
+            // over the stands on both sides and up the hill, far enough off to be seen whole
+            b.m.position.set(s.sx - 150 + Math.random() * 190, s.gy + 46 + Math.random() * 50, (Math.random() < 0.5 ? -1 : 1) * (70 + Math.random() * 80));
+            b.m.material.color.set(SPARKS[Math.floor(Math.random() * SPARKS.length)]);
+          }
+          continue;
+        }
+        b.t += dt;
+        const u = Math.min(1, b.t / b.life);
+        b.m.visible = true;
+        b.m.scale.setScalar(b.size * (1 - (1 - u) * (1 - u)));
+        b.m.position.y -= dt * 2.2 * u; // the sparks sink as they die
+        b.m.material.opacity = 1 - u * u;
+        if (u >= 1) b.wait = 0.2 + Math.random() * 0.9;
+      }
+    }
+
     vgp.venue = {
       enter,
       leave,
       ceremony,
       closing,
+      grandClosing,
       paintRings,
       get current() { return venue?.games || null; },
       /** where the flame burns, and where on the outrun the podium goes (for the producer's shots) */

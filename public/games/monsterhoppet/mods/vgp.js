@@ -19,7 +19,7 @@
 //   olympic-venue.js  the Olympic hill (rings, cauldron, flags, the look of the era) and the medal ceremony
 //   olympic-arena.js  what stood round those hills in 1952 and 1994: tower, stands, the second hill of the pair
 //   olympic-director.js the producer: the opening shots of an event, and the camera work of the medal ceremony
-//   olympics.js       the Olympic mode: Oslo 1952 and Lillehammer 1994, from the menu button to the medals
+//   olympics.js       the Olympic mode: Oslo 1952 and Lillehammer 1994 as one run, from the menu button to the medals
 //   mods.css          how all of it looks
 //
 // The game gives us `window.__game` (scene, renderer, camera, jumper, hill, events, input, settings, ...) and calls
