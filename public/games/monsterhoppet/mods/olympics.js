@@ -1,13 +1,16 @@
 // The Olympic mode: Oslo 1952 and Lillehammer 1994.
 //
-// A button in the main menu opens the Games. The player picks a nation and jumps the Games as one run: the four
-// events one after the other, each a whole competition against a field of invented jumpers from twenty nations.
+// A button in the main menu opens the Games. The player picks a nation and skis and jumps the Games as one run: the
+// events one after the other, each a whole competition against a field of invented athletes from twenty nations.
 // The run is kept between visits (an event that was under way starts again). Any event can also be jumped alone;
 // the cinematics (the opening shots, the medal ceremony, the closing ceremonies) belong to the run only.
 //
 //   Oslo 1952, Holmenkollen       individual K-72: qualification, then two rounds
+//   Oslo 1952, Norefjell and      giant slalom in one run, slalom in two (alpine-event.js, alpine.js), timed in tenths
+//   Rødkleiva
 //   Lillehammer 1994, Lysgårds-   normal hill K-90 and large hill K-120: qualification, then two rounds
 //   bakken                        large hill team K-120: four jumpers a nation, two rounds, eight jumps
+//   Lillehammer 1994, Hafjell     giant slalom and slalom: two runs each (alpine-event.js, alpine.js)
 //
 // 50 start the qualification, the best 40 go on to the first round, the best 30 to the final round, which is jumped
 // in reverse order. In the team event the best 8 of 12 nations jump the second round. Between jumps a board shows the
@@ -38,7 +41,12 @@
       era: 1952,
       city: 'Oslo',
       hill: { en: 'Holmenkollen', nb: 'Holmenkollbakken' },
-      events: [{ id: 'oslo52-k72', kind: 'ind', hill: 'k72', K: 72, ppm: 2, name: { en: 'Individual · K-72', nb: 'Individuelt · K-72' } }],
+      events: [
+        { id: 'oslo52-k72', kind: 'ind', sport: 'jump', hill: 'k72', K: 72, ppm: 2, name: { en: 'Individual · K-72', nb: 'Individuelt · K-72' } },
+        // the alpine events of 1952 (alpine-event.js): giant slalom at Norefjell in one run, slalom at Rødkleiva
+        { id: 'oslo52-gs', kind: 'alp', sport: 'alpine', disc: 'gs', venue: 'norefjell', kit: 'gs1952', runs: 1, name: { en: 'Giant slalom', nb: 'Storslalåm' } },
+        { id: 'oslo52-sl', kind: 'alp', sport: 'alpine', disc: 'sl', venue: 'rodkleiva', kit: 'sl1952', runs: 2, name: { en: 'Slalom', nb: 'Slalåm' } },
+      ],
     },
     {
       id: 'lh94',
@@ -46,9 +54,12 @@
       city: 'Lillehammer',
       hill: { en: 'Lysgårdsbakken', nb: 'Lysgårdsbakken' },
       events: [
-        { id: 'lh94-k90', kind: 'ind', hill: 'k90', K: 90, ppm: 2, name: { en: 'Normal hill individual · K-90', nb: 'Normalbakke individuelt · K-90' } },
-        { id: 'lh94-k120', kind: 'ind', hill: 'k120', K: 120, ppm: 1.8, name: { en: 'Large hill individual · K-120', nb: 'Stor bakke individuelt · K-120' } },
-        { id: 'lh94-team', kind: 'team', hill: 'k120', K: 120, ppm: 1.8, name: { en: 'Large hill team · K-120', nb: 'Stor bakke lag · K-120' } },
+        { id: 'lh94-k90', kind: 'ind', sport: 'jump', hill: 'k90', K: 90, ppm: 2, name: { en: 'Normal hill individual · K-90', nb: 'Normalbakke individuelt · K-90' } },
+        { id: 'lh94-k120', kind: 'ind', sport: 'jump', hill: 'k120', K: 120, ppm: 1.8, name: { en: 'Large hill individual · K-120', nb: 'Stor bakke individuelt · K-120' } },
+        { id: 'lh94-team', kind: 'team', sport: 'jump', hill: 'k120', K: 120, ppm: 1.8, name: { en: 'Large hill team · K-120', nb: 'Stor bakke lag · K-120' } },
+        // the alpine events (alpine-event.js), after the jumping
+        { id: 'lh94-gs', kind: 'alp', sport: 'alpine', disc: 'gs', venue: 'hafjell', kit: 'gs1994', runs: 2, name: { en: 'Giant slalom', nb: 'Storslalåm' } },
+        { id: 'lh94-sl', kind: 'alp', sport: 'alpine', disc: 'sl', venue: 'hafjell', kit: 'sl1994', runs: 2, name: { en: 'Slalom', nb: 'Slalåm' } },
       ],
     },
   ];
@@ -88,6 +99,9 @@
     close: { en: 'Close', nb: 'Lukk' },
     back: { en: 'Back', nb: 'Tilbake' },
     nation: { en: 'Pick your nation', nb: 'Velg nasjon' },
+    youAre: { en: 'You compete for', nb: 'Du stiller for' },
+    strength: { en: 'Team strength', nb: 'Lagstyrke' },
+    pickFirst: { en: 'Pick a nation from the list to start.', nb: 'Velg en nasjon fra lista for å starte.' },
     start: { en: 'Start', nb: 'Start' },
     toGate: { en: 'To the gate', nb: 'Til bommen' },
     quit: { en: 'Leave the event', nb: 'Avbryt øvelsen' },
@@ -114,8 +128,37 @@
     through: { en: (p) => `You are through, in place ${p}.`, nb: (p) => `Du er videre, på ${p}. plass.` },
     out: { en: (p) => `You are out, in place ${p}.`, nb: (p) => `Du er ute, på ${p}. plass.` },
     place: { en: (p) => `You finished in place ${p}.`, nb: (p) => `Du ble nummer ${p}.` },
+    unplaced: { en: 'You are not placed.', nb: 'Du ble ikke plassert.' },
     won: { en: (m) => `${m} medal!`, nb: (m) => `${m}medalje!` },
     nextRound: { en: 'Next round', nb: 'Neste omgang' },
+    // the live board after the player's attempt: the rest of the field, one at a time
+    ff: { en: 'Fast forward', nb: 'Spol frem' },
+    liveLeft: { en: (n) => (n === 1 ? '1 to go' : `${n} to go`), nb: (n) => `${n} igjen` },
+    chairLead: { en: 'You lead', nb: 'Du leder' },
+    chairMedal: { en: 'On the podium, for now', nb: 'På pallen, foreløpig' },
+    chairIn: { en: 'Above the line, for now', nb: 'Over streken, foreløpig' },
+    chairPlace: { en: (p) => `Place ${p}`, nb: (p) => `${p}. plass` },
+    chairBelow: { en: 'Below the line', nb: 'Under streken' },
+    chairOff: { en: 'Off the podium', nb: 'Utenfor pallen' },
+    liveNew: { en: 'New', nb: 'Ny' },
+    livePlace: { en: 'place', nb: 'plass' },
+    liveAll: { en: 'all done', nb: 'alle ferdige' },
+    liveNow: { en: 'Just jumped', nb: 'Hoppet nå' },
+    liveOf: { en: (a, b) => `${a} of ${b}`, nb: (a, b) => `${a} av ${b}` },
+    liveWait: { en: (n) => `${n} still to come`, nb: (n) => `${n} gjenstår` },
+    liveFull: { en: 'Full list', nb: 'Hele lista' },
+    liveShort: { en: 'Short list', nb: 'Kort liste' },
+    ruleMedals: { en: 'The top three take the medals', nb: 'De tre beste får medalje' },
+    chairSafeMedal: { en: 'The medal is safe', nb: 'Medaljen er sikret' },
+    chairSafeGold: { en: 'The gold is yours', nb: 'Gullet er ditt' },
+    chairSafeCut: { en: 'Safely through', nb: 'Sikret videre' },
+    liveAhead: { en: 'ahead of you', nb: 'foran deg' },
+    liveBehind: { en: 'behind you', nb: 'bak deg' },
+    teamLeft: { en: (n) => `${n} nations to jump in this group`, nb: (n) => `${n} nasjoner igjen i denne puljen` },
+    teamPlace: { en: (p) => `Your team is in place ${p}`, nb: (p) => `Laget ditt ligger på ${p}. plass` },
+    target: { en: 'To lead', nb: 'Til ledelse' },
+    targetBy: { en: (p) => `You lead by ${p} points`, nb: (p) => `Du leder med ${p} poeng` },
+    targetShort: { en: (p) => `${p} points behind the lead`, nb: (p) => `${p} poeng bak ledelsen` },
     ceremony: { en: 'Medal ceremony', nb: 'Medaljeseremoni' },
     finish: { en: 'Finish', nb: 'Ferdig' },
     you: { en: 'You', nb: 'Du' },
@@ -156,6 +199,17 @@
       1994: {
         en: ['Congratulations on your Olympic gold.', 'That was a jump we will remember for a long time.'],
         nb: ['Gratulerer med olympisk gull.', 'Det var et hopp vi kommer til å huske lenge.'],
+      },
+    },
+    // ... and after a run on skis
+    kingGoldAlpine: {
+      1952: {
+        en: ['Congratulations on the gold medal.', 'That was a splendid run. Few have seen its like.'],
+        nb: ['Gratulerer med gullmedaljen.', 'Det var et prektig løp. Sjelden har noen sett maken.'],
+      },
+      1994: {
+        en: ['Congratulations on your Olympic gold.', 'That was a run we will remember for a long time.'],
+        nb: ['Gratulerer med olympisk gull.', 'Det var et løp vi kommer til å huske lenge.'],
       },
     },
     officialLine: {
@@ -207,7 +261,7 @@
     },
     heroyam: 'Heroyam slava!',
     run: { en: 'The Games', nb: 'Lekene' },
-    runText: { en: 'All four events in a row, for one nation.', nb: 'Alle fire øvelsene etter hverandre, for én nasjon.' },
+    runText: { en: (n) => `All ${n} events in a row, for one nation.`, nb: (n) => `Alle ${n} øvelsene etter hverandre, for én nasjon.` },
     runStart: { en: 'Start the Games', nb: 'Start lekene' },
     runGo: { en: 'Continue', nb: 'Fortsett' },
     runAgain: { en: 'Start over', nb: 'Start på nytt' },
@@ -215,19 +269,35 @@
     runOn: { en: 'The Games go on', nb: 'Lekene fortsetter' },
     runPause: { en: 'Take a break', nb: 'Ta en pause' },
     runOver: { en: 'The Games are over', nb: 'Lekene er over' },
+    // between two events of a run
+    btwDone: { en: 'Just finished', nb: 'Nettopp ferdig' },
+    btwTable: { en: 'Medal table', nb: 'Medaljeoversikt' },
+    btwNext: { en: 'Next event', nb: 'Neste øvelse' },
+    btwNo: { en: (i, n) => `Event ${i} of ${n}`, nb: (i, n) => `Øvelse ${i} av ${n}` },
+    btwEmpty: { en: 'No medals handed out yet', nb: 'Ingen medaljer delt ut ennå' },
+    btwNewGames: { en: (y) => `${y} years later`, nb: (y) => `${y} år senere` },
+    btwYours: { en: 'Your Games', nb: 'Dine leker' },
+    btwAllDone: { en: (n) => `All ${n} events done`, nb: (n) => `Alle ${n} øvelser ferdig` },
+    btwNoResult: { en: 'No result', nb: 'Uten resultat' },
+    fmtInd: { en: 'Qualification + 2 rounds', nb: 'Kvalifisering + 2 omganger' },
+    fmtTeam: { en: '4 jumpers · 2 rounds', nb: '4 hoppere · 2 omganger' },
+    fmtRuns: { en: (n) => (n === 1 ? 'One run' : `${n} runs`), nb: (n) => (n === 1 ? 'Én omgang' : `${n} omganger`) },
     singles: { en: 'Single events', nb: 'Enkeltøvelser' },
     noMedalShort: { en: 'no medal', nb: 'ingen medalje' },
     // the closing ceremony for a jumper with every gold
     grand: {
-      en: (n) => [`${n} enters the stadium. Its flag bearer has won every gold there was to win.`, 'Oslo 1952 and Lillehammer 1994: four events, four golds.'],
-      nb: (n) => [`${n} kommer inn på stadion. Flaggbæreren har vunnet alle gullene som var å vinne.`, 'Oslo 1952 og Lillehammer 1994: fire øvelser, fire gull.'],
+      en: (n, k) => [`${n} enters the stadium. Its flag bearer has won every gold there was to win.`, `Oslo 1952 and Lillehammer 1994: ${k} events, ${k} golds.`],
+      nb: (n, k) => [`${n} kommer inn på stadion. Flaggbæreren har vunnet alle gullene som var å vinne.`, `Oslo 1952 og Lillehammer 1994: ${k} øvelser, ${k} gull.`],
     },
     grandOut: { en: 'The Olympic flame is put out. Thank you for the Games.', nb: 'Den olympiske ilden slukkes. Takk for lekene.' },
     closing: {
-      en: (city, era) => `The Games of ${city} ${era} are over. Thank you for the jumps.`,
-      nb: (city, era) => `Lekene i ${city} ${era} er over. Takk for hoppene.`,
+      en: (city, era) => `The Games of ${city} ${era} are over. Thank you for the Games.`,
+      nb: (city, era) => `Lekene i ${city} ${era} er over. Takk for lekene.`,
     },
   };
+  const WORDS = { en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'], nb: ['null', 'én', 'to', 'tre', 'fire', 'fem', 'seks', 'sju', 'åtte'] };
+  /** a small count in words: 'six', 'seks' */
+  const words = (n) => (vgp.lang() === 'nb' ? WORDS.nb : WORDS.en)[n] ?? String(n);
   const t = (x, ...args) => {
     const v = vgp.t(x);
     return typeof v === 'function' ? v(...args) : v;
@@ -237,7 +307,26 @@
   const saved = vgp.store.get(KEY, { nation: 'NOR', medals: {}, played: {}, sweep: false, grand: false, run: null });
   // every event in the order of the Games: what a run goes through
   const ORDER = GAMES.flatMap((g) => g.events.map((ev) => ({ g, ev })));
-  const save = () => vgp.store.set(KEY, saved);
+  // A run keeps its medals by event id: { nation, medals: { [id]: medal } }; the next event is the first in ORDER
+  // without one. Runs were once kept by place in a shorter ORDER (an array, and `at`): those are read in the old order.
+  {
+    const OLD = ['oslo52-k72', 'lh94-k90', 'lh94-k120', 'lh94-team', 'lh94-gs', 'lh94-sl'];
+    const r = saved.run;
+    if (r && Array.isArray(r.medals)) {
+      const medals = {};
+      for (let i = 0; i < Math.min(r.at || 0, OLD.length); i++) medals[OLD[i]] = r.medals[i] ?? -1;
+      saved.run = { nation: r.nation, medals };
+    }
+  }
+  /** Where a run stands: the index in ORDER of its next event (ORDER.length when every event is done). */
+  const runAt = (run) => {
+    const i = ORDER.findIndex((o) => !(o.ev.id in run.medals));
+    return i < 0 ? ORDER.length : i;
+  };
+  const save = () => {
+    vgp.store.set(KEY, saved);
+    vgp.emit('olympics'); // the main menu shows where the Games stand
+  };
 
   // ---------- small helpers ----------
   const round1 = (v) => Math.round(v * 10) / 10;
@@ -309,7 +398,7 @@
       let first = null;
       for (const b of buttons) {
         const btn = el('button', `mb-btn ${b.kind || ''}`, el('span', '', b.label), { type: 'button' });
-        btn.addEventListener('click', () => b.fn(self));
+        btn.addEventListener('click', () => b.fn(self, btn));
         foot.append(btn);
         if (!first && !b.kind) first = btn;
       }
@@ -330,7 +419,7 @@
       const body = el('tbody');
       rows.forEach((r, i) => {
         body.append(
-          el('tr', `${r.me ? 'me' : ''}${r.faded ? ' faded' : ''}`, [
+          el('tr', `${r.me ? 'me' : ''}${r.faded ? ' faded' : ''}${r.fresh ? ' fresh' : ''}`, [
             el('td', 'pl mb-num', String(r.place)),
             el('td', 'nm', [flagCell(r.nation, era), el('span', '', r.name), el('small', '', r.nation)]),
             ...r.cells.map((c, k) => el('td', `n mb-num${k === r.cells.length - 1 ? ' tot' : ''}`, c)),
@@ -346,6 +435,141 @@
     }
     const note = (text, className = '') => el('p', `vgp-oly-note ${className}`, text);
 
+    // ---------- the live board: the rest of the field, one at a time ----------
+    /**
+     * The player has had his attempt; the others have theirs one by one. Nothing scrolls: a card for the one who has
+     * just gone, a plate with where the player stands, and a short board (the top three, the rows around the player,
+     * the row on the cut line and the one who has just gone). "Full list" swaps the short board for the whole table.
+     *   count          how many are left
+     *   heads, era     the columns of the board, and the Games' year (for the flags)
+     *   cut            how many places count (the cut line is drawn under that place; 0: none)
+     *   rule           the rule in plain words, under the player's standing
+     *   nowLabel       what the one who has just gone did ("Jumped", "Skied")
+     *   next(i)        the i-th of them has his attempt now: returns { ref, nation, name, result }
+     *   rows()         the standings as they are now: [{ ref, place, nation, name, cells, me, faded }]
+     *   status(left)   { text, cls }: the player's standing in words (the leader's chair)
+     *   done()         all have had theirs: what comes next
+     * Esc or the button runs through what is left at once.
+     */
+    function live({ title, sub, count, heads, era, cut = 0, rule = '', nowLabel, next, rows, status, done }) {
+      if (count <= 0) return done();
+      const nowCard = el('div', 'vgp-live-now');
+      const plate = el('div', 'vgp-live-chair');
+      const holder = el('div', 'vgp-live-board');
+      let i = 0, timer = 0, over = false, full = false, lastPlace = null, said = null;
+      const row = (r, fresh, moved) =>
+        el('tr', `${r.me ? 'me' : ''}${r.faded ? ' faded' : ''}${fresh ? ' fresh' : ''}`, [
+          el('td', 'pl mb-num', String(r.place)),
+          el('td', 'nm', [
+            flagCell(r.nation, era),
+            el('span', '', r.name),
+            el('small', '', r.nation),
+            fresh ? el('i', 'tag', t(T.liveNew)) : null,
+            moved ? el('i', `tag move ${moved > 0 ? 'down' : 'up'}`, `${moved > 0 ? '▼' : '▲'} ${Math.abs(moved)}`) : null,
+          ]),
+          ...r.cells.map((c, k) => el('td', `n mb-num${k === r.cells.length - 1 ? ' tot' : ''}`, c)),
+        ]);
+      const draw = () => {
+        const list = rows();
+        const at = list.findIndex((r) => r.me);
+        const mine = list[at];
+        const freshAt = said ? list.findIndex((r) => r.ref === said.ref) : -1;
+        const left = count - i;
+        // the plate: the place, what it means, the rule
+        const st = status(left) || {};
+        const place = mine && typeof mine.place === 'number' ? mine.place : null;
+        const moved = place != null && lastPlace != null ? place - lastPlace : 0;
+        if (place != null) lastPlace = place;
+        plate.className = `vgp-live-chair ${st.cls || ''}`;
+        plate.replaceChildren(
+          el('div', 'pl', [el('b', 'mb-num', place != null ? `${place}.` : '–'), el('small', '', t(T.livePlace))]),
+          el('div', 'txt', [el('b', '', st.text || ''), el('small', '', [rule, left > 0 ? t(T.liveLeft, left) : t(T.liveAll)].filter(Boolean).join(' · '))]),
+        );
+        // the card: who has just gone, and where that put him
+        if (said) {
+          const f = list[freshAt];
+          const ahead = f && mine && freshAt < at;
+          nowCard.replaceChildren(
+            el('small', 'lbl', `${nowLabel || t(T.liveNow)} · ${t(T.liveOf, i, count)}`),
+            el('div', 'who', [flagCell(said.nation, era), el('b', '', said.name), el('span', 'res mb-num', said.result)]),
+            f ? el('span', `to ${ahead ? 'bad' : 'good'}`, `→ ${typeof f.place === 'number' ? t(T.chairPlace, f.place) : f.place}${mine && !mine.faded ? ` · ${t(ahead ? T.liveAhead : T.liveBehind)}` : ''}`) : null,
+          );
+        } else nowCard.replaceChildren(el('small', 'lbl', t(T.liveWait, count)));
+        nowCard.classList.remove('tick');
+        void nowCard.offsetWidth;
+        if (said) nowCard.classList.add('tick');
+        // the board
+        const body = el('tbody');
+        let show;
+        if (full) show = list.map((_, k) => k);
+        else {
+          const want = new Set([0, 1, 2]);
+          if (at >= 0) for (const k of [at - 1, at, at + 1]) want.add(k);
+          if (cut && list.length > cut) want.add(cut - 1).add(cut);
+          if (freshAt >= 0) want.add(freshAt);
+          show = [...want].filter((k) => k >= 0 && k < list.length).sort((x, y) => x - y);
+        }
+        const cols = 2 + (list[0]?.cells.length || 0);
+        show.forEach((k, n) => {
+          if (n && k !== show[n - 1] + 1) body.append(el('tr', 'gap', el('td', '', '···', { colspan: String(cols) })));
+          body.append(row(list[k], k === freshAt, list[k].me ? moved : 0));
+          if (cut && k === cut - 1 && list.length > cut) body.append(el('tr', 'cut', el('td', '', rule, { colspan: String(cols) })));
+        });
+        const head = el('thead', '', el('tr', '', [el('th', '', '#'), el('th', '', ''), ...heads.map((h) => el('th', 'n', h))]));
+        holder.className = `vgp-live-board vgp-oly-table${full ? ' full' : ''}`;
+        holder.replaceChildren(el('table', '', [head, body]));
+        if (full) holder.querySelector('tr.me')?.scrollIntoView({ block: 'center' });
+      };
+      const end = (wait) => {
+        if (over) return;
+        over = true;
+        clearTimeout(timer);
+        setTimeout(() => panelNow === p && done(), wait);
+      };
+      const per = Math.max(260, Math.min(900, 14000 / count));
+      const step = () => {
+        if (over || panelNow !== p) return;
+        said = next(i++);
+        draw();
+        if (i >= count) return end(1800);
+        // the last three take their time
+        timer = setTimeout(step, count - i <= 3 ? Math.max(per, 1200) : per);
+      };
+      const rush = () => {
+        if (over) return;
+        while (i < count) said = next(i++);
+        draw();
+        end(900);
+      };
+      const toggle = (self, btn) => {
+        full = !full;
+        if (btn) btn.querySelector('span').textContent = t(full ? T.liveShort : T.liveFull);
+        draw();
+      };
+      const p = panel({
+        title,
+        sub,
+        className: 'vgp-oly-live',
+        body: [el('div', 'vgp-live-top', [plate, nowCard]), holder],
+        buttons: [
+          { label: t(T.ff), fn: rush },
+          { label: t(T.liveFull), kind: 'ghost', fn: toggle },
+        ],
+        onEsc: rush,
+      });
+      draw();
+      timer = setTimeout(step, 1000);
+    }
+    /** The leader's chair: what `place` means with `left` still to come, when the best `limit` count (3: the medals). */
+    function chairText(place, left, limit) {
+      const medals = limit === 3;
+      if (place > limit) return { text: t(medals ? T.chairOff : T.chairBelow), cls: 'bad' };
+      if (left > 0 && place + left <= limit) return { text: (!medals && place === 1 ? `${t(T.chairLead)} · ` : '') + t(medals ? T.chairSafeMedal : T.chairSafeCut), cls: 'good safe' };
+      if (medals && place === 1 && left === 0) return { text: t(T.chairSafeGold), cls: 'good safe' };
+      if (place === 1) return { text: t(T.chairLead), cls: 'good' };
+      return { text: t(medals ? T.chairMedal : T.chairIn), cls: medals ? 'good' : '' };
+    }
+
     // ---------- starting and ending an event ----------
     let savedCfg = null;
     let bestsBefore = null;
@@ -355,6 +579,13 @@
       state = { games, ev, nation: nationCode, era: games.era, jumping: false, last: null, inRun };
       saved.nation = nationCode;
       save();
+      if (ev.kind === 'alp') {
+        // an alpine event: no hill, no venue, no scoring of jumps. alpine-event.js runs it, with its own opening
+        ui()?.classList.add('vgp-oly');
+        if (vgp.alpineEvent) vgp.alpineEvent.start(state);
+        else abandon(false);
+        return;
+      }
       vgp.hills?.set(ev.hill);
       vgp.venue?.enter({ id: games.id, era: games.era, city: games.city, hill: ev.hill });
       if (scoringCfg) {
@@ -394,6 +625,7 @@
     }
 
     function restoreGame() {
+      vgp.alpine?.leave();
       if (scoringCfg && savedCfg) Object.assign(scoringCfg, savedCfg);
       savedCfg = null;
       ui()?.classList.remove('vgp-oly');
@@ -403,6 +635,7 @@
 
     function abandon(tell) {
       if (!state) return;
+      hideTarget();
       state = null;
       panelNow?.close();
       restoreGame();
@@ -432,13 +665,39 @@
       } catch {
         bestsBefore = null;
       }
+      showTarget();
       game.game.startJump();
+    }
+
+    // ---------- what it takes: the distance that gives the lead, on the picture during the jump ----------
+    let targetEl = null;
+    function hideTarget() {
+      targetEl?.remove();
+      targetEl = null;
+      if (state) state.need = null;
+    }
+    function showTarget() {
+      hideTarget();
+      if (!state || state.ev.kind !== 'ind') return;
+      const stage = STAGES[state.stage];
+      const at = state.order.findIndex((j) => j.me);
+      const done = state.order.slice(0, at).filter((j) => j.res[stage]);
+      if (!done.length) return;
+      const lead = Math.max(...done.map(metric(stage)));
+      const mine = stage === 'r2' ? state.order[at].res.r1.pts : 0;
+      const need = round1(lead - mine + 0.1);
+      state.need = need;
+      // with ordinary style marks (three times 18) and no wind
+      const metres = half(state.ev.K + (need - 60 - 54) / state.ev.ppm);
+      targetEl = el('div', 'vgp-oly-target mb-plate', [el('small', '', t(T.target)), el('b', 'mb-num', `≈ ${fmt(metres)} m`), el('span', 'mb-num', `${fmt(need)} p`)]);
+      ui()?.append(targetEl);
     }
 
     /** From the scorecard back to the board. */
     function afterJump() {
       if (!state?.jumping || !state.last) return;
       state.jumping = false;
+      hideTarget();
       expectMenu = true;
       game.game.toMenu();
       expectMenu = false;
@@ -495,9 +754,27 @@
       const stage = STAGES[state.stage];
       const me = state.order.find((j) => j.me);
       me.res[stage] = state.last;
-      for (const j of state.order) if (!j.res[stage]) j.res[stage] = simulate(j.skill, state.ev);
-      if (stage === 'r2') return finishIndividual();
-      showStageAfter();
+      // the rest jump one at a time, in start order: in the rounds after the qualification the best come last
+      const pending = state.order.filter((j) => !j.res[stage]);
+      const cut = stage === 'qual' ? QUALIFY : stage === 'r1' ? FINAL : 3;
+      const now = () => ranked(state.order.filter((j) => j.res[stage]), stage);
+      live({
+        title: t(T.stage[stage]),
+        sub: `${state.games.city} ${state.era} · ${t(state.ev.name)}`,
+        count: pending.length,
+        heads: heads(stage),
+        era: state.era,
+        cut: stage === 'r2' ? 0 : cut,
+        rule: t(stage === 'qual' ? T.cutQ : stage === 'r1' ? T.cutF : T.ruleMedals),
+        next(i) {
+          const j = pending[i];
+          j.res[stage] = simulate(j.skill, state.ev);
+          return { ref: j, nation: j.nation, name: j.name, result: `${fmt(j.res[stage].d)} m · ${fmt(j.res[stage].pts)} p` };
+        },
+        rows: () => now().map((j, i) => ({ ref: j, place: i + 1, nation: j.nation, name: j.name, me: j.me, cells: cells(stage)(j) })),
+        status: (left) => chairText(now().indexOf(me) + 1, left, cut),
+        done: () => (stage === 'r2' ? finishIndividual() : showStageAfter()),
+      });
     }
 
     function showStageAfter() {
@@ -579,7 +856,36 @@
 
     function teamAfter() {
       const { round, group } = state;
-      for (const tm of state.alive) tm.jumps[round][group] = tm.me ? state.last : simulate(tm.members[group].skill, state.ev);
+      const own = state.alive.find((tm) => tm.me);
+      own.jumps[round][group] = state.last;
+      // the other nations' jumpers of this group, the one lying last first
+      const pending = teamRanked(state.alive.filter((tm) => !tm.me)).reverse();
+      const out = teamRanked(state.teams.filter((tm) => !state.alive.includes(tm)));
+      const teamCut = round === 0 ? TEAM_FINAL : 0;
+      live({
+        title: t(T.stage[round ? 't2' : 't1']),
+        sub: `${state.games.city} ${state.era} · ${t(state.ev.name)}`,
+        count: pending.length,
+        heads: teamHeads(),
+        era: state.era,
+        cut: teamCut,
+        rule: t(round === 0 ? T.cutT : T.ruleMedals),
+        next(i) {
+          const tm = pending[i];
+          const j = (tm.jumps[round][group] = simulate(tm.members[group].skill, state.ev));
+          return { ref: tm, nation: tm.nation, name: tm.members[group].name, result: `${fmt(j.d)} m · ${fmt(j.pts)} p` };
+        },
+        rows: () => {
+          const list = teamRanked(state.alive);
+          return teamRows(list, out).map((r, i) => ({ ...r, ref: i < list.length ? list[i] : out[i - list.length] }));
+        },
+        status: (left) => (left > 0 ? { text: t(T.teamLeft, left) } : chairText(teamRanked(state.alive).indexOf(own) + 1, 0, teamCut || 3)),
+        done: teamAfterAll,
+      });
+    }
+
+    function teamAfterAll() {
+      const { round } = state;
       state.group++;
       if (state.group < 4) return teamBefore();
       const list = teamRanked(state.alive);
@@ -629,25 +935,28 @@
     }
 
     // ---------- the end of an event: the result, the medals, the ceremony ----------
-    function finish({ place, points, podium, board }) {
+    function finish({ place, points, time, podium, board, headline: said }) {
       const { ev, games, nation, era } = state;
-      const medal = place <= 3 ? place - 1 : -1;
+      const medal = place >= 1 && place <= 3 ? place - 1 : -1;
       saved.played[ev.id] = true;
       const had = saved.medals[ev.id];
       const newGold = medal === 0 && had?.medal !== 0;
-      if (medal >= 0 && (!had || medal < had.medal || (medal === had.medal && medal === 0))) saved.medals[ev.id] = { medal, nation, points, at: Date.now() };
+      if (medal >= 0 && (!had || medal < had.medal || (medal === had.medal && medal === 0))) saved.medals[ev.id] = { medal, nation, points, ...(time != null ? { time } : {}), at: Date.now() };
       // all three golds at Lillehammer
-      const lh = GAMES[1].events.map((e) => saved.medals[e.id]);
-      const sweep = games.id === 'lh94' && medal === 0 && lh.every((m) => m?.medal === 0) && (newGold || !saved.sweep);
+      const lh = GAMES[1].events.filter((e) => e.sport === 'jump').map((e) => saved.medals[e.id]); // a ski-jumping prize
+      const sweep = games.id === 'lh94' && ev.sport === 'jump' && medal === 0 && lh.every((m) => m?.medal === 0) && (newGold || !saved.sweep);
       if (sweep) saved.sweep = true;
       // a run moves on to its next event
       const run = state.inRun ? saved.run : null;
       if (run) {
-        run.medals[run.at] = medal;
-        run.at += 1;
+        run.medals[ev.id] = medal;
+        // the placing and the result, for the programme
+        (run.results ||= {})[ev.id] = { place: place >= 1 ? place : 0, points: time == null ? points : null, time: time ?? null };
+        // who took the medals, for the medal table between the events
+        (run.podiums ||= {})[ev.id] = (podium || []).slice(0, 3).map((x) => x.nation);
       }
       // every gold there is, at both Games, in one run
-      const grand = !!run && run.at >= ORDER.length && ORDER.every((o, i) => run.medals[i] === 0);
+      const grand = !!run && runAt(run) >= ORDER.length && ORDER.every((o) => run.medals[o.ev.id] === 0);
       if (grand) saved.grand = true;
       save();
 
@@ -655,11 +964,12 @@
       a?.award('olympian');
       if (medal >= 0) a?.award('olympic-medal');
       if (medal === 0) a?.award('olympic-gold');
-      if (medal === 0 && !state.calm) a?.award('darlig-vaer'); // every one of the event's jumps in heavy wind
+      if (medal === 0 && ev.sport === 'jump' && !state.calm) a?.award('darlig-vaer'); // every one of the event's jumps in heavy wind
       // Oslo's gold and then Lillehammer's first, for Norway, in one run and one sitting: both kings met
-      if (ev.id === ORDER[0].ev.id) osloGoldNow = !!run && nation === 'NOR' && medal === 0;
-      else {
-        if (ev.id === ORDER[1].ev.id && run && osloGoldNow && nation === 'NOR' && medal === 0) a?.award('for-vart-fedreland');
+      // (Oslo's alpine events, which come between the two, do not break it)
+      if (ev.id === 'oslo52-k72') osloGoldNow = !!run && nation === 'NOR' && medal === 0;
+      else if (!(games.id === 'oslo52' && ev.sport === 'alpine')) {
+        if (ev.id === 'lh94-k90' && run && osloGoldNow && nation === 'NOR' && medal === 0) a?.award('for-vart-fedreland');
         osloGoldNow = false;
       }
       if (medal >= 0 && ev.kind === 'team') a?.award('team-medal');
@@ -669,18 +979,28 @@
       // in a run the flame goes out after the last event of each Games; alone, the first time all of them are done
       // the ceremonies belong to a run: there the flame goes out after the last event of each Games
       const close = !!run && games.events[games.events.length - 1] === ev;
-      const headline = medal >= 0 ? t(T.won, t(T.medal[medal])) : t(T.place, place);
+      const headline = said || (medal >= 0 ? t(T.won, t(T.medal[medal])) : place >= 1 ? t(T.place, place) : t(T.unplaced));
+      // the ceremonies take place at the jumping hill: after an alpine event, it is dressed as a jumping event would have it
+      const dressHill = () => {
+        if (ev.kind !== 'alp') return;
+        vgp.alpine?.leave();
+        const main = games.events.find((e) => e.sport === 'jump' && e.hill === 'k120') || games.events.find((e) => e.sport === 'jump');
+        if (!main) return;
+        vgp.hills?.set(main.hill);
+        vgp.venue?.enter({ id: games.id, era: games.era, city: games.city, hill: main.hill });
+      };
 
       const end = async () => {
         panelNow?.close();
+        if (run && (medal >= 0 || grand || close)) dressHill();
         if (run && medal >= 0) await vgp.venue?.ceremony(ceremonyFor({ medal, podium, sweep, lh }));
-        if (grand && state) await vgp.venue?.grandClosing({ nation, lines: t(T.grand, vgp.nations.name(nation, era)), out: t(T.grandOut) });
+        if (grand && state) await vgp.venue?.grandClosing({ nation, lines: t(T.grand, vgp.nations.name(nation, era), words(ORDER.length)), out: t(T.grandOut) });
         else if (close && state) await vgp.venue?.closing(t(T.closing, games.city, era));
         if (!state) return;
         state = null;
         restoreGame();
         if (run) between();
-        else hub();
+        else home(false);
       };
       panel({
         title: t(T.final),
@@ -700,7 +1020,7 @@
       if (medal === 0) {
         presenter = era === 1952 ? 'haakon' : 'harald';
         who = king;
-        lines = t(T.kingGold[era]);
+        lines = t((ev.sport === 'alpine' ? T.kingGoldAlpine : T.kingGold)[era]);
         if (sweep) {
           const nations = new Set(lh.map((m) => m.nation));
           if (nations.size === 1 && nations.has('UKR')) {
@@ -728,47 +1048,133 @@
     const eventName = (o) => `${o.g.city} ${o.g.era} · ${t(o.ev.name)}`;
     /** The run so far, one line an event. */
     function runRows(run) {
+      const at = runAt(run);
       return el('div', 'vgp-oly-run-rows', ORDER.map((o, i) => {
-        const m = run.medals[i];
-        const what = i >= run.at ? null : m >= 0 ? [dot(m), el('small', '', t(T.medal[m]))] : [el('small', 'none', t(T.noMedalShort))];
-        return el('div', `row${i === run.at ? ' next' : ''}${i < run.at ? ' done' : ''}`, [el('span', '', eventName(o)), el('span', 'got', what || [])]);
+        const m = run.medals[o.ev.id];
+        const done = o.ev.id in run.medals;
+        const what = !done ? null : m >= 0 ? [dot(m), el('small', '', t(T.medal[m]))] : [el('small', 'none', t(T.noMedalShort))];
+        return el('div', `row${i === at ? ' next' : ''}${done ? ' done' : ''}`, [el('span', '', eventName(o)), el('span', 'got', what || [])]);
       }));
     }
-    const startRun = () => pickNation(ORDER[0].g, ORDER[0].ev, saved.nation, true);
-    const goOn = () => begin(ORDER[saved.run.at].g, ORDER[saved.run.at].ev, saved.run.nation, true);
+    const startRun = () => pickNation(ORDER[0].g, ORDER[0].ev, null, true);
+    const goOn = () => {
+      const o = ORDER[runAt(saved.run)];
+      begin(o.g, o.ev, saved.run.nation, true);
+    };
 
-    /** Between two events of a run, and after the last. */
+    const venueOf = (o) => (o.ev.sport === 'alpine' ? t(globalThis.AlpineCourse?.VENUES?.[o.ev.venue]?.name || '') : t(o.g.hill));
+    const formatOf = (ev) => (ev.kind === 'team' ? t(T.fmtTeam) : ev.kind === 'alp' ? t(T.fmtRuns, ev.runs) : t(T.fmtInd));
+    /** The medal table of a run so far: [{ nation, count: [gold, silver, bronze], rank }], best first. */
+    function medalTable(run) {
+      const by = new Map();
+      for (const o of ORDER) (run.podiums?.[o.ev.id] || []).forEach((nation, k) => {
+        if (!by.has(nation)) by.set(nation, { nation, count: [0, 0, 0] });
+        by.get(nation).count[k]++;
+      });
+      const list = [...by.values()].sort((a, b) => b.count[0] - a.count[0] || b.count[1] - a.count[1] || b.count[2] - a.count[2] || a.nation.localeCompare(b.nation));
+      list.forEach((r, i) => {
+        const up = list[i - 1];
+        r.rank = up && up.count.join() === r.count.join() ? up.rank : i + 1;
+      });
+      return list;
+    }
+
+    /** Between two events of a run, and after the last: what just happened, the medal table, what comes next. */
     function between() {
       const run = saved.run;
-      if (!run) return hub();
-      if (run.at >= ORDER.length) {
+      if (!run) return home(true);
+      const at = runAt(run);
+      const over = at >= ORDER.length;
+      const last = ORDER[at - 1];
+      const next = ORDER[at];
+      const era = (next || last || ORDER[0]).g.era;
+      const card = (cls, kicker, body) => el('section', `vgp-btw-card ${cls}`, [el('small', 'kicker', kicker), ...body]);
+
+      // what just happened
+      let doneCard = null;
+      if (last) {
+        const m = run.medals[last.ev.id];
+        const res = run.results?.[last.ev.id];
+        const score = res ? (res.time != null ? vgp.alpine?.fmt(res.time, last.g.era < 1960) : res.points != null ? `${fmt(res.points)} p` : '') : '';
+        doneCard = card(`done${m >= 0 ? ` m${m}` : ''}`, t(T.btwDone), [
+          el('b', 'name', t(last.ev.name)),
+          el('span', 'where', `${last.g.city} ${last.g.era} · ${venueOf(last)}`),
+          el('div', 'res', [
+            m >= 0 ? dot(m) : null,
+            el('b', 'mb-num', res?.place ? `${res.place}.` : '–'),
+            el('div', '', [el('span', '', res?.place ? (m >= 0 ? t(T.medal[m]) : t(T.livePlace)) : t(T.btwNoResult)), score ? el('small', 'mb-num', score) : null]),
+          ]),
+        ]);
+      }
+
+      // the medal table: the best six, and the player's nation wherever it stands
+      const all = medalTable(run);
+      const top = all.slice(0, 6);
+      const mine = all.find((r) => r.nation === run.nation) || { nation: run.nation, count: [0, 0, 0], rank: '–' };
+      if (!top.includes(mine)) top.splice(Math.min(top.length, 5), top.length, mine);
+      const tableCard = card('table', t(T.btwTable), [
+        all.length
+          ? el('table', '', [
+              el('thead', '', el('tr', '', [el('th', '', '#'), el('th', '', ''), ...[0, 1, 2].map((k) => el('th', 'n', dot(k)))])),
+              el('tbody', '', top.map((r) => el('tr', r.nation === run.nation ? 'me' : '', [
+                el('td', 'pl mb-num', String(r.rank)),
+                el('td', 'nm', [flagCell(r.nation, era), el('span', '', vgp.nations.name(r.nation, era))]),
+                ...r.count.map((n) => el('td', 'n mb-num', n ? String(n) : '·')),
+              ]))),
+            ])
+          : el('p', 'empty', t(T.btwEmpty)),
+      ]);
+
+      // what comes next (or, after the last event, the player's own tally)
+      const myCount = [0, 1, 2].map((k) => ORDER.filter((o) => run.medals[o.ev.id] === k).length);
+      const tally = el('div', 'tally', myCount.flatMap((n, k) => [dot(k), el('b', 'mb-num', String(n))]));
+      const newGames = next && last && next.g !== last.g;
+      const nextCard = next
+        ? card(`next${newGames ? ' new' : ''}`, `${t(T.btwNext)} · ${t(T.btwNo, at + 1, ORDER.length)}`, [
+            newGames ? el('span', 'jump', `${t(T.btwNewGames, next.g.era - last.g.era)} · ${next.g.city} ${next.g.era}`) : null,
+            el('b', 'name', t(next.ev.name)),
+            el('span', 'where', `${next.g.city} ${next.g.era} · ${venueOf(next)}`),
+            el('span', 'fmt', formatOf(next.ev)),
+            tally,
+          ])
+        : card('next over', t(T.btwYours), [el('b', 'name', vgp.nations.name(run.nation, era)), el('span', 'where', t(T.btwAllDone, ORDER.length)), tally]);
+
+      // the programme as a strip: one pip an event
+      const strip = el('div', 'vgp-btw-strip', ORDER.map((o, i) => {
+        const m = run.medals[o.ev.id];
+        const done = o.ev.id in run.medals;
+        return el('i', `${done ? `done${m >= 0 ? ` m${m}` : ''}` : i === at ? 'now' : ''}${i && o.g !== ORDER[i - 1].g ? ' gap' : ''}`, String(i + 1), { title: eventName(o) });
+      }));
+
+      if (over) {
         saved.run = null;
         save();
-        return panel({
-          title: t(T.runOver),
-          sub: vgp.nations.name(run.nation, 1994),
-          className: 'vgp-oly-hub',
-          body: [runRows(run)],
-          buttons: [{ label: t(T.finish), fn: hub }],
-          onEsc: hub,
-        });
       }
       panel({
-        title: t(T.runOn),
-        sub: t(T.runNext, eventName(ORDER[run.at])),
-        className: 'vgp-oly-hub',
-        body: [runRows(run)],
-        buttons: [
-          { label: t(T.runGo), fn: goOn },
-          { label: t(T.runPause), kind: 'ghost', fn: hub },
-        ],
-        onEsc: hub,
+        title: t(over ? T.runOver : T.runOn),
+        sub: vgp.nations.name(run.nation, era),
+        className: 'vgp-oly-hub vgp-oly-between',
+        body: [el('div', 'vgp-btw', [doneCard, tableCard, nextCard]), strip],
+        buttons: over
+          ? [{ label: t(T.finish), fn: () => home(true) }]
+          : [
+              { label: t(T.runGo), fn: goOn },
+              { label: t(T.runPause), kind: 'ghost', fn: () => home(true) },
+            ],
+        onEsc: () => home(true),
       });
     }
 
+    /** Back to the main menu (after the Games) or to the practice screen (after an event on its own). */
+    function home(forRun) {
+      panelNow?.close();
+      if (!forRun) vgp.menu?.practice?.();
+    }
+
+    /** The programme: where the Games stand, event by event. */
     function hub() {
       // the run: start it, or go on where it stands
-      const run = saved.run && saved.run.at < ORDER.length ? saved.run : null;
+      const run = saved.run && runAt(saved.run) < ORDER.length ? saved.run : null;
       const go = el('button', 'mb-btn', el('span', '', run ? t(T.runGo) : t(T.runStart)), { type: 'button' });
       go.addEventListener('click', run ? goOn : startRun);
       const again = run ? el('button', 'mb-btn ghost', el('span', '', t(T.runAgain)), { type: 'button' }) : null;
@@ -778,81 +1184,81 @@
         startRun();
       });
       const runCard = el('section', 'vgp-oly-run', [
-        el('div', 'top', [el('b', '', t(T.run)), el('span', '', run ? `${vgp.nations.name(run.nation, 1994)} · ${t(T.runNext, eventName(ORDER[run.at]))}` : t(T.runText))]),
+        el('div', 'top', [el('b', '', t(T.run)), el('span', '', run ? `${vgp.nations.name(run.nation, 1994)} · ${t(T.runNext, eventName(ORDER[runAt(run)]))}` : t(T.runText, words(ORDER.length)))]),
         run ? runRows(run) : null,
         el('div', 'go', [go, again]),
       ]);
-      const cards = GAMES.map((g) => {
-        const rows = g.events.map((ev) => {
-          const m = saved.medals[ev.id];
-          const b = el('button', 'mb-btn sec vgp-oly-event', [
-            el('span', 'nm', t(ev.name)),
-            m ? el('span', 'got', [dot(m.medal), el('small', '', `${t(T.medal[m.medal])} · ${m.nation}`)]) : el('small', 'none', t(T.noMedal)),
-          ], { type: 'button' });
-          b.addEventListener('click', () => pickNation(g, ev));
-          return b;
-        });
-        const badge = document.createElement('canvas');
-        badge.width = 220;
-        badge.height = 110;
-        const c = badge.getContext('2d');
-        c.fillStyle = '#fff';
-        c.fillRect(0, 0, 220, 110);
-        vgp.venue?.paintRings?.(c, 110, 44, 19);
-        return el('section', `vgp-oly-games era${g.era}`, [el('div', 'top', [badge, el('div', '', [el('b', '', `${g.city} ${g.era}`), el('span', '', t(g.hill))])]), ...rows]);
-      });
       const count = [0, 1, 2].map((k) => Object.values(saved.medals).filter((m) => m.medal === k).length);
       const tally = el('p', 'vgp-oly-tally', [el('span', '', `${t(T.medals)}:`), ...count.flatMap((n, k) => [dot(k), el('b', 'mb-num', String(n))])]);
       panel({
         title: t(T.title),
-        sub: t(T.hubSub),
         className: 'vgp-oly-hub',
-        body: [tally, runCard, el('h3', '', t(T.singles)), el('div', 'vgp-oly-cards', cards)],
+        body: [tally, runCard],
         buttons: [{ label: t(T.close), kind: 'ghost', fn: (p) => p.close() }],
         onEsc: (p) => p.close(),
       });
     }
 
+    // The nation picker: a list, flag first, and the chosen nation large beside it. For the Games nothing is chosen
+    // until the player picks: there is no default nation.
     function pickNation(g, ev, chosen = saved.nation, forRun = false) {
-      let code = vgp.nations.get(chosen)?.barred ? 'NOR' : chosen;
-      const grid = el('div', 'vgp-oly-nations');
+      let code = chosen && !vgp.nations.get(chosen)?.barred ? chosen : null;
+      const byName = (a, b) => (a.barred ? 1 : 0) - (b.barred ? 1 : 0) || vgp.nations.name(a.code, g.era).localeCompare(vgp.nations.name(b.code, g.era), vgp.lang?.() === 'nb' ? 'nb' : 'en');
+      const nations = [...vgp.nations.list].sort(byName);
+      const pips = (n) => el('span', 'pips', [0, 1, 2, 3, 4].map((i) => el('i', i < Math.round(n.strength * 5) ? 'on' : '')));
+      const list = el('div', 'vgp-oly-nations', '', { role: 'listbox', 'aria-label': t(T.nation) });
+      const chosenBox = el('div', 'vgp-oly-chosen');
+      let startBtn = null;
       const paint = () => {
-        grid.replaceChildren(
-          ...vgp.nations.list.map((n) => {
-            const b = el('button', `vgp-oly-nation${n.code === code ? ' sel' : ''}${n.barred ? ' barred' : ''}`, [vgp.nations.flag(n.code, g.era, 96), el('span', '', vgp.nations.name(n.code, g.era))], {
+        list.replaceChildren(
+          ...nations.map((n) => {
+            const b = el('button', `vgp-oly-nation${n.code === code ? ' sel' : ''}${n.barred ? ' barred' : ''}`, [vgp.nations.flag(n.code, g.era, 96), el('span', 'nm', vgp.nations.name(n.code, g.era)), el('small', '', n.code)], {
               type: 'button',
-              'aria-pressed': String(n.code === code),
+              role: 'option',
+              'aria-selected': String(n.code === code),
             });
             b.addEventListener('click', () => {
               if (n.barred) return statement(g, ev, code, forRun);
               code = n.code;
               paint();
+              list.querySelector('.sel')?.focus({ preventScroll: true });
             });
             return b;
           }),
         );
+        const n = code && vgp.nations.get(code);
+        chosenBox.classList.toggle('none', !n);
+        chosenBox.replaceChildren(
+          ...(n
+            ? [vgp.nations.flag(code, g.era, 320), el('small', 'kicker', t(T.youAre)), el('b', '', vgp.nations.name(code, g.era)), el('div', 'str', [el('small', '', t(T.strength)), pips(n)])]
+            : [el('div', 'noflag', '?'), el('small', 'kicker', t(T.nation)), el('p', '', t(T.pickFirst))]),
+        );
+        if (startBtn) startBtn.disabled = !code;
       };
-      paint();
-      panel({
+      const p = panel({
         title: t(T.nation),
         sub: forRun ? t(T.run) : `${g.city} ${g.era} · ${t(ev.name)}`,
         className: 'vgp-oly-pick',
-        body: [grid],
+        body: [list, chosenBox],
         buttons: [
           {
             label: t(T.start),
             fn: () => {
+              if (!code) return;
               if (forRun) {
-                saved.run = { nation: code, at: 0, medals: [] };
+                saved.run = { nation: code, medals: {} };
                 save();
               }
               begin(g, ev, code, forRun);
             },
           },
-          { label: t(T.back), kind: 'ghost', fn: hub },
+          { label: t(T.back), kind: 'ghost', fn: () => home(forRun) },
         ],
-        onEsc: hub,
+        onEsc: () => home(forRun),
       });
+      startBtn = p.el.querySelector('.vgp-oly-foot .mb-btn:not(.ghost)');
+      paint();
+      list.querySelector('.sel')?.scrollIntoView({ block: 'center' });
     }
 
     function statement(g, ev, chosen, forRun) {
@@ -895,6 +1301,10 @@
       r.olympic = true;
       Object.defineProperty(r, 'rank', { get: () => 0, set() {}, enumerable: true, configurable: true });
       state.last = { d, pts: r.total, fell: r.touchdown?.kind === 'fall' };
+      if (state.need != null) {
+        const by = round1(r.total - state.need + 0.1);
+        vgp.toast(by > 0 ? t(T.targetBy, fmt(by)) : t(T.targetShort, fmt(round1(-by))));
+      }
       state.scoredAt = performance.now();
     };
 
@@ -1006,30 +1416,41 @@
       }
     });
 
-    // ---------- the menu button ----------
-    let tries = 0;
-    const wait = setInterval(() => {
-      const buttons = document.querySelector('.menu-buttons');
-      if (!buttons) {
-        if (++tries > 100) clearInterval(wait);
-        return;
-      }
-      clearInterval(wait);
-      const icon = document.createElement('canvas');
-      icon.width = 132;
-      icon.height = 64;
-      icon.className = 'rings';
-      const c = icon.getContext('2d');
-      c.fillStyle = '#fff';
-      c.fillRect(0, 0, 132, 64);
-      vgp.venue?.paintRings?.(c, 66, 25, 12);
-      const label = el('span', '', t(T.button));
-      const btn = el('button', 'mb-btn sec vgp-oly-btn', [icon, label], { type: 'button' });
-      btn.addEventListener('click', hub);
-      (buttons.querySelector('.menu-row') || buttons.lastChild).before(btn);
-      vgp.on('lang', () => (label.textContent = t(T.button)));
-    }, 100);
-
-    vgp.olympics = { open: hub, get state() { return state; }, games: GAMES };
+    // what an event driver (alpine-event.js) needs to draw boards in the same style and end the same way
+    const kit = { panel, close: () => panelNow?.close(), table, note, live, chairText, between, askQuit, abandon, finish, t, T, words, get state() { return state; } };
+    /** Where the Games stand, for the main menu and the practice screen. */
+    const status = () => {
+      const run = saved.run && runAt(saved.run) < ORDER.length ? saved.run : null;
+      const at = run ? runAt(run) : 0;
+      return {
+        run: !!run,
+        at,
+        total: ORDER.length,
+        nation: run ? run.nation : null, // no nation before the player has picked one for the Games
+        lastNation: saved.nation,
+        next: eventName(ORDER[at]),
+        era: ORDER[at].g.era,
+        runMedals: ORDER.map((o) => (run && o.ev.id in run.medals ? run.medals[o.ev.id] : null)),
+        results: (run && run.results) || {},
+        medals: saved.medals,
+        played: ORDER.filter((o) => saved.played[o.ev.id]).length,
+        count: [0, 1, 2].map((k) => Object.values(saved.medals).filter((m) => m.medal === k).length),
+      };
+    };
+    vgp.olympics = {
+      open: hub,
+      play: () => (status().run ? goOn() : startRun()),
+      single: (g, ev) => pickNation(g, ev),
+      restart: () => {
+        saved.run = null;
+        save();
+        startRun();
+      },
+      status,
+      get state() { return state; },
+      games: GAMES,
+      kit,
+    };
+    vgp.emit('olympics');
   });
 })();

@@ -230,11 +230,12 @@ def ring(y, f, b=None, o=None, i=None, cx=0.0, cz=0.0, p=2.0, pb=None):
     return dict(y=y, f=f, b=b, o=o, i=i, cx=cx, cz=cz, p=p, pb=p if pb is None else pb)
 
 
-def ring_points(r, n, warp=0.0):
-    """`warp` (0 to 0.8) crowds the points towards the front, where a face needs them."""
+def ring_points(r, n, warp=0.0, phase=0.0):
+    """`warp` (0 to 0.8) crowds the points towards the front, where a face needs them. `phase` (radians) turns the
+    points round the ring, so an edge can be put where a stripe needs one."""
     pts = []
     for k in range(n):
-        t = 2 * math.pi * k / n
+        t = 2 * math.pi * k / n + phase
         t -= warp * math.sin(t)
         c, s = math.cos(t), math.sin(t)
         e = 2.0 / (r['p'] if c >= 0 else r['pb'])
@@ -554,3 +555,107 @@ def render(path, target, direction, span, res=(1100, 800), objs=None):
         show_only(objs)
     bpy.ops.render.render(write_still=True)
     return path
+
+
+# ---------- for the alpine models (alpine_*.py) ----------
+# Their faces are coloured in the corners: a `paint` or `second` face carries a shade that the game multiplies onto
+# the team's (or the gate's) colour, a `solid` face carries its own colour.
+
+SHOW = {'paint': '#d7263d', 'second': '#1d3f8f'}  # what the two team colours look like in the check pictures
+
+
+def shade(zone, tone='#ffffff'):
+    """The material of a face in `zone` whose corners carry `tone`: white for the pure team colour, grey to darken
+    it; for `solid` the colour itself."""
+    name = f'{zone}-{tone}'
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    m = material(name, zone, tone)
+    if zone != 'solid':
+        rgb = [a * b for a, b in zip(hex_rgb(SHOW[zone]), hex_rgb(tone))]
+        m.diffuse_color = (*[srgb_to_linear(c) for c in rgb], 1)
+    return m
+
+
+class Kit:
+    """Collects the pieces of one part and joins them into one object."""
+
+    def __init__(self):
+        self.objs = []
+
+    def add(self, obj):
+        self.objs.append(obj)
+        return obj
+
+    def box(self, lo, hi, mat, bevel_width=0.0, segments=1):
+        o = cuboid('box', lo, hi, mat)
+        if bevel_width:
+            bevel(o, bevel_width, segments=segments)
+        return self.add(o)
+
+    def bar(self, a, b, radius, mat, n=8, radius_b=None, caps=True):
+        return self.add(tube_between('bar', a, b, radius, mat, n=n, radius_b=radius_b, caps=caps))
+
+    def built(self, builder, sharp=40.0, fix_normals=True):
+        return self.add(builder.to_object('piece', sharp=sharp, fix_normals=fix_normals))
+
+    def done(self, name, sharp=None):
+        obj = join(self.objs, name) if len(self.objs) > 1 else self.objs[0]
+        obj.name = name
+        obj.data.name = name
+        if sharp is not None:
+            finish(obj, sharp)
+        return obj
+
+
+def count(obj):
+    """How many triangles the export makes of an object."""
+    return len(triangles(obj)[1])
+
+
+def budget_line(parts, budget):
+    """A line for the log: each part's triangles against its budget, and OVER where one is passed."""
+    out = []
+    for name, obj in parts.items():
+        n = count(obj)
+        most = budget.get(name)
+        out.append(f"{name} {n}/{most}{' OVER' if most and n > most else ''}")
+    return 'budget: ' + ', '.join(out)
+
+
+def rotated(p, axis, degrees, about=(0.0, 0.0, 0.0)):
+    """A point turned round an axis ('x', 'y' or 'z') through `about`, right-handed, in the game's frame."""
+    a = math.radians(degrees)
+    c, s = math.cos(a), math.sin(a)
+    x, y, z = (p[k] - about[k] for k in range(3))
+    if axis == 'x':
+        y, z = y * c - z * s, y * s + z * c
+    elif axis == 'y':
+        x, z = x * c + z * s, -x * s + z * c
+    else:
+        x, y = x * c - y * s, x * s + y * c
+    return (x + about[0], y + about[1], z + about[2])
+
+
+def picture(path, objs, direction, width=1200, margin=1.12, show=None):
+    """A check picture that frames `objs` by itself, seen from `direction` (the game's frame). `show`: what is in
+    the picture, where that is more than what it is framed on."""
+    from mathutils import Vector
+    bpy.context.view_layer.update()
+    d = Vector(g2b(direction)).normalized()
+    quat = (-d).to_track_quat('-Z', 'Y')
+    right, up = quat @ Vector((1, 0, 0)), quat @ Vector((0, 1, 0))
+    pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
+    lo = [min(p.dot(a) for p in pts) for a in (right, up, d)]
+    hi = [max(p.dot(a) for p in pts) for a in (right, up, d)]
+    mid = [(a + b) / 2 for a, b in zip(lo, hi)]
+    w = max(hi[0] - lo[0], 1e-3) * margin
+    h = max(hi[1] - lo[1], 1e-3) * margin
+    h = max(h, w / 6)
+    w = max(w, h / 2)
+    res = (width, int(round(width * h / w)))
+    if res[1] > 1400:
+        res = (int(round(width * 1400 / res[1])), 1400)
+    centre = right * mid[0] + up * mid[1] + d * mid[2]
+    return render(path, b2g(centre), direction, max(w, h), res, show or objs)

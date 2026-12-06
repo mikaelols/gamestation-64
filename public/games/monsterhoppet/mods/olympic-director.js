@@ -10,7 +10,8 @@
 //                 the flags from below and a crane shot to end on.
 //
 //   vgp.director.cut(shot)      go to a shot at once (through a short dip to black)
-//                               shot = { from: [x, y, z], to?, look: [x, y, z] or a function, lookTo?, fov?, fovTo?, seconds? }
+//                               shot = { from: [x, y, z], to?, look: [x, y, z] or a function, lookTo?, fov?, fovTo?, seconds?,
+//                                        ground?: (x, z) => height there, clear?: metres kept above it (0.6) }
 //   vgp.director.release()      give the camera back to the game
 //   vgp.director.dress(layer)   add the cinema bars and the dip to black to a layer of captions
 //   vgp.director.sting()        a few drum beats and a rising chord
@@ -51,6 +52,7 @@
       const u = Math.min(1, shot.t / shot.seconds);
       const k = 0.5 * u + 0.5 * u * u * (3 - 2 * u); // a move that starts and ends softly, but never quite stands still
       let pos = mix(shot.from, shot.to || shot.from, k);
+      if (shot.place) pos = shot.place(pos);
       const look = typeof shot.look === 'function' ? shot.look() : mix(shot.look, shot.lookTo || shot.look, k);
       let fov = (shot.fov || 40) + ((shot.fovTo ?? shot.fov ?? 40) - (shot.fov || 40)) * k;
       const canvas = game.renderer.domElement;
@@ -60,6 +62,10 @@
         pos = mix(look, pos, 1.35);
         fov += 12;
       }
+      // never under the snow: the shots are written against the hill's centre line, and the ground beside it (the
+      // hillside, the mound under a tower, a bent piste) can stand higher than that
+      const ground = shot.ground ? shot.ground(pos[0], pos[2]) : vgp.alpine?.active ? null : game.world?.heightAt?.(pos[0], pos[2]);
+      if (Number.isFinite(ground) && pos[1] < ground + (shot.clear ?? 0.6)) pos = [pos[0], ground + (shot.clear ?? 0.6), pos[2]];
       camera.position.set(pos[0], pos[1], pos[2]);
       camera.up.set(0, 1, 0);
       camera.lookAt(target.set(look[0], look[1], look[2]));
@@ -228,7 +234,10 @@
         show('', '', '');
         say(`${o.hill} · K-${Math.round(hill.marks.K)}`);
         const mid = inrun(hill.gateS * 0.55);
-        cut({ from: [mid[0] + 55, mid[1] - 34, 62], to: [mid[0] + 20, mid[1] - 18, 44], look: mid, lookTo: [top[0], top[1] - 6, 0], fov: 52, seconds: 5 });
+        // from the snow beside the take-off, a few metres up, wherever that snow lies on this hill
+        const lip = inrun(0);
+        const at = (dx, z, up) => [lip[0] + dx, (game.world?.heightAt?.(lip[0] + dx, z) ?? G(0)) + up, z];
+        cut({ from: at(38, 40, 8), to: at(20, 28, 5), look: mid, lookTo: [top[0], top[1] - 6, 0], fov: 52, seconds: 5 });
         await wait(4.4);
       }
 

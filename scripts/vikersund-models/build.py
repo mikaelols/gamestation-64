@@ -1,7 +1,9 @@
 # Builds the 3D models of Vikersund GP's ski jumper and writes them where the game loads them from.
 #
 #   "C:\Program Files\Blender Foundation\Blender 4.2\blender.exe" --background --factory-startup ^
-#       --python scripts/vikersund-models/build.py -- [--only skis|jumper|room] [--render <folder>]
+#       --python scripts/vikersund-models/build.py -- [--only <name>] [--render <folder>]
+#
+# `--only` takes skis, jumper, room, alpine-gates, alpine-gear, alpine-skier, alpine-venue or alpine-1952.
 #
 # Writes public/games/monsterhoppet/assets/models/skis.vgm, jumper.vgm and room.vgm (the format is described in
 # vgpm.py, the reader is public/games/monsterhoppet/mods/jumper-models.js). `--render` also saves check pictures of
@@ -11,6 +13,14 @@
 #   body.py   boots, legs, hips, chest, arms with gloves, head with helmet and goggles
 #   room.py   the changing room's furnishing: lockers, bench, shelf and hooks, boot rack, lamp
 #   vgpm.py   the helpers: shapes, the export, the check pictures
+#
+# The alpine events (docs/SLALOM.md, section 7) have their own files, alpine-*.vgm, read by mods/alpine-skier.js and
+# mods/alpine-world.js:
+#   alpine_gates.py   slalom poles and giant slalom gates
+#   alpine_gear.py    the skis of 1994 with their bindings, the pole and its slalom guard
+#   alpine_body.py    the alpine skier, and `meta.rig`: where his joints are
+#   alpine_venue.py   start house, finish, nets, the people and trees beside the course
+#   alpine_1952.py    Oslo 1952: the skier's clothes, wooden skis, bamboo poles, flag gates, a timber hut
 
 import os
 import sys
@@ -60,6 +70,23 @@ def main():
         print('[models]', vgpm.write(os.path.join(OUT, 'room.vgm'), parts, meta=meta, normals=False))
         if shots:
             room.check_pictures(parts, shots)
+
+    # the alpine files: (name, module, has it parts that are drawn unlit?)
+    for name, module in (('alpine-gates', 'alpine_gates'), ('alpine-gear', 'alpine_gear'), ('alpine-skier', 'alpine_body'),
+                         ('alpine-venue', 'alpine_venue'), ('alpine-1952', 'alpine_1952')):
+        if only not in (None, name):
+            continue
+        if not os.path.exists(os.path.join(HERE, module + '.py')):
+            continue
+        mod = __import__(module)
+        built = mod.build()
+        parts, meta = built if isinstance(built, tuple) else (built, None)
+        print('[models]', vgpm.write(os.path.join(OUT, name + '.vgm'), parts, meta=meta))
+        print('[models]', vgpm.budget_line(parts, mod.BUDGET))
+        if shots:
+            mod.check_pictures(parts, shots)
+        for o in parts.values():
+            o.hide_render = True
 
 
 main()

@@ -20,6 +20,12 @@
 //   olympic-venue.js  the Olympic hill (rings, cauldron, flags, the look of the era) and the medal ceremony
 //   olympic-arena.js  what stood round those hills in 1952 and 1994: tower, stands, the second hill of the pair
 //   olympic-director.js the producer: the opening shots of an event, and the camera work of the medal ceremony
+//   alpine-physics.js the alpine skier as a ski on snow: edges, skid, drag, the fixed step (docs/SLALOM.md)
+//   alpine-course.js  the alpine hills, the courses and their gates, the gate rules, the scripted driver
+//   alpine-world.js   the alpine slope on screen: snow, gates, nets, start and finish, spray and tracks
+//   alpine-skier.js   the alpine skier's figure, posed from the simulation
+//   alpine.js         one alpine run: taking over from the jumping game, keys and touch, camera, HUD, sound
+//   alpine-event.js   an alpine event of the Olympic mode: the field, two runs, the boards
 //   olympics.js       the Olympic mode: Oslo 1952 and Lillehammer 1994 as one run, from the menu button to the medals
 //   mods.css          how all of it looks
 //
@@ -244,6 +250,30 @@
   function start(game) {
     vgp.game = game;
 
+    // The game treats a mouse click anywhere as its action key. That is right on the hill (gate, inrun, flight,
+    // outrun) but not on a menu, the scorecard or a button: there a click on the background must do nothing.
+    const input = game.input;
+    if (input && typeof input.registerPress === 'function') {
+      const press = input.registerPress.bind(input);
+      let blocked = false;
+      window.addEventListener(
+        'pointerdown',
+        (ev) => {
+          if (ev.pointerType !== 'mouse') return;
+          const phase = vgp.ui()?.dataset.phase;
+          const onHill = phase === 'gate' || phase === 'inrun' || phase === 'flight' || phase === 'outrun';
+          const onControl = ev.target instanceof Element && ev.target.closest('button, a, input, select, label, .mb-modal, .mb-pause');
+          blocked = !onHill || !!onControl;
+          if (blocked) setTimeout(() => (blocked = false), 0);
+        },
+        true,
+      );
+      input.registerPress = () => {
+        if (!blocked) return press();
+        input.mouseHeld = false;
+      };
+    }
+
     // One call of renderer.render(scene, camera) to the canvas is the game's frame: run our frame hooks just before it.
     const renderer = game.renderer;
     const original = renderer.render.bind(renderer);
@@ -305,13 +335,13 @@
   document.addEventListener('DOMContentLoaded', () => {
     const label = splash()?.querySelector('small');
     if (!label) return;
-    // the game is not up yet: its language is the one kept from last time, or else Norwegian, as the game's own is
-    let nb = true;
+    // the game is not up yet: its language is the one kept from last time, or else English, as the game's own is
+    let nb = false;
     try {
       const kept = JSON.parse(localStorage.getItem('monsterbakken.settings.v1') || '{}').lang;
       if (kept) nb = kept === 'nb';
     } catch {
-      /* Norwegian it is */
+      /* English it is */
     }
     label.textContent = nb ? 'Preparerer bakken' : 'Preparing the hill';
   });
@@ -319,8 +349,7 @@
     const since = performance.now();
     const check = setInterval(() => {
       const whole =
-        document.querySelector('.menu-buttons .vgp-row') &&
-        (!vgp.olympics || document.querySelector('.menu-buttons .vgp-oly-btn')) &&
+        document.querySelector('.vgp-home .vgp-nav') &&
         (!vgp.achievements || vgp.achievements.total() > 0);
       if (whole || performance.now() - since > 1500) {
         clearInterval(check);

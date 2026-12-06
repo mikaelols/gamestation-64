@@ -124,7 +124,9 @@
       const X = (d) => hill.xAtHillDistance(d);
 
       // ---------- what was not there yet ----------
-      const gone = new Set(['banners', 'windNet']); // no advertising round an Olympic hill, and no wind nets
+      // no advertising round an Olympic hill, no wind nets, and no boulders: the game strews them over its own hillside,
+      // where the stands and the arena floor now are
+      const gone = new Set(['banners', 'windNet', 'rocks']);
       if (old) for (const n of ['lamps', 'lampHalos', 'windows', 'structures', 'cars', 'halls', 'streets', 'valleyWindows', 'embankment', 'pierFront', 'plinth', 'windBarrier', 'windBarrierInner', 'buildingWall', 'buildingBack', 'buildingEnds', 'buildingPanels', 'canopy', 'canopyFins', 'roof', 'startWindows', 'timber']) gone.add(n);
       scene.getObjectByName('world')?.traverse((m) => {
         if (!gone.has(m.name) || !m.visible) return;

@@ -167,13 +167,25 @@
     {
       "id": "clean-sweep",
       "title": "Clean Sweep",
-      "text": "Win all three golds at Lillehammer.",
+      "text": "Win all three ski-jumping golds at Lillehammer.",
       "tier": "gold"
     },
     {
       "id": "all-golds",
       "title": "Golden Boy",
       "text": "Win every Olympic gold at Oslo 1952 and Lillehammer 1994 in one run of the Games, and carry your nation's flag at the closing ceremony.",
+      "tier": "gold"
+    },
+    {
+      "id": "alpine-gold",
+      "title": "Through the Gates",
+      "text": "Win an Olympic gold in the slalom or the giant slalom.",
+      "tier": "silver"
+    },
+    {
+      "id": "alpine-double",
+      "title": "Hafjell Double",
+      "text": "Win both alpine golds at Lillehammer: the giant slalom and the slalom.",
       "tier": "gold"
     },
     {
