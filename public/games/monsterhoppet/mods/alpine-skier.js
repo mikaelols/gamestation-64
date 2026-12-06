@@ -73,7 +73,8 @@
     gate: { hipH: 0.76, back: -0.1, pitch: 25, chest: 30, hand: [0.55, 0.25, 0.36], pole: [0.25, -1, 0.05] },
     push: { hipH: 0.72, back: -0.05, pitch: 35, chest: 40, hand: [0.05, -0.05, 0.3], pole: [-0.6, -1, 0.05] },
     run: { hipH: 0.8, back: -0.08, pitch: 22, chest: 28, hand: [0.42, 0.12, 0.33], pole: [-0.8, -0.6, 0.12] },
-    tuck: { hipH: 0.6, back: -0.1, pitch: 45, chest: 45, hand: [0.5, 0.36, 0.15], pole: [-1, 0.15, 0.1] },
+    // (the fists low in front of the chin, the poles back under the arms and past the hips, the tips a little apart)
+    tuck: { hipH: 0.6, back: -0.1, pitch: 45, chest: 45, hand: [0.5, 0.1, 0.2], pole: [-1, 0.04, 0.07] },
     pivot: { hipH: 0.84, back: -0.04, pitch: 12, chest: 15, hand: [0.32, 0.22, 0.5], pole: [-0.3, -1, 0.35] },
     stumble: { hipH: 0.74, back: -0.15, pitch: 10, chest: 0, hand: [0.05, 0.62, 0.6], pole: [0, -0.3, 1] },
     fall: { hipH: 0.32, back: -0.1, pitch: 10, chest: -10, hand: [0.1, 0.55, 0.45], pole: [0.2, 0.3, 1] },
@@ -86,7 +87,7 @@
     // 1952 (section 12.3, item 5): tall, upright, the arms wide and low and the poles trailing; and the arms thrown out
     // in the air
     run52: { hipH: 0.87, back: -0.04, pitch: 12, chest: 14, hand: [0.22, -0.08, 0.56], pole: [-1, -0.5, 0.3] },
-    tuck52: { hipH: 0.74, back: -0.08, pitch: 30, chest: 30, hand: [0.4, 0.05, 0.4], pole: [-1, -0.2, 0.2] },
+    tuck52: { hipH: 0.74, back: -0.08, pitch: 30, chest: 30, hand: [0.4, 0.0, 0.3], pole: [-1, -0.12, 0.1] },
     air52: { hipH: 0.8, back: -0.06, pitch: 16, chest: 10, hand: [0.12, 0.3, 0.78], pole: [-0.5, -0.35, 0.8] },
   };
   const KEYS = ['hipH', 'back', 'pitch', 'chest'];
@@ -407,7 +408,15 @@
         put(parts.foreArm[i], fore);
         // the pole: origin at the fist, its +y along the forearm's +x, its +x along the forearm's −y
         const gp = at(fore, [rig.grip[0], rig.grip[1], side * rig.grip[2]]);
-        const poleF = { p: gp, X: mul(fore.Y, -1), Y: fore.X, Z: fore.Z };
+        let poleF = { p: gp, X: mul(fore.Y, -1), Y: fore.X, Z: fore.Z };
+        // in a tuck the pole lies back along the forearm, under the arm. The forearm's frame can only hold a pole
+        // square to it, which stood the poles straight up over his head: there the pole takes its own direction.
+        const tk = moving && !s.fallen && info.block !== side ? Math.max(0, Math.min(1, s.stance || 0)) : 0;
+        if (tk > 0.01) {
+          const y = norm(add(mul(fore.X, 1 - tk), mul(poleDir, -tk)));
+          const x = orth(mul(fore.Y, -1), y);
+          poleF = { p: gp, X: x, Y: y, Z: cross(x, y) };
+        }
         put(parts.pole[i], poleF);
         if (parts.poleGuard) put(parts.poleGuard[i], poleF);
       }

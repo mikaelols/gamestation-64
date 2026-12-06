@@ -1337,8 +1337,34 @@
       }
       const live = new Set();
       const SL = disc === 'sl' && !old;
+      // a small marker over the next gate's turning pole and a smaller one over the gate after: a point hanging in
+      // the air in the gate's colour, so the eye finds the gate without the gate itself being made bigger or brighter
+      const markTop = old ? 3.2 : disc === 'sl' ? 2.6 : 3.0;
+      const marks = [2.4, 1.5].map((size, k) => {
+        const geo = partGeometry(shapes().tube(0, 0.3, 0, 0.13, WHITE, 1, 0, 0, 4).tube(0.3, 0.34, 0.13, 0, WHITE, 1, 0, 0, 4).part('gateMark'));
+        const m = add(geo, lambert({ transparent: true, opacity: k ? 0.25 : 0.42, depthWrite: false }), {});
+        m.scale.setScalar(size);
+        m.visible = false;
+        return m;
+      });
+      let markT = 0;
       return {
         units,
+        /** Show the markers over gate `next` and the one after it (none when the course is done). */
+        mark(next, dt = 0) {
+          markT += dt;
+          marks.forEach((m, k) => {
+            const u = units[(next + k) * 2];
+            m.visible = !!u && next >= 0;
+            if (!u) return;
+            const c = colourOf(next + k);
+            m.material.color.setRGB(c[0], c[1], c[2]);
+            m.material.emissive.setRGB(c[0] * 0.7, c[1] * 0.7, c[2] * 0.7);
+            // floating: a slow rise and fall, a slow turn
+            m.position.set(u.x, u.y + markTop + 0.18 * Math.sin(markT * 1.8 + k * 1.7), u.z);
+            m.rotation.y = markT * 0.7;
+          });
+        },
         meshes: [meshA, meshB].filter(Boolean),
         /** Knock unit `i` over towards (dx, dz) with some strength (0..1). */
         hit(i, dx, dz, strength = 1) {

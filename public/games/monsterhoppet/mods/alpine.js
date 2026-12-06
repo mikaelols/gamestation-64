@@ -814,6 +814,7 @@
       }
       W.sunOn(p.x, p.y, p.z);
       hud(r);
+      r.slope.gates?.mark?.(race.state === 'finished' || race.state === 'out' ? -9 : race.next, r.paused ? 0 : dt);
       snd.update(r, p, r.paused ? 0 : dt);
       if (r.view === 'spec' && r.phase !== 'gate') spectatorCamera(r, p, r.paused ? 0 : dt);
       else cameraFor(r, r.paused ? 0 : dt);
