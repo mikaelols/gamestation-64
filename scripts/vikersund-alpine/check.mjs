@@ -144,13 +144,14 @@ if (only !== 'simple') {
   // Oslo 1952 (section 4.8): the old skis on soft snow, slalom at Rødkleiva (two runs), giant slalom at Norefjell (one)
   console.log('\nWhole runs by the scripted driver, Oslo 1952\n');
   const W52 = {
-    sl1952: { venue: 'rodkleiva', disc: 'sl', runs: [1, 2], t: [58, 68], avg: [24, 32], top: 50, g: [1.7, 2.6], gates: [48, 52] },
+    // g: 2.7 since the wall went from 34.5° to 28° (it was unskiable by hand): the driver brakes less on it and meets the hollow faster
+    sl1952: { venue: 'rodkleiva', disc: 'sl', runs: [1, 2], t: [58, 68], avg: [24, 32], top: 50, g: [1.7, 2.7], gates: [48, 52] },
     gs1952: { venue: 'norefjell', disc: 'gs', runs: [1], t: [66, 76], avg: [50, 60], top: 75, g: [1.7, 2.6], gates: [20, 24] },
   };
   for (const [kit, w] of Object.entries(W52)) {
     for (const run of w.runs) {
       const c = Course.course(w.venue, w.disc, run);
-      const want = w.disc === 'sl' ? 170 : 250;
+      const want = w.disc === 'sl' ? 169 : 250; // Rødkleiva's real drop
       report(`${w.venue} ${w.disc} ${run}: ${c.gates.length} gates, drop ${c.hill.drop.toFixed(0)} m`, c.gates.length >= w.gates[0] && c.gates.length <= w.gates[1] && Math.abs(c.hill.drop - want) < 1, `gates ${w.gates.join(' to ')}, seed ${c.seed}`);
       const { race } = Course.drive(c, kit);
       if (race.state !== 'finished') {

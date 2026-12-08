@@ -64,8 +64,9 @@
       snow: 'soft52',
       sl: {
         // 13.3: the real course fell 169 m over 422.5 m (23.6°); here a gentle top, a rounded lip, a wall of about
-        // 80 m at 34°, a hollow, and gentler again to the finish, so the average stays near 23.6°
-        pieces: [[50, 15], [60, 21], [18, 26, 12], [92, 34.5, 9, 'wall'], [26, 17, 6], [70, 22], [60, 24], [40, 16]],
+        // 80 m at 28°, a hollow, and gentler again to the finish. (The wall was 34.5°: there even the scripted driver
+        // had to flip its edges three times a second to stay on the line, which no hand can do.)
+        pieces: [[50, 15], [60, 21], [18, 26, 12], [92, 28, 9, 'wall'], [26, 17, 6], [70, 22], [60, 24], [40, 16]],
         drop: 169,
         width: 36,
         // 50 gates on a shorter slope than Hafjell's; on the wall closer and further across
@@ -77,7 +78,7 @@
         rolls: [[0.2, 29, 43, 0.9, 1.7], [0.12, 19, 31, 2.4, 0.2]],
         knolls: [],
         shape: { seed: 5, knolls: [2, 3], sharp: [1.6, 3.5], soft: [[0.6, 1.0], [6, 9]], pitch: 0, side: 2 },
-        seeds: [10, 13],
+        seeds: [10, 14],
       },
     },
     norefjell: {
@@ -718,6 +719,15 @@
     gs: { clear: 1.1, lead: 3.5, look: 1.0, hold: 0.25, every: 0.1, wGate: 20, ff: 0.25, kh: 3, kz: 0.8, wSpeed: 1, wOver: 1, gripUse: 1.15, brake: 3, wPivot: 6, foot: 0.6, turnTime: 0.9, balDelay: 0.12, balGain: 4, startLate: 0.45 },
   };
 
+  // The driver under a player's hands (the edge assist, alpine.js): more careful than the driver alone, because a hand
+  // is a little late and now and then wrong: less of the grip used, more time for an edge change, earlier braking.
+  // scripts/vikersund-alpine/assist.mjs measures what a person can ski with these.
+  const ASSIST = {
+    sl: { gripUse: 1.0, turnTime: 0.75, brake: 2.4 },
+    // mix 0.5: in giant slalom the hand's own edge counts for half (it was skiable by hand before the assist)
+    gs: { gripUse: 1.0, turnTime: 1.0, brake: 2.4, mix: 0.5 },
+  };
+
   function makeLine(course, clear, lead) {
     const g = course.gates;
     const pts = [{ x: course.start.x - 5, z: course.start.z }];
@@ -888,9 +898,14 @@
       }
       const cands = this.cands || (this.cands = []);
       cands.length = 0;
-      for (const s of STEERS) cands.push({ steer: s, pivot: false });
-      // a skid, to save a late line or to scrub speed before a tight bend
-      for (const s of [-1, -0.5, 0.5, 1]) cands.push({ steer: s, pivot: true });
+      // `hands` (the edge assist, alpine.js): the player holds a side and perhaps Space; only inputs on that side are
+      // tried, so the driver sets how hard the edge bites and the player decides which way and when
+      const hands = this.hands;
+      const sideOk = (s) => !hands || (hands.side === 0 ? Math.abs(s) <= 0.12 : s * hands.side >= 0.12);
+      if (!hands || !hands.skid) for (const s of STEERS) if (sideOk(s)) cands.push({ steer: s, pivot: false });
+      // a skid, to save a late line or to scrub speed before a tight bend (with Space held: nothing but skids)
+      if (!hands) for (const s of [-1, -0.5, 0.5, 1]) cands.push({ steer: s, pivot: true });
+      else for (const s of hands.side ? [0.5 * hands.side, hands.side] : hands.skid ? [-0.25, 0, 0.25] : []) cands.push({ steer: s, pivot: true });
       const steps = Math.round(D.look / this.rdt);
       const first = Math.round(D.hold / this.rdt);
       let best = null, bestCost = Infinity;
@@ -958,7 +973,7 @@
       // in the state makes a small change in the input (and the run hardly depends on the step size)
       let steer = best.steer;
       const bi = cands.indexOf(best);
-      if (!best.pivot && bi > 0 && bi < STEERS.length - 1) {
+      if (!best.pivot && bi > 0 && bi < cands.length - 1 && !cands[bi - 1].pivot && !cands[bi + 1].pivot) {
         const a = cands[bi - 1], b = cands[bi + 1];
         const d1 = best.steer - a.steer, d2 = b.steer - best.steer;
         const ca = a.cost, cb = best.cost, cc = b.cost;
@@ -1024,8 +1039,8 @@
     'hafjell/sl/2/sl1994': 55.314,
     'hafjell/gs/1/gs1994': 62.107,
     'hafjell/gs/2/gs1994': 61.941,
-    'rodkleiva/sl/1/sl1952': 65.138,
-    'rodkleiva/sl/2/sl1952': 66.349,
+    'rodkleiva/sl/1/sl1952': 60.465,
+    'rodkleiva/sl/2/sl1952': 61.721,
     'norefjell/gs/1/gs1952': 72.265,
   };
   const refCache = new Map();
@@ -1040,7 +1055,7 @@
     return refCache.get(key);
   }
 
-  const api = { VENUES, RULES, DRIVE, REFERENCE, rng, makeHill, course, setCourse, Race, Driver, drive, reference, makeLine, STANCE };
+  const api = { VENUES, RULES, DRIVE, ASSIST, REFERENCE, rng, makeHill, course, setCourse, Race, Driver, drive, reference, makeLine, STANCE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.AlpineCourse = api;
 })();

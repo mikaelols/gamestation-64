@@ -49,7 +49,7 @@
     pivot: { en: 'Pivot', nb: 'Skrens' },
     start: { en: 'Start', nb: 'Start' },
     pause: { en: 'Pause', nb: 'Pause' },
-    keys: { en: 'A D or ← → edge · W S or ↑ ↓ weight · Shift tuck · Space pivot', nb: 'A D eller ← → kant · W S eller ↑ ↓ vekt · Shift hockey · Mellomrom skrens' },
+    keys: { en: 'Hold A D or ← → to turn · W S or ↑ ↓ weight · Shift tuck · Space brake', nb: 'Hold A D eller ← → for å svinge · W S eller ↑ ↓ vekt · Shift hockey · Mellomrom brems' },
     balance: { en: 'Balance', nb: 'Balanse' },
     balBack: { en: 'Back', nb: 'Bak' },
     balFwd: { en: 'Forward', nb: 'Fram' },
@@ -589,10 +589,10 @@
       A.active = true;
       const skier = vgp.alpineSkier.create({ disc, era, paint: o.paint || '#c8102e', second: o.second || '#1b1b1b', helmet: o.helmet, bib: o.bib ?? 1, nation: o.nation || 'NOR' });
       slope.group.add(skier.group);
-      // balance (13.1): the game takes 70 % of each push on easy, with a zone half again as wide; 30 % on normal; none on hard
+      // balance (13.1): the game takes 80 % of each push on easy, with a zone half again as wide; 60 % on normal (zone a quarter wider); 30 % on hard
       const diff = o.difficulty || vgp.game?.settings?.difficulty || 'normal';
-      const help = diff === 'easy' ? 0.7 : diff === 'hard' ? 0 : 0.3;
-      const race = new Course.Race(course, kit, { grip: easy ? 1.12 : 1, straddle: easy ? 0.25 : 0, help, zone: easy ? 1.5 : 1 });
+      const help = diff === 'easy' ? 0.8 : diff === 'hard' ? 0.3 : 0.6;
+      const race = new Course.Race(course, kit, { grip: easy ? 1.12 : 1, straddle: easy ? 0.3 : diff === 'hard' ? 0 : 0.15, help, zone: easy ? 1.5 : diff === 'hard' ? 1 : 1.25 });
       for (const k of Object.keys(held)) held[k] = false;
       return new Promise((resolve) => {
         R = {
@@ -617,6 +617,15 @@
         };
         // the scripted driver at the controls (testing: &auto=1, or o.auto)
         if (o.auto || A.testAuto) R.driver = new Course.Driver(course, kit, {});
+        // the edge assist: the player picks the side and the moment, the driver's planner (kept to that side) sets
+        // how hard the edge bites and when to skid. Without it a held key is a full edge or none, and no hand is
+        // quick enough to ski the gates at racing speed that way (scripts/vikersund-alpine/assist.mjs measures it).
+        // `vgp.alpine.rawSteer = true` switches it off.
+        else if (!A.rawSteer) {
+          const as = Course.ASSIST?.[kit] || Course.ASSIST?.[disc] || {};
+          R.assist = new Course.Driver(course, kit, as);
+          R.mix = as.mix ?? 1;
+        }
         A.current = R;
         R.hud = makeHud(R);
         R.best = bestOf(course, kit);
@@ -638,9 +647,16 @@
       R.hud?.node.remove();
       R.replayNode?.remove();
       R.panel?.remove();
+      // a run that ends while it is paused (the page was hidden, or the event moved on) takes its pause sheet with it:
+      // left behind, the sheet covered the menu with two buttons that had no run to act on
+      R.pauseNode?.remove();
+      R.pauseNode = null;
+      if (R.paused) snd.pause(false);
       R.skier.dispose();
       R = null;
     }
+    /** No pause sheet may outlive its run. */
+    const clearPause = () => document.querySelectorAll('.vgp-alp-pause').forEach((n) => n.remove());
 
     /** Out of the alpine world at once: the jumping world back as it was. */
     A.leave = () => {
@@ -650,6 +666,7 @@
         if (r.race.state !== 'finished' && r.race.state !== 'out') r.resolve({ status: 'dnf', time: null, splits: r.race.splits.slice(), why: 'left' });
         else r.resolve(r.race.result());
       }
+      clearPause();
       if (!A.active) return;
       A.active = false;
       snd.stop();
@@ -679,7 +696,7 @@
 
     // ---------- pause ----------
     function togglePause() {
-      if (!R) return;
+      if (!R) return clearPause();
       if (R.paused) {
         R.paused = false;
         snd.pause(false);
@@ -713,7 +730,7 @@
     }
     /** Leave from the pause: the run ends as 'left'; the caller decides what comes next. */
     function leaveRun() {
-      if (!R) return;
+      if (!R) return clearPause();
       const r = R;
       r.pauseNode?.remove();
       finishRun();
@@ -744,13 +761,15 @@
       const p = race.phys;
       if (!r.paused) {
         // the edge from keys ramps: 0 to full in 0.25 s, back to flat in 0.15 s, straight through to the other side
-        if (touch.on) r.steer = touch.steer; // the thumb gives the edge directly
+        // (`r.key` is the hand's own edge; `r.steer` is what reaches the skis, after the assist)
+        if (touch.on) r.key = touch.steer; // the thumb gives the edge directly
         else {
           const want = (held.right || tapped.right ? 1 : 0) - (held.left || tapped.left ? 1 : 0);
-          const up = want !== 0 && Math.sign(want) === Math.sign(r.steer || want);
+          const up = want !== 0 && Math.sign(want) === Math.sign(r.key || want);
           const rate = up ? 4 : 1 / 0.15;
-          r.steer += Math.max(-rate * dt, Math.min(rate * dt, want - r.steer));
+          r.key = (r.key || 0) + Math.max(-rate * dt, Math.min(rate * dt, want - (r.key || 0)));
         }
+        r.steer = r.key;
         // half a second of slow motion as the clock stops
         let sim = dt;
         if (r.slow > 0) {
@@ -769,7 +788,17 @@
           r.weight = weight;
           // for testing: `vgp.alpine.ownWeight = true` lets the driver steer while the weight comes from the keys
           const di = r.driver ? r.driver.input(race) : null;
-          race.step(di ? (A.ownWeight ? Object.assign({}, di, { weight }) : di) : { steer: r.steer, tuck: held.tuck || !!tapped.tuck, action: held.action || !!tapped.action, weight });
+          let inp = di ? (A.ownWeight ? Object.assign({}, di, { weight }) : di) : { steer: r.steer, tuck: held.tuck || !!tapped.tuck, action: held.action || !!tapped.action, weight };
+          // past the start and its pole pushes, the assist turns the held side into an edge
+          if (!di && r.assist && race.state === 'run' && !(race.pushes < 3 && p.x < 15)) {
+            const side = touch.on ? (Math.abs(touch.steer) < 0.2 ? 0 : Math.sign(touch.steer)) : (held.right || tapped.right ? 1 : 0) - (held.left || tapped.left ? 1 : 0);
+            r.assist.hands = { side, skid: inp.action };
+            const a = r.assist.input(race);
+            // `mix`: how much of the edge is the assist's (1 in slalom; half in giant slalom, where a hand keeps up)
+            r.steer = r.key + (a.steer - r.key) * r.mix;
+            inp = { steer: r.steer, tuck: inp.tuck && !a.action, action: a.action, weight };
+          }
+          race.step(inp);
           for (const k of Object.keys(tapped)) tapped[k] = false;
           for (const ev of race.events) onEvent(r, ev);
           if (race.state === 'finished' || race.state === 'out') r.endT += DT;

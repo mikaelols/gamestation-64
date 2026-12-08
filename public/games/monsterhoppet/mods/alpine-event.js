@@ -38,8 +38,12 @@
     CHN: ['Zhao Jingyu', 'Sun Haoran', 'Li Mingze'],
   };
   const STEP = [0.02, -0.05, -0.11]; // how far each of a nation's three is from the nation's strength
-  const K = 1.03; // the best skiing a player can do, against the driver (tuned in C4 and C5)
-  const K_DIFF = { easy: 0.04, normal: 0, hard: -0.02 };
+  // The field's pace against the scripted driver's time. The driver plans every tenth of a second with a free hand on
+  // the edge; a person with keys and the edge assist skis the slalom 10 to 30 % slower than that and the giant slalom
+  // 0 to 7 % (scripts/vikersund-alpine/assist.mjs). The field is set inside those spans, so a clean run with good
+  // timing is among the medals and an ordinary clean run is near the cut for the second run.
+  const K = { sl: 1.2, gs: 1.04 };
+  const K_DIFF = { easy: 0.06, normal: 0, hard: -0.04 };
   const SECOND = 30; // the best 30 of the first run start the second, in reverse order
 
   const TX = {
@@ -143,7 +147,7 @@
     function simulate(a, r) {
       const ev = E.ev;
       const ref = vgp.alpine.reference({ venue: ev.venue, disc: ev.disc, run: r + 1, kit: ev.kit });
-      const k = K + (K_DIFF[game.settings?.difficulty] || 0);
+      const k = (K[ev.disc] || 1.1) + (K_DIFF[game.settings?.difficulty] || 0);
       const outP = (ev.disc === 'sl' ? 0.14 : 0.08) * Math.max(0.2, 1.4 - a.skill);
       if (Math.random() < outP) return { out: Math.random() < 0.55 ? 'dnf' : 'dsq' };
       let time = ref * k * (1 + 0.09 * (1 - a.skill) + 0.006 * gauss());
