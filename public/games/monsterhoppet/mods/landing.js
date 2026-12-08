@@ -52,6 +52,13 @@
       sweet.style.width = `${pct(bar.sweetFromS) - pct(bar.sweetToS)}%`;
       late.style.left = `${pct(bar.sweetFromS)}%`;
       late.style.width = `${pct(-bar.pastS) - pct(bar.sweetFromS)}%`;
+      // the bar's second label says where to press: it stands over the green zone (it sat at the far end, over the
+      // red "too late" part, and read as that part's name)
+      const head = sweet.parentNode.previousElementSibling, label = head?.lastElementChild;
+      if (label && label !== head.firstElementChild) {
+        head.style.position = 'relative';
+        label.style.cssText = `position:absolute;top:0;left:${(pct(bar.sweetToS) + pct(bar.sweetFromS)) / 2}%;transform:translateX(-50%);white-space:nowrap;color:#5fe3a1`;
+      }
       sweet.parentNode.classList.toggle('vgp-land-hit', !!pressed?.inZone);
       sweet.parentNode.classList.toggle('vgp-land-miss', !!pressed && !pressed.inZone);
     }
