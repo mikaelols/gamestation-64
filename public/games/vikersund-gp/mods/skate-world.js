@@ -515,7 +515,9 @@
     css.textContent = `
 .vgp-skt-card{position:fixed;left:50%;transform:translateX(-50%);z-index:60;pointer-events:none;color:#f3ead6;font-family:Georgia,'Times New Roman',serif;text-align:center;display:flex;flex-direction:column;gap:4px;text-shadow:0 2px 6px #000a}
 .vgp-skt-card.low{bottom:9vh;background:#140f0acc;border:1px solid #c9b78f;padding:12px 26px}
+.vgp-skt-card.side{left:4vw;top:50%;transform:translateY(-50%);text-align:left;max-width:min(34vw,360px);background:#140f0acc;border:1px solid #c9b78f;padding:12px 20px}
 .vgp-skt-card.weather{top:50%;transform:translate(-50%,-50%);background:#1b150ee8;border:3px double #d9c69c;padding:26px 44px;min-width:min(520px,86vw);filter:sepia(.5)}
+.vgp-skt-card.weather.side{left:4vw;transform:translateY(-50%);min-width:0;max-width:min(36vw,380px);padding:20px 28px;text-align:center}
 .vgp-skt-card img{width:110px;height:110px;margin:0 auto 8px}
 .vgp-skt-card small{letter-spacing:.2em;text-transform:uppercase;font-size:12px;opacity:.85}
 .vgp-skt-card b{font-size:clamp(22px,4vw,34px)}
@@ -667,8 +669,9 @@
       caption(`<small>${title}</small><b>${T({ en: 'Medal ceremony at Bislett', nb: 'Premieutdeling på Bislett' })}</b><i>${T({ en: 'H.R.H. Princess Ragnhild presents the medals', nb: 'H.K.H. Prinsesse Ragnhild deler ut medaljene' })}</i>`, 'low');
       await move({ from: [10, 4, 14], look: [-14, 2, 0], fov: 46 }, { from: [2, 3, 8], look: [-14, 2.5, -1], fov: 40 }, 5);
       if (!skipFlag) {
-        caption(`<span>🥇 ${names(1)}</span><span>🥈 ${names(2)}</span><span>🥉 ${names(3)}</span>${tie ? `<i>${T({ en: 'Equal to the tenth: they share the step', nb: 'Likt på tidelen: de deler trinnet' })}</i>` : ''}`, 'low');
-        await move({ from: [2, 3, 8], look: [-14, 2.5, -1], fov: 40 }, { from: [-2, 2.5, 4], look: [-15, 5, -3], fov: 44 }, 7);
+        caption(`<span>🥇 ${names(1)}</span><span>🥈 ${names(2)}</span><span>🥉 ${names(3)}</span>${tie ? `<i>${T({ en: 'Equal to the tenth: they share the step', nb: 'Likt på tidelen: de deler trinnet' })}</i>` : ''}`, 'side');
+        // the card on the left, the podium and the rising flags to the right of it
+        await move({ from: [2, 3, 8], look: [-16.5, 2.8, 1], fov: 46 }, { from: [-2, 2.5, 5], look: [-16, 4.6, -1], fov: 54 }, 7);
       }
       skipT?.();
       cardOff();
@@ -716,8 +719,9 @@
       });
       S.world.group.add(g);
       extras.push(g);
-      caption(`<img src="${EMBLEM}" alt=""><small>${T({ en: '25 February 1952 · Bislett stadion', nb: '25. februar 1952 · Bislett stadion' })}</small><b>${T({ en: 'The closing of the VI Olympic Winter Games', nb: 'Avslutningen av De VI. Olympiske Vinterleker' })}</b>${lines.map((l) => `<i>${l}</i>`).join('')}`, 'weather');
-      await move({ from: [60, 12, 30], look: [-86, 16, 0], fov: 50 }, { from: [10, 8, 20], look: [-86, 18, 0], fov: 40 }, 7);
+      caption(`<img src="${EMBLEM}" alt=""><small>${T({ en: '25 February 1952 · Bislett stadion', nb: '25. februar 1952 · Bislett stadion' })}</small><b>${T({ en: 'The closing of the VI Olympic Winter Games', nb: 'Avslutningen av De VI. Olympiske Vinterleker' })}</b>${lines.map((l) => `<i>${l}</i>`).join('')}`, 'weather side');
+      // the card on the left, the flame tower in the right half of the picture
+      await move({ from: [60, 12, 30], look: [-94, 16, 39], fov: 50 }, { from: [10, 8, 20], look: [-90, 18, 21], fov: 40 }, 7);
       if (!skipFlag) await move({ from: [10, 8, 20], look: [-20, 14, -50], fov: 50 }, { from: [0, 6, 10], look: [0, 22, -60], fov: 44 }, 6);
       skipT?.();
       cardOff();
