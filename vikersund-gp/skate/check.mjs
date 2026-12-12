@@ -5,6 +5,15 @@ import { readFileSync } from 'node:fs';
 const mod = { exports: {} };
 new Function('module', readFileSync(new URL('../../public/games/monsterhoppet/mods/skate-physics.js', import.meta.url), 'utf8'))(mod);
 const P = mod.exports;
+// the browser mods of the skating must at least parse (they need the game to run)
+for (const f of ['skate-world.js', 'skate.js', 'skate-event.js', 'olympics.js', 'menu.js', 'alpine.js', 'olympic-flags.js']) {
+  try {
+    new Function(readFileSync(new URL(`../../public/games/monsterhoppet/mods/${f}`, import.meta.url), 'utf8'));
+  } catch (e) {
+    console.log(`BAD ${f} does not parse: ${e.message}`);
+    process.exitCode = 1;
+  }
+}
 
 function race(D, opt = {}) {
   const st = P.create({ D, ice: P.iceFactor(D, opt.frac ?? 0) });

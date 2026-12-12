@@ -7,11 +7,13 @@ A plan for the men's speed skating of Oslo 1952 (500, 1500, 5000 and 10,000 m) a
 | Step | What | State |
 | --- | --- | --- |
 | S1 | `mods/skate-physics.js` (pure numbers, Node) and `scripts/vikersund-skate/check.mjs`; the emblem in `assets/oslo1952-emblem.webp` | **Done** (6a0205c) |
-| S2 | `mods/skate-world.js`: the Bislett bowl on top of the idling bundle through `vgp.alpineWorld.enter({ group, light, dispose })` (it hides the jumping world, sets fog and light, and gives it all back), with the oval, snowbanks, painted crowd terraces, the inner rink, the lap-board man, the starter, two box-built skaters; the exterior (concrete arches, roof flags, queue, painted bygård fronts, snowy humps) | To do |
-| S3 | `mods/skate.js`: one race (`vgp.skate.race({ D, lane, opponent, ice, era })` → `{ time, laps }`): keys, camera, HUD, pistol and smoke, bell, lap-board, pause; the film look from `alpine.js` (expose it as `vgp.alpine.film`, and let `vgp.skate.filmFull` ask for full strength in the intro) | To do |
-| S4 | `mods/skate-event.js`: the fields (section 5), the pairs, the boards (pre-race banner with WR and OR), the record check, the hand-over to `olympics.js`'s `finish()`; load the three mods in `index.html` after `alpine-event.js` | To do |
-| S5 | `olympics.js`: four events `{ id: 'oslo52-500' … 'oslo52-10000', kind: 'skate', sport: 'skate', D }` at the end of Oslo's list (a run stores medals by event id, so this is safe); `begin()` hands `kind: 'skate'` to `vgp.skateEvent.start(state)`; `finish()` plays the Bislett medal ceremony instead of the jumping hill's for skating, and the Bislett closing at dusk when every Oslo 1952 event is done | To do |
-| S6 | The ceremonies in `skate-world.js`: wooden podium on the infield, Princess Ragnhild, three flags rising, a shared step for a tie to the tenth; the closing at dusk with the flame and the emblem. `olympic-flags.js` needs a `PAINT.NED` (the Netherlands is not in its list; add the painter only, not a choosable nation) | To do |
+| S2 | `mods/skate-world.js`: the Bislett bowl on top of the idling bundle through `vgp.alpineWorld.enter({ group, light, dispose })` (it hides the jumping world, sets fog and light, and gives it all back), with the oval, snowbanks, painted crowd terraces, the inner rink, the lap-board man, the starter, two box-built skaters; the exterior (concrete arches, roof flags, queue, painted bygård fronts, snowy humps) | Built |
+| S3 | `mods/skate.js`: one race (`vgp.skate.race({ D, lane, me, opp, frac, records, title })` → `{ time, laps, opp }` or `{ quit }`): keys, camera, HUD, pistol and smoke, bell, lap-board, pause; the film look from `alpine.js` (`vgp.alpine.film`; `vgp.skateWorld.filmFull` asks for full strength in the broadcast shots) | Built |
+| S4 | `mods/skate-event.js`: the fields (section 5), the pairs, the banner with WR and OR, the record check, the hand-over to `olympics.js`'s `finish()`; loaded in `index.html` after `alpine-event.js` | Built |
+| S5 | `olympics.js`: four events `oslo52-500`, `-5000`, `-1500`, `-10000` (`kind: 'skate'`, in the order of the race days) at the end of Oslo's list; `begin()` hands them to `vgp.skateEvent.start(state)`; `finish()` plays the Bislett medal ceremony for skating (alone too, not only in a run), and the Bislett closing at dusk when every Oslo 1952 event is done (in a run after the 10,000 m; alone the first time all are played, `saved.osloClosed`). `menu.js` names the sport and the venue | Built |
+| S6 | The ceremonies in `skate-world.js`: wooden podium on the infield, Princess Ragnhild, three flags rising, a shared step for a tie to the tenth; the closing at dusk with the flame and the emblem. `olympic-flags.js` paints `NED` and names it (not a choosable nation) | Built |
+
+**Not yet tried in a browser.** The pipeline session could only run the Node check (which also parses every mod touched); the scene, the race and the ceremonies need a play-through with `npm run dev`.
 
 ## 2. Race days and records (shown exactly so)
 
@@ -56,7 +58,7 @@ The 5000 m good run is 5 s slower than Andersen; a player who sprints earlier an
 
 ## 5. The fields
 
-Real 1952 competitors from the four Wikipedia pages named in the request. **Not yet checked against the pages:** the build session could not reach the web, so only the medallists below were entered from memory, and they must be checked (and the rest of each field filled in with its real times) in S4 before anything is shipped.
+Real 1952 competitors from the four Wikipedia pages named in the request. **Not yet checked against the pages:** the build sessions could not reach the web. The medallists below are entered from memory; the rest of each field in `skate-event.js` (`FIELD`) are 1952 skaters with times placed near where they finished, and every name and time there must be checked against the pages.
 
 | Distance | Gold | Silver | Bronze |
 | --- | --- | --- | --- |
@@ -76,3 +78,4 @@ Individual spectators (the crowd is a painted bowl), Blender models, fine arm sw
 | Date | Change |
 | --- | --- |
 | 2026-12-12 | Plan written; S1 built: physics and check pass every window; emblem copied in. S2–S6 not built yet. |
+| 2026-12-12 | S2–S6 built (owner: go on). The check also parses the mods. Not yet played in a browser; the fields still need checking against Wikipedia. |

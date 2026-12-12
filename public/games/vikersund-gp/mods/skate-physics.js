@@ -77,7 +77,7 @@
         st.v = Math.max(0, st.v - C.slip * (1 - q));
         st.tank = Math.max(0, st.tank - 0.004);
         st.slips++;
-        ev.push({ type: 'slip', t: st.t });
+        ev.push({ type: 'slip', same, t: st.t });
       } else {
         const tired = 0.72 + 0.28 * Math.min(1, st.tank / 0.25);
         const k = (running ? C.startBoost : 1) * (st.sprint ? C.sprintGain : 1) * tired;
@@ -175,7 +175,7 @@
     return Math.min(D, t <= tr ? 0.5 * a * t * t : (v * v) / (2 * a) + v * (t - tr));
   }
   /** how much slower soft ice makes a skater, as a factor on time (from the simulation, check.mjs) */
-  const iceTime = (D, frac) => 1 + 0.026 * (iceFactor(D, frac) - 1) / 0.7;
+  const iceTime = (D, frac) => 1 + (0.044 * (iceFactor(D, frac) - 1)) / 0.7;
 
   /** The scripted skater for the check: on the beat, sprinting when the tank allows the rest of the race. */
   function driver(st, opt = {}) {

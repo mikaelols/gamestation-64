@@ -248,7 +248,7 @@
     { en: 'Silver', nb: 'Sølv' },
     { en: 'Bronze', nb: 'Bronse' },
   ];
-  const SPORT = { jump: { en: 'Ski jumping', nb: 'Skihopp' }, alpine: { en: 'Alpine skiing', nb: 'Alpint' } };
+  const SPORT = { jump: { en: 'Ski jumping', nb: 'Skihopp' }, alpine: { en: 'Alpine skiing', nb: 'Alpint' }, skate: { en: 'Speed skating', nb: 'Skøyter' } };
   const ROMAN = { 1952: 'VI', 1994: 'XVII' };
 
   let showPage = () => {};
@@ -326,7 +326,7 @@
       }
 
       function gamesPage(s) {
-        const venueOf = (g, ev) => (ev.sport === 'alpine' ? vgp.t(globalThis.AlpineCourse?.VENUES?.[ev.venue]?.name || '') : vgp.t(g.hill));
+        const venueOf = (g, ev) => (ev.sport === 'skate' ? 'Bislett stadion' : ev.sport === 'alpine' ? vgp.t(globalThis.AlpineCourse?.VENUES?.[ev.venue]?.name || '') : vgp.t(g.hill));
         const formatOf = (ev) => (ev.kind === 'team' ? tx('fmtTeam') : ev.kind === 'alp' ? tx('fmtRuns', ev.runs) : tx('fmtInd'));
         const cards = O.games.map((g) => {
           // the programme: the events in the order they are held, under their sport

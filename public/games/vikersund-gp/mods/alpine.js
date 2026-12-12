@@ -216,13 +216,14 @@
       const st = vgp.olympics?.state;
       if (st && st.era === 1952) {
         jumpFilm = true;
-        film.set(vgp.director?.busy ? 1 : 0.25);
+        film.set(vgp.director?.busy || vgp.skateWorld?.filmFull ? 1 : 0.25); // (the skating's broadcast shots: full)
         film.tick(dt);
       } else if (jumpFilm) {
         jumpFilm = false;
         film.off();
       }
     });
+    A.film = film; // (skate-world.js turns it off on the way out of Bislett)
     const snd = makeSound();
     function makeSound() {
       let ctx = null, out = null, noise = null, loops = null;
