@@ -4,8 +4,10 @@
 //     D: 500 | 1500 | 5000 | 10000; lane: 'inner' | 'outer' (the player's start lane); me / opp: { name, nation },
 //     opp.time: the opponent's real 1952 time; frac: where the pair skates in the day (0 first, 1 last: soft ice on
 //     the 10,000 m); records: { wr, or } in seconds.
-// Keys: ← / → (or A / D) are the left and the right stroke, in turn and on the beat; ↑ / ↓ (or W / S) lean in and out
-// in the turns; Shift is the sprint with the arms swinging; Esc pauses. The simulation is skate-physics.js.
+// Keys: the strokes come as markers sliding out from the middle of the stride bar, left, right, left, … on the beat;
+// ← (or A) as one lands in the left ring, → (or D) in the right (or a tap on that half of the screen). Each press is
+// rated Perfect, Good or Miss. He leans into the turns by himself. Shift is the sprint with the arms swinging (the
+// markers come faster); Esc pauses. The simulation is skate-physics.js.
 (() => {
   'use strict';
   const vgp = window.__vgp;
@@ -14,18 +16,19 @@
   const TX = {
     ready: { en: 'Go to the start…', nb: 'Gå til start…' },
     set: { en: 'Ready…', nb: 'Klar…' },
-    slip: { en: 'Slip! Off the beat', nb: 'Skli! Ute av takt' },
-    same: { en: 'Slip! Same foot twice', nb: 'Skli! Samme fot to ganger' },
-    bank: { en: 'Into the snowbank! More lean', nb: 'I snøkanten! Legg deg mer inn' },
-    edge: { en: 'Caught an inside edge! Less lean', nb: 'Tok innerskjær! Mindre helning' },
+    perfect: { en: 'Perfect!', nb: 'Perfekt!' },
+    good: { en: 'Good', nb: 'Bra' },
+    miss: { en: 'Miss', nb: 'Bom' },
+    wide: { en: 'Drifting wide: hit the markers in the turn', nb: 'Glir utover: treff markørene i svingen' },
+    bank: { en: 'Into the snowbank!', nb: 'I snøkanten!' },
     bell: { en: 'The bell: last lap!', nb: 'Klokka: siste runde!' },
     yield: { en: 'Crossing: the inner lane has right of way', nb: 'Veksling: indre bane har forkjørsrett' },
     gave: { en: 'Crossing: your right of way', nb: 'Veksling: din forkjørsrett' },
-    help: { en: '← → stroke in turn, on the beat · ↑ ↓ lean in the turns · Shift sprint · Esc pause', nb: '← → skyv annenhver, i takt · ↑ ↓ helning i svingene · Shift spurt · Esc pause' },
+    help: { en: '← or A as a marker lands in the left ring, → or D in the right · Shift sprint · Esc pause', nb: '← eller A når en markør treffer venstre ring, → eller D i høyre · Shift spurt · Esc pause' },
+    helpTouch: { en: 'Tap the left or right half as a marker lands in its ring', nb: 'Trykk på venstre eller høyre halvdel når en markør treffer ringen' },
     lap: { en: 'Lap', nb: 'Runde' },
     toGo: { en: 'to go', nb: 'igjen' },
     legs: { en: 'Legs', nb: 'Krefter' },
-    lean: { en: 'Lean', nb: 'Helning' },
     paused: { en: 'Paused', nb: 'Pause' },
     go: { en: 'Continue', nb: 'Fortsett' },
     quit: { en: 'Leave the event', nb: 'Forlat øvelsen' },
@@ -43,8 +46,8 @@
     let R = null; // the race under way
 
     // ---------- keys ----------
-    const MAP = { ArrowLeft: 'L', KeyA: 'L', ArrowRight: 'R', KeyD: 'R', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ShiftLeft: 'sprint', ShiftRight: 'sprint' };
-    const held = { up: false, down: false, sprint: false };
+    const MAP = { ArrowLeft: 'L', KeyA: 'L', ArrowRight: 'R', KeyD: 'R', ShiftLeft: 'sprint', ShiftRight: 'sprint' };
+    const held = { sprint: false };
     vgp.onKey((ev) => {
       if (!S.active || !R) return false;
       if (ev.code === 'Escape') {
@@ -61,6 +64,13 @@
     });
     const letGo = () => Object.keys(held).forEach((k) => (held[k] = false));
     window.addEventListener('blur', letGo);
+    // touch (and the mouse): a tap on the left or the right half of the screen is the left or the right press
+    window.addEventListener('pointerdown', (ev) => {
+      if (!S.active || !R || R.paused || (ev.target instanceof Element && ev.target.closest('button, .vgp-skt-card'))) return;
+      if (ev.pointerType === 'touch') R.touch = true;
+      if (R.started) R.queue.push(ev.clientX < window.innerWidth / 2 ? 'L' : 'R');
+      ev.preventDefault();
+    }, { capture: true, passive: false });
 
     // ---------- sound: the pistol, the brass bell, the blades, the crowd ----------
     let ac = null, out = null, noiseBuf = null, crowd = null;
@@ -141,15 +151,27 @@
       const root = el('div', 'vgp-skt-hud');
       root.innerHTML = `<div class="top"><div><div class="clock">0.0</div><div class="lapinfo"></div><div class="opp"></div></div><div class="rec"></div></div>
 <div class="msg"></div><div class="help">${t('help')}</div>
-<div class="bot"><div><div class="lab">L · R</div><div class="feet"><b class="fL">L</b><b class="fR">R</b></div></div>
-<div><div class="lab">${t('legs')}</div><div class="bar"><i></i></div><div class="lab spd"></div></div>
-<div><div class="lab">${t('lean')}</div><div class="lean"><span class="band"></span><span class="me"></span></div><div class="lab lanei"></div></div></div>`;
+<div class="stride"><div class="track"></div><div class="ring rL">L<em></em></div><div class="ring rR">R<em></em></div>
+<div class="bot"><div><div class="lab">${t('legs')}</div><div class="bar"><i></i></div><div class="lab spd"></div></div>
+<div><div class="lab lanei"></div></div></div></div>`;
       root.querySelector('.rec').innerHTML = `${o.title}<br>WR ${fmt(o.records.wr)} · ${o.records.wrBy}<br>OR ${fmt(o.records.or)} · ${o.records.orBy}`;
       document.body.append(root);
       const q = (s) => root.querySelector(s);
       let msgT = 0;
+      const stride = q('.stride');
+      const ring = { L: q('.rL'), R: q('.rR') };
+      const fx = { L: null, R: null }; // the rating flashed on each ring: { cls, word, t }
+      const marks = new Map(); // marker k -> its element
+      let touchHelp = false;
       return {
         root,
+        /** flash a rating on a ring */
+        rate(foot, cls) {
+          fx[foot] = { cls, t: cls === 'miss' ? 0.45 : 0.3 };
+          const em = ring[foot].querySelector('em');
+          em.className = cls;
+          em.textContent = t(cls);
+        },
         msg(text, s = 1.6) {
           q('.msg').textContent = text;
           msgT = s;
@@ -165,17 +187,44 @@
           q('.opp').textContent = `${r.opp.name}: ${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(0)} m`;
           q('.bar i').style.width = `${(st.tank * 100).toFixed(0)}%`;
           q('.spd').textContent = `${(st.v * 3.6).toFixed(0)} km/h${st.sprint ? ' · SPRINT' : ''}`;
-          const next = st.lastFoot === 'L' ? 'R' : 'L';
-          const beat = st.s < P.C.startRun ? 0.42 : held.sprint ? P.C.beatSprint : P.C.beat;
-          const ready = st.sinceStroke >= beat * 0.85;
-          q('.fL').className = `fL${next === 'L' && ready ? ' next' : ''}${r.flash && r.flash.foot === 'L' ? ` ${r.flash.cls}` : ''}`;
-          q('.fR').className = `fR${next === 'R' && ready ? ' next' : ''}${r.flash && r.flash.foot === 'R' ? ` ${r.flash.cls}` : ''}`;
-          const w = P.where(st.D, st.s);
-          const need = w.turn ? P.needLean(st.v, st.lane) : 0;
-          q('.band').style.left = `${((Math.max(0, need - P.C.band) / 45) * 100).toFixed(1)}%`;
-          q('.band').style.width = `${(((P.C.band + P.C.edge) / 45) * 100).toFixed(1)}%`;
-          q('.band').style.opacity = w.turn || w.phase > 385 || (w.phase > 185 && w.phase < 200) ? 1 : 0.25;
-          q('.me').style.left = `${((st.lean / 45) * 100).toFixed(1)}%`;
+          if (r.touch && !touchHelp) {
+            touchHelp = true;
+            q('.help').textContent = t('helpTouch');
+          }
+          // the markers: k slides from the middle (pos 1) to its ring (pos 0), C.ahead beats; a pressed one is gone, a
+          // missed one slides on past the ring and fades
+          const fast = P.beatOf(st) < P.C.beat - 0.01;
+          const seen = new Set();
+          for (let k = Math.max(1, st.next - 2); k <= st.next + P.C.ahead + 1; k++) {
+            const m = P.marker(k);
+            const pos = (m.due - st.beat) / P.C.ahead;
+            const res = r.res[k];
+            if (pos > 1.0001 || res === 'hit' || pos < -0.3) continue;
+            seen.add(k);
+            let e = marks.get(k);
+            if (!e) {
+              e = el('i', 'mk');
+              stride.append(e);
+              marks.set(k, e);
+            }
+            const x = 50 + (m.foot === 'L' ? -1 : 1) * (1 - pos) * 44;
+            e.style.left = `${x.toFixed(2)}%`;
+            // past the ring it can still be pressed (late) for half a beat; a Miss turns red; both fade out
+            const gone = res === 'miss';
+            e.className = `mk${gone ? ' gone' : fast ? ' fast' : ''}`;
+            e.style.opacity = pos < 0 ? Math.max(0, 1 + pos / 0.3) * 0.85 : !r.started ? 0.55 : Math.min(1, (1 - pos) / 0.12 + 0.15);
+          }
+          for (const [k, e] of marks) if (!seen.has(k)) (e.remove(), marks.delete(k));
+          const due = P.marker(st.next);
+          for (const f of ['L', 'R']) {
+            const x = fx[f];
+            if (x && (x.t -= dt) <= 0) {
+              fx[f] = null;
+              ring[f].querySelector('em').textContent = '';
+            }
+            const near = r.started && due.foot === f && Math.abs(due.due - st.beat) < 0.2;
+            ring[f].className = `ring r${f}${fx[f] ? ` ${fx[f].cls}` : near ? ' due' : ''}`;
+          }
           q('.lanei').textContent = t(st.lane);
         },
         remove: () => root.remove(),
@@ -218,9 +267,9 @@
       SW.world.group.add(me.group, opp.group);
       const release = vgp.lockInput();
       S.active = true;
-      letGo(); // a key held when the last race ended (its keyup went to a panel) must not lean or sprint this one
+      letGo(); // a key held when the last race ended (its keyup went to a panel) must not sprint this one
       R = {
-        st, D, sp, me, oppFig: opp, queue: [], started: false, oppS: 0, oppLane: st.lane === 'inner' ? 'outer' : 'inner', oppDelay: 0, acc: 0, clock: 0,
+        st, D, sp, me, oppFig: opp, queue: [], res: {}, touch: false, started: false, oppS: 0, oppLane: st.lane === 'inner' ? 'outer' : 'inner', oppDelay: 0, acc: 0, clock: 0,
         opp: o.opp, oppT: o.opp.time * (D === 10000 ? 1 : 1), resolve, release, hud: hud(o), cam: null, oppFoot: 'L', oppStrokeT: 0, after: 0,
       };
       R.hud.msg(t('ready'), 3);
@@ -273,7 +322,7 @@
         while (r.acc >= 1 / 120 && n++ < 12) {
           r.acc -= 1 / 120;
           const foot = r.queue.shift() || null;
-          P.step(st, { stroke: foot, sprint: held.sprint, leanUp: held.up, leanDown: held.down });
+          P.step(st, { stroke: foot, sprint: held.sprint });
         }
         handle(r);
       } else {
@@ -298,7 +347,7 @@
       const w = P.where(r.D, st.s);
       const d = SW.offset(w.phase, st.lane, st.off);
       SW.put(r.me, w.phase, d, st.lean);
-      const beat = st.sprint ? P.C.beatSprint : P.C.beat;
+      const beat = P.beatOf(st);
       const swing = st.s < 40 || st.sprint || r.D - st.s < 400 || w.turn;
       r.me.pose({ crouch: st.done ? 0.35 : r.started ? 0.85 : 0.6, stroke: Math.min(1, st.sinceStroke / beat), foot: st.lastFoot, arms: swing ? 'swing' : 'back', t: r.clock });
       // the camera: low, behind and outside, looking down the track
@@ -311,12 +360,11 @@
       const k = Math.min(1, dt * 4);
       r.cam = { from: r.cam.from.map((v, i) => v + (want.from[i] - v) * k), look: r.cam.look.map((v, i) => v + (want.look[i] - v) * k), fov: 58 + Math.min(10, st.v) };
       SW.shot(r.cam);
-      if (r.flash && (r.flashT -= dt) <= 0) r.flash = null;
       r.hud.update(r, dt);
       // the end: both over the line, or two seconds after the player if the other is far behind
       if (st.done && (r.oppS >= r.D || r.after > 2.5)) {
         const oppTime = r.oppT + r.oppDelay;
-        end({ time: st.finish, laps: [...st.laps], opp: oppTime, slips: st.slips, stumbles: st.stumbles });
+        end({ time: st.finish, laps: [...st.laps], opp: oppTime, perfects: st.perfects, goods: st.goods, misses: st.misses });
       }
     });
 
@@ -325,15 +373,15 @@
       for (const e of st.events.splice(0)) {
         if (e.type === 'stroke') {
           stroke(e.q);
-          r.flash = { foot: e.foot, cls: e.q > 0.75 ? 'hit' : '' };
-          r.flashT = 0.15;
-        } else if (e.type === 'slip') {
-          r.hud.msg(e.same ? t('same') : t('slip'), 1);
-          r.flash = { foot: st.lastFoot === 'L' ? 'R' : 'L', cls: 'miss' };
-          r.flashT = 0.3;
-          noise(0.3, 900, 0.8, 0.3);
+          r.res[e.k] = 'hit';
+          r.hud.rate(e.foot, e.rating);
+        } else if (e.type === 'miss') {
+          // pressed off the beat or on the wrong side: gone; passed unpressed: it slides on and fades
+          r.res[e.k] = e.press ? 'hit' : 'miss';
+          r.hud.rate(e.foot, 'miss');
+          noise(0.3, 900, 0.8, e.press ? 0.3 : 0.15);
+          if (P.where(st.D, st.s).turn && st.off + st.push > 0.5) r.hud.msg(t('wide'), 1.2);
         } else if (e.type === 'bank') r.hud.msg(t('bank'), 1.4);
-        else if (e.type === 'edge') r.hud.msg(t('edge'), 1.4);
         else if (e.type === 'bell') {
           bell();
           SW.ringBell();

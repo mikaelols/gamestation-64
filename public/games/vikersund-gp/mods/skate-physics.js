@@ -158,7 +158,7 @@
     if (inBank) {
       ev.push({ type: 'bank', t: st.t });
       st.v *= C.bankKeep;
-      st.off = C.bank * 0.6;
+      st.off = C.bank * 0.3;
       st.push = 0;
       st.banks++;
     }
