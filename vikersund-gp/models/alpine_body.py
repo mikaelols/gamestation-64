@@ -1,4 +1,4 @@
-# The alpine skier of 1994 (docs/SLALOM.md, section 7.2), for mods/alpine-skier.js: a racer in a tight suit, a
+# The alpine skier of 1994 (vikersund-gp/SLALOM.md, section 7.2), for mods/alpine-skier.js: a racer in a tight suit, a
 # hard-shell helmet and goggles, plastic boots.
 #
 # Each part is in its own frame: metres, +x forward, +y up along the body or bone, +z to the skier's right. The

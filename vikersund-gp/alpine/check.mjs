@@ -1,7 +1,7 @@
-// The numeric check of the alpine physics (docs/SLALOM.md, section 4.8). Node only, no browser:
+// The numeric check of the alpine physics (vikersund-gp/SLALOM.md, section 4.8). Node only, no browser:
 //
-//   node scripts/vikersund-alpine/check.mjs          all of it (about a minute)
-//   node scripts/vikersund-alpine/check.mjs simple   only the six simple cases
+//   node vikersund-gp/alpine/check.mjs          all of it (about a minute)
+//   node vikersund-gp/alpine/check.mjs simple   only the six simple cases
 //
 // Prints a table and exits with an error if anything is outside its window. The windows are the plan's; do not widen
 // them to pass: change the physics, the courses or the driver.

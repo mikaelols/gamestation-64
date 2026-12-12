@@ -1,8 +1,8 @@
 # Vikersund GP: slalom and giant slalom
 
-A plan for two new Olympic events in Vikersund GP (`public/games/monsterhoppet/`). The one hard requirement is **realistic physics**. Two sessions build from this file alone: a **coding session** and a **modelling session** (Blender). Section 9 says who owns which files. All six coding milestones are built: C1 (the physics, the courses and the check), C2 (the slope on screen, keys, the gate rules), C3 (touch, the HUD, sound, pause, snow), C4 (the event in the Olympic mode), C5 (the line on easy, the finish lunge, README) and C6 (Oslo 1952); the History table at the end says what else is.
+A plan for two new Olympic events in Vikersund GP (`public/games/vikersund-gp/`). The one hard requirement is **realistic physics**. Two sessions build from this file alone: a **coding session** and a **modelling session** (Blender). Section 9 says who owns which files. All six coding milestones are built: C1 (the physics, the courses and the check), C2 (the slope on screen, keys, the gate rules), C3 (touch, the HUD, sound, pause, snow), C4 (the event in the Olympic mode), C5 (the line on easy, the finish lunge, README) and C6 (Oslo 1952); the History table at the end says what else is.
 
-Read before starting: the header of `mods/vgp.js`, `mods/olympics.js`, and the README sections "Vikersund GP's mods" and "Vikersund GP's models".
+Read before starting: the header of `mods/vgp.js`, `mods/olympics.js`, and the sections "The mods" and "The models" of `vikersund-gp/README.md` (until 2026-12-12 they were "Vikersund GP's mods" and "Vikersund GP's models" in the root README).
 
 ## 1. What was found in the running game
 
@@ -38,7 +38,7 @@ These facts were checked in the browser on 2026-12-05. They decide the architect
 
 ### 3.1 New files
 
-All in `public/games/monsterhoppet/mods/`, plain classic scripts like the others, loaded in `index.html` after `olympic-director.js` and before `olympics.js`, in this order.
+All in `public/games/vikersund-gp/mods/`, plain classic scripts like the others, loaded in `index.html` after `olympic-director.js` and before `olympics.js`, in this order.
 
 | File | What it holds |
 | --- | --- |
@@ -49,7 +49,7 @@ All in `public/games/monsterhoppet/mods/`, plain classic scripts like the others
 | `alpine.js` | One run from start to finish: the state machine (in the start house, running, finished, out), keys and touch, the camera, the HUD, sound, pause. Exposes `vgp.alpine`. |
 | `alpine-event.js` | The Olympic event: the field, start order, the opponents' times, two runs, the boards, and the hand-over to `olympics.js` for the result, the medal and the ceremony. |
 
-Outside the mods folder: `scripts/vikersund-alpine/check.mjs`, the numeric check of section 4.8 (Node, no browser).
+Outside the mods folder: `vikersund-gp/alpine/check.mjs`, the numeric check of section 4.8 (Node, no browser).
 
 ### 3.2 `vgp.alpine` (in `alpine.js`)
 
@@ -233,7 +233,7 @@ The venues: Hafjell 1994, giant slalom from 644 m down to 273 m (371 m), 17.8° 
 
 The course rules above are as remembered and as a quick search confirmed them; rule editions differ a little (30 to 35 % or 32 to 38 % for slalom turns). The game only uses them to set courses, so that is close enough. Check them against the FIS rule book before quoting any of them to the player.
 
-**The check** is `node scripts/vikersund-alpine/check.mjs` (about 25 s; `... check.mjs simple` runs only the six simple cases). It loads `alpine-physics.js` and `alpine-course.js`, prints a table and exits with an error if anything is outside its window. The modern presets run on `injected` snow, the 1994 presets on `packed`. Peak load is measured as a body feels it: smoothed over 0.05 s, not one step's spike.
+**The check** is `node vikersund-gp/alpine/check.mjs` (about 25 s; `... check.mjs simple` runs only the six simple cases). It loads `alpine-physics.js` and `alpine-course.js`, prints a table and exits with an error if anything is outside its window. The modern presets run on `injected` snow, the 1994 presets on `packed`. Peak load is measured as a body feels it: smoothed over 0.05 s, not one step's spike.
 
 Simple cases, each against a formula:
 
@@ -518,7 +518,7 @@ Norwegian times use a comma (54,21). Minutes as 1.02,45.
 
 ### 7.1 The rules of the files
 
-The format is the existing `.vgm`, version 1, unchanged (`scripts/vikersund-models/vgpm.py` writes it, `vgp.modelFile.load(url)` reads it and returns `{ parts, meta }`). Files go in `public/games/monsterhoppet/assets/models/`.
+The format is the existing `.vgm`, version 1, unchanged (`vikersund-gp/models/vgpm.py` writes it, `vgp.modelFile.load(url)` reads it and returns `{ parts, meta }`). Files go in `public/games/vikersund-gp/assets/models/`.
 
 - **Units and axes.** Metres. +x forward (for the skier: where he faces; for course items: down the hill), +y up, +z to the right.
 - **A part's origin is its pivot**: where the code holds it and turns it. Given for each part below.
@@ -535,7 +535,7 @@ The format is the existing `.vgm`, version 1, unchanged (`scripts/vikersund-mode
 
 ### 7.2 The skier: `alpine-skier.vgm`
 
-About 9,000 triangles in all. `scripts/vikersund-models/body.py` already builds a jumper's body from cross-sections; reuse its builders where they fit, with an alpine racer's shape (stronger thighs, a tight suit with no loose cloth, a rounder helmet).
+About 9,000 triangles in all. `vikersund-gp/models/body.py` already builds a jumper's body from cross-sections; reuse its builders where they fit, with an alpine racer's shape (stronger thighs, a tight suit with no loose cloth, a rounder helmet).
 
 | Part | What | Size | Triangles | Origin and direction | Colour |
 | --- | --- | --- | --- | --- | --- |
@@ -704,22 +704,22 @@ Both sessions work in the same checkout. They never edit the same file.
 
 | Coding session | Modelling session |
 | --- | --- |
-| `mods/alpine-physics.js`, `alpine-course.js`, `alpine-skier.js`, `alpine-world.js`, `alpine.js`, `alpine-event.js` (new) | `scripts/vikersund-models/alpine_body.py`, `alpine_gear.py`, `alpine_gates.py`, `alpine_venue.py`, `alpine_1952.py` (new) |
-| `mods/olympics.js`, `mods/mods.css` (a new section "alpine" at the end), `mods/vgp.js` (the header's file list only) | `scripts/vikersund-models/build.py` (new `--only alpine-skier`, `alpine-gear`, `alpine-gates`, `alpine-venue`, `alpine-1952`; the default builds everything) |
-| `index.html` (six script tags), `game.json` (new achievements) | `scripts/vikersund-models/vgpm.py`, only if a helper is missing; the file format stays version 1 |
-| `scripts/vikersund-alpine/check.mjs` (new) | `public/games/monsterhoppet/assets/models/alpine-*.vgm` (new) |
+| `mods/alpine-physics.js`, `alpine-course.js`, `alpine-skier.js`, `alpine-world.js`, `alpine.js`, `alpine-event.js` (new) | `vikersund-gp/models/alpine_body.py`, `alpine_gear.py`, `alpine_gates.py`, `alpine_venue.py`, `alpine_1952.py` (new) |
+| `mods/olympics.js`, `mods/mods.css` (a new section "alpine" at the end), `mods/vgp.js` (the header's file list only) | `vikersund-gp/models/build.py` (new `--only alpine-skier`, `alpine-gear`, `alpine-gates`, `alpine-venue`, `alpine-1952`; the default builds everything) |
+| `index.html` (six script tags), `game.json` (new achievements) | `vikersund-gp/models/vgpm.py`, only if a helper is missing; the file format stays version 1 |
+| `vikersund-gp/alpine/check.mjs` (new) | `public/games/vikersund-gp/assets/models/alpine-*.vgm` (new) |
 | `README.md`: the mods table and the hooks paragraph under "Vikersund GP's mods" | `README.md`: a new part "The alpine models" at the end of "Vikersund GP's models", written as its last step |
-| `docs/SLALOM.md`: sections 3 to 6 and 9, when a decision changes | `docs/SLALOM.md`: section 7, when a part changes |
+| `vikersund-gp/SLALOM.md`: sections 3 to 6 and 9, when a decision changes | `vikersund-gp/SLALOM.md`: section 7, when a part changes |
 
 `body.py`, `skis.py` and `room.py` are imported from, not edited. `olympic-flags.js`, `olympic-venue.js`, `olympic-arena.js`, `olympic-hills.js`, `olympic-director.js`, `jumper-models.js` and the bundle are not touched by either.
 
-Blender runs headless, as now: `& "C:\Program Files\Blender Foundation\Blender 4.2\blender.exe" --background --factory-startup --python scripts/vikersund-models/build.py -- --only alpine-gates --render shots`.
+Blender runs headless, as now: `& "C:\Program Files\Blender Foundation\Blender 4.2\blender.exe" --background --factory-startup --python vikersund-gp/models/build.py -- --only alpine-gates --render shots`.
 
 ### 9.2 Coding milestones
 
 | | What | Done when |
 | --- | --- | --- |
-| **C1** | `alpine-physics.js`, `alpine-course.js` and the check script. The two Hafjell venues, four fixed courses, the scripted driver. No graphics. | `node scripts/vikersund-alpine/check.mjs` passes every case and window of 4.8 for giant slalom and for slalom. This is the milestone that makes the physics real; it gets the time it needs. |
+| **C1** | `alpine-physics.js`, `alpine-course.js` and the check script. The two Hafjell venues, four fixed courses, the scripted driver. No graphics. | `node vikersund-gp/alpine/check.mjs` passes every case and window of 4.8 for giant slalom and for slalom. This is the milestone that makes the physics real; it gets the time it needs. |
 | **C2** | The slope on screen: take over and hand back, the terrain, stand-in skier and gates, the camera, the three inputs on keys, the clock, gate rules. `?alpine=gs` and `?alpine=sl`. | A run can be skied from the start house to the finish on desktop with a time shown; a missed gate, a straddle and a fall each end the run with the right text; after leaving, an ordinary jump from the main menu plays as before; no console errors. |
 | **C3** | Touch controls and the upright-phone layout, the HUD, sound, pause, snow spray and tracks, the skier's poses driven by the simulation. | The same run is playable at 390 × 844 with touch; the HUD covers neither the skier nor the next gate; Esc and a hidden tab pause the clock; the camera, the snow and the sound of 5.5 are in, and a slalom run passes the test at the end of 5.5. |
 | **C4** | The event: `alpine-event.js` and the changes to `olympics.js`. Field, start order, opponents' times, two runs, the boards, the result, medals, the run of the Games, achievements. | Both events can be played from the OL button to the final board, alone and as part of the Games, in English and Norwegian; going out in the first run ends on a board that says so; a medal runs the ceremony; a run of the Games saved before the update still works. |
@@ -958,7 +958,7 @@ The real course fell 169 m over 422.5 m: 23.6° on average, which is steep for a
 | 2026-12-05 | Section 7, from the modelling session: the boot's cuff moved from `boot` to `shin` (it follows the shin, so the ankle closes); the boot's and the skis' origin is under the ankle, 0.04 behind the sole's middle; `meta.gear` and how the pole sits in the fist are written down; the cloth's uv direction. |
 | 2026-12-05 | Section 7, from the modelling session, with all five files built: `meta.rig` has the shoulders at 0.35 and the neck at 0.48; `startBoard` and `scoreFace` are parts of their own, so a painted picture never lands on timber or steel; what is one-sided and what two-sided is written down; 7.6 lists the 1952 parts as built, with `hips52` added and `meta.gear52`. |
 | 2026-12-05 | The user accepted all five recommendations (section 11): both Games, skis of the era, part of the run, the real gate rule, shortened hills. |
-| 2026-12-05 | C1 built: `alpine-physics.js`, `alpine-course.js`, `scripts/vikersund-alpine/check.mjs`. The check passes. Changed to get there (4.10): slip constant 0.03, angulation 28°, lean lag 0.1 s; slalom courses 50 gates with 1.6 to 2.6 m offsets, giant slalom offsets 5 to 7.5 m; the driver plans its speed, tries its inputs on a copy of the skier and follows a half-cosine line. |
+| 2026-12-05 | C1 built: `alpine-physics.js`, `alpine-course.js`, `vikersund-gp/alpine/check.mjs`. The check passes. Changed to get there (4.10): slip constant 0.03, angulation 28°, lean lag 0.1 s; slalom courses 50 gates with 1.6 to 2.6 m offsets, giant slalom offsets 5 to 7.5 m; the driver plans its speed, tries its inputs on a copy of the skier and follows a half-cosine line. |
 | 2026-12-05 | C2 built: `alpine-world.js`, `alpine-skier.js`, `alpine.js`, the script tags, the `alpine` section of `mods.css`; `alpine-event.js` holds its place until C4. The real models load at once (all five files were there); every part has a stand-in. Fog 0.0009 as planned; the camera's far plane is left as the game has it (the sky would be cut off). Added for testing: `&auto=1` lets the scripted driver ski the run on screen, and `vgp.alpine.current` is the run on screen. A skier who comes to a standstill reads "Did not finish", not "Fell". The driver's giant slalom run 1 takes 62.13 s on screen, the same as in Node. |
 | 2026-12-05 | C3 built: touch (a steering zone on the left 60 %, two buttons on the right, a pause button), the upright layout, the HUD with splits against the stored best (`vgp.alpine.v1`), sound from WebAudio, the pause card, spray, tracks, the lens burst, buzz, and the camera of 5.5. The edge bar turns orange at 8° of slip, not at any slip: the 1994 slalom ski skids in most of every turn, and the bar was orange all the time. In the start house the camera stands in front of the house beside the skier, then drops in behind. Tested at 390 × 844 with synthetic touch. Not yet watched at full frame rate: the preview pane ran hidden, so the test at the end of 5.5 is still open. |
 | 2026-12-05 | C4 built: `alpine-event.js` and the changes to `olympics.js` as 3.4 says. The kit also holds `close`, `abandon`, `words` and `state`. The driver's times for the four Hafjell courses are kept in a table (`REFERENCE` in `alpine-course.js`) so the game does not drive a whole run when an event starts; the check script fails if the table and the driver disagree. Opponents start at `k = 1.03`. `finish()` also takes `time`, gives a medal only for places 1 to 3, and gives the bad-weather prize only for jumping. The king has his own words for an alpine gold. New achievements: `alpine-gold` (Through the Gates) and `alpine-double` (Hafjell Double); Clean Sweep now says ski-jumping golds. For testing: `?alpine=gs&auto=1` lets the driver ski. |
@@ -987,5 +987,5 @@ The real course fell 169 m over 422.5 m: 23.6° on average, which is steep for a
 | 2026-12-06 | On the user's word: the gates glow more (`glowing` in `alpine-world.js`: 0.9 for poles, 0.8 for cloth, up from 0.35 and 0.5). |
 | 2026-12-06 | On the user's word: in a tuck the poles lie back along the forearms instead of standing up over the head (the forearm's frame could only hold a pole square to it; `alpine-skier.js`); the gate glow is back at 0.35 and 0.5; a small point hangs over the next gate's turning pole in the gate's colour, and a smaller one over the gate after (`gates.mark` in `alpine-world.js`). |
 | 2026-12-06 | On the user's word, with a screenshot of the tuck from behind (the poles rose over the shoulders): the tuck's fists are lower (0.1 above the pelvis, not 0.36) and wider, and the poles point straight back past the hips with the tips a little apart; the 1952 tuck likewise. The gate markers are 2.4 times as big, see-through (0.42, and 0.25 for the gate after), hang higher and float slowly up and down. Not seen close up in the preview pane. |
-| 2026-12-08 | On the user's word, with a video of three Hafjell slalom runs (1:38 at 20 to 25 km/h against a field at 57 to 62 s; a tuck all the way goes out; tapping Space works on parts only): **the slalom could not be won by hand.** The field's times were the driver's (a planner with analogue steering) times 1.03 to 1.12, and a held key turns the skis about 105° a second where the course at racing speed needs about 130° and quick edge changes. Built: an **edge assist** (`alpine.js`, `Driver.hands` and `ASSIST` in `alpine-course.js`): the player holds a side and the driver's planner, kept to that side, sets how much edge; Space brakes (a skid) instead of spinning the skis; `vgp.alpine.rawSteer` turns it off. The field is paced per discipline (`K` in `alpine-event.js`: slalom 1.2, giant slalom 1.04 times the driver, and 0.06 slower on easy, 0.04 faster on hard). Rødkleiva's wall is 28°, not 34.5° (the driver itself changed edges three times a second on it); seeds 10 and 14; REFERENCE updated for both runs; the check's peak g window for 1952 is 1.7 to 2.7 (was 2.6) and it compares the drop with 169 m. More balance help (easy 0.8, normal 0.6, hard 0.3), a wider zone and a little forgiveness for straddling a pole on easy and normal. Measured with `scripts/vikersund-alpine/assist.mjs` (a stand-in who picks the side 0.1 or 0.2 s late): at 0.1 s it finishes 6 of 6 at Hafjell slalom at 1.12 to 1.14 times the driver, Rødkleiva 1.09 to 1.14, giant slalom 1.00 to 1.07; at 0.2 s late about half the slalom runs go out. In the game, on left and right keys alone, Hafjell slalom finished in 62.0 s. **Not played by a person:** the field's pace is set from these figures and needs the user's run to confirm. Also fixed: the pause sheet could outlive its run and lie dead over the menu (`finishRun` and `leave` now remove it). |
+| 2026-12-08 | On the user's word, with a video of three Hafjell slalom runs (1:38 at 20 to 25 km/h against a field at 57 to 62 s; a tuck all the way goes out; tapping Space works on parts only): **the slalom could not be won by hand.** The field's times were the driver's (a planner with analogue steering) times 1.03 to 1.12, and a held key turns the skis about 105° a second where the course at racing speed needs about 130° and quick edge changes. Built: an **edge assist** (`alpine.js`, `Driver.hands` and `ASSIST` in `alpine-course.js`): the player holds a side and the driver's planner, kept to that side, sets how much edge; Space brakes (a skid) instead of spinning the skis; `vgp.alpine.rawSteer` turns it off. The field is paced per discipline (`K` in `alpine-event.js`: slalom 1.2, giant slalom 1.04 times the driver, and 0.06 slower on easy, 0.04 faster on hard). Rødkleiva's wall is 28°, not 34.5° (the driver itself changed edges three times a second on it); seeds 10 and 14; REFERENCE updated for both runs; the check's peak g window for 1952 is 1.7 to 2.7 (was 2.6) and it compares the drop with 169 m. More balance help (easy 0.8, normal 0.6, hard 0.3), a wider zone and a little forgiveness for straddling a pole on easy and normal. Measured with `vikersund-gp/alpine/assist.mjs` (a stand-in who picks the side 0.1 or 0.2 s late): at 0.1 s it finishes 6 of 6 at Hafjell slalom at 1.12 to 1.14 times the driver, Rødkleiva 1.09 to 1.14, giant slalom 1.00 to 1.07; at 0.2 s late about half the slalom runs go out. In the game, on left and right keys alone, Hafjell slalom finished in 62.0 s. **Not played by a person:** the field's pace is set from these figures and needs the user's run to confirm. Also fixed: the pause sheet could outlive its run and lie dead over the menu (`finishRun` and `leave` now remove it). |
 | 2026-12-08 | On the user's word (the giant slalom was fine by hand before the assist): in giant slalom the edge is half the hand's own, ramped from the keys as before, and half the assist's (`mix: 0.5` in `ASSIST.gs`; slalom stays all assist). The stand-in in `assist.mjs` cannot judge this: it holds a side fully the way the planner would and never eases off, so with the blend it over-turns and goes out in most Hafjell runs. Not played by a person. |

@@ -5,7 +5,10 @@ export default {
 
   // The cartridge the shelf opens on (its folder name in public/games).
   // A link such as /#/star-catcher always wins over this.
-  defaultGame: 'monsterhoppet',
+  defaultGame: 'vikersund-gp',
+  // Games whose folder was renamed: old slug -> new. Old links still open the game, and what a
+  // player kept under the old slug (achievements, label art, the game picked last) moves over.
+  renamedGames: { monsterhoppet: 'vikersund-gp' },
   // true = reopen on the game each visitor picked last, instead of defaultGame.
   rememberLastGame: false,
 

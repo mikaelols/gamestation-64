@@ -16,6 +16,8 @@
 // (A game may also send `title` and `description` along, for an achievement that is not listed.)
 // What a player has earned is kept in this browser. See the README ("Achievements").
 
+import config from './config.js';
+
 const KEY = 'gs64:achievements';
 
 export const TIERS = {
@@ -35,6 +37,26 @@ try {
   if (raw && typeof raw.progress === 'object' && raw.progress) data.progress = raw.progress;
 } catch {
   /* private mode or bad data: start fresh, kept in memory */
+}
+if (moveRenamed()) save();
+
+/** A game's folder was renamed (config.renamedGames): file what it earned under its new slug. */
+function moveRenamed() {
+  let moved = false;
+  for (const [from, to] of Object.entries(config.renamedGames || {})) {
+    for (const which of ['reported', 'progress']) {
+      for (const key of Object.keys(data[which])) {
+        if (!key.startsWith(`${from}:`)) continue;
+        const next = `${to}:${key.slice(from.length + 1)}`;
+        const value = data[which][key];
+        if (which === 'reported') data[which][next] ??= { ...value, slug: to };
+        else data[which][next] = Math.max(data[which][next] || 0, value);
+        delete data[which][key];
+        moved = true;
+      }
+    }
+  }
+  return moved;
 }
 
 function save() {

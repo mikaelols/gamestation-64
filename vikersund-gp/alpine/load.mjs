@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const dir = fileURLToPath(new URL('../../public/games/monsterhoppet/mods/', import.meta.url));
+const dir = fileURLToPath(new URL('../../public/games/vikersund-gp/mods/', import.meta.url));
 
 export function loadAlpine() {
   const loaded = {};

@@ -1,6 +1,6 @@
 // Builds the splat spike add-on for Vikersund GP (see addon.ts) into the game's folder:
 //
-//   npx vite build --config scripts/vikersund-splat/vite.config.mjs
+//   npx vite build --config vikersund-gp/splat/vite.config.mjs
 //
 // The renderer itself is not copied here: it is read from the Globe Courier project next door
 // ("Flight delivery game/src/splat"), so there is one copy of that code. three.js comes from this repo.
@@ -24,7 +24,7 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
-    outDir: path.resolve(repo, 'public/games/monsterhoppet/assets'),
+    outDir: path.resolve(repo, 'public/games/vikersund-gp/assets'),
     emptyOutDir: false,
     lib: { entry: path.resolve(here, 'addon.ts'), formats: ['es'], fileName: () => 'splat-addon.js' },
     rollupOptions: { output: { inlineDynamicImports: true } },

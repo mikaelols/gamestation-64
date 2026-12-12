@@ -10,7 +10,7 @@
 
   const POINTS = { bronze: 10, silver: 25, gold: 50 };
   // the game's folder name: the shelf files what it knows under "<folder>:<id>"
-  const SLUG = (location.pathname.match(/\/games\/([^/]+)\//) || [])[1] || 'monsterhoppet';
+  const SLUG = (location.pathname.match(/\/games\/([^/]+)\//) || [])[1] || 'vikersund-gp';
   const KEY = 'achievements.v1';
 
   let list = [];

@@ -209,7 +209,7 @@
     if (s.sparkle) sparkle(ctx);
   }
 
-  /** How far the modelled helmet's shell is from its axis at a height (as scripts/vikersund-models/body.py has it). */
+  /** How far the modelled helmet's shell is from its axis at a height (as vikersund-gp/models/body.py has it). */
   const helmetRadius = (y) => 0.101 * Math.max(0, 1 - Math.min(1, Math.max(0, (y - 0.09) / 0.122)) ** 2.25) ** (1 / 2.25);
   /**
    * A band over the top of the modelled helmet, front to back, `half` metres to each side of the middle. Wrapped

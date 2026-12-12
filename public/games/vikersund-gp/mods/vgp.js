@@ -20,7 +20,7 @@
 //   olympic-venue.js  the Olympic hill (rings, cauldron, flags, the look of the era) and the medal ceremony
 //   olympic-arena.js  what stood round those hills in 1952 and 1994: tower, stands, the second hill of the pair
 //   olympic-director.js the producer: the opening shots of an event, and the camera work of the medal ceremony
-//   alpine-physics.js the alpine skier as a ski on snow: edges, skid, drag, the fixed step (docs/SLALOM.md)
+//   alpine-physics.js the alpine skier as a ski on snow: edges, skid, drag, the fixed step (vikersund-gp/SLALOM.md)
 //   alpine-course.js  the alpine hills, the courses and their gates, the gate rules, the scripted driver
 //   alpine-world.js   the alpine slope on screen: snow, gates, nets, start and finish, spray and tracks
 //   alpine-skier.js   the alpine skier's figure, posed from the simulation

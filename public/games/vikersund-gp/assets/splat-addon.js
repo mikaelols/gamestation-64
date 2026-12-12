@@ -5150,7 +5150,7 @@ function Kr(e, t, n, r = !0) {
 		signature: n
 	};
 }
-// scripts/vikersund-splat/addon.ts
+// vikersund-gp/splat/addon.ts
 var qr = new URLSearchParams(location.search), Jr = (e, t) => qr.has(e) && Number.isFinite(Number(qr.get(e))) ? Number(qr.get(e)) : t, Yr = qr.get("splatmodel"), $ = {
 	model: Yr === "plane2" || Yr === "crate" ? Yr : "jumper",
 	mode: qr.get("splatmode") === "overlay" ? "overlay" : "scene",

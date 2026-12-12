@@ -1,4 +1,4 @@
-// Vikersund GP mods: the alpine courses. See docs/SLALOM.md, section 6.
+// Vikersund GP mods: the alpine courses. See vikersund-gp/SLALOM.md, section 6.
 //
 // The venues as numbers (slope profiles), the height function, the course setter (seed to gates), one run's rules
 // (the clock, the pushes out of the start, gates passed, missed or straddled, splits, the finish) and the scripted
@@ -721,7 +721,7 @@
 
   // The driver under a player's hands (the edge assist, alpine.js): more careful than the driver alone, because a hand
   // is a little late and now and then wrong: less of the grip used, more time for an edge change, earlier braking.
-  // scripts/vikersund-alpine/assist.mjs measures what a person can ski with these.
+  // vikersund-gp/alpine/assist.mjs measures what a person can ski with these.
   const ASSIST = {
     sl: { gripUse: 1.0, turnTime: 0.75, brake: 2.4 },
     // mix 0.5: in giant slalom the hand's own edge counts for half (it was skiable by hand before the assist)
@@ -1033,7 +1033,7 @@
   }
 
   // The driver's times, worked out ahead: a run takes the driver one to three seconds of computing, too long for a page
-  // to stop for. scripts/vikersund-alpine/check.mjs fails if a time here is not what the driver skis.
+  // to stop for. vikersund-gp/alpine/check.mjs fails if a time here is not what the driver skis.
   const REFERENCE = {
     'hafjell/sl/1/sl1994': 56.061,
     'hafjell/sl/2/sl1994': 55.314,

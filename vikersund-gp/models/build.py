@@ -1,12 +1,12 @@
 # Builds the 3D models of Vikersund GP's ski jumper and writes them where the game loads them from.
 #
 #   "C:\Program Files\Blender Foundation\Blender 4.2\blender.exe" --background --factory-startup ^
-#       --python scripts/vikersund-models/build.py -- [--only <name>] [--render <folder>]
+#       --python vikersund-gp/models/build.py -- [--only <name>] [--render <folder>]
 #
 # `--only` takes skis, jumper, room, alpine-gates, alpine-gear, alpine-skier, alpine-venue or alpine-1952.
 #
-# Writes public/games/monsterhoppet/assets/models/skis.vgm, jumper.vgm and room.vgm (the format is described in
-# vgpm.py, the reader is public/games/monsterhoppet/mods/jumper-models.js). `--render` also saves check pictures of
+# Writes public/games/vikersund-gp/assets/models/skis.vgm, jumper.vgm and room.vgm (the format is described in
+# vgpm.py, the reader is public/games/vikersund-gp/mods/jumper-models.js). `--render` also saves check pictures of
 # the parts, of the whole jumper standing and of the changing room, to look at before going near the game.
 #
 #   skis.py   the ski and its binding
@@ -14,7 +14,7 @@
 #   room.py   the changing room's furnishing: lockers, bench, shelf and hooks, boot rack, lamp
 #   vgpm.py   the helpers: shapes, the export, the check pictures
 #
-# The alpine events (docs/SLALOM.md, section 7) have their own files, alpine-*.vgm, read by mods/alpine-skier.js and
+# The alpine events (vikersund-gp/SLALOM.md, section 7) have their own files, alpine-*.vgm, read by mods/alpine-skier.js and
 # mods/alpine-world.js:
 #   alpine_gates.py   slalom poles and giant slalom gates
 #   alpine_gear.py    the skis of 1994 with their bindings, the pole and its slalom guard
@@ -32,7 +32,7 @@ sys.path.insert(0, HERE)
 
 import vgpm  # noqa: E402
 
-OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'public', 'games', 'monsterhoppet', 'assets', 'models'))
+OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'public', 'games', 'vikersund-gp', 'assets', 'models'))
 
 
 def main():

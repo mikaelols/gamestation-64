@@ -1,11 +1,11 @@
-// Vikersund GP mods: the physics of a skier on an alpine slope (slalom and giant slalom). See docs/SLALOM.md, section 4.
+// Vikersund GP mods: the physics of a skier on an alpine slope (slalom and giant slalom). See vikersund-gp/SLALOM.md, section 4.
 //
 // A point mass on a height field, with the skis as a blade that grips sideways up to a limit (the same idea as a tyre
 // model in a driving game). Carving, skidding, the speed lost in a skid, light skis over a knoll and heavy legs in a
 // hollow all come out of the same few forces; nothing is scripted per turn.
 //
 // Pure numbers: no DOM, no three.js, no vgp. 1 unit is 1 metre, +y up, the course runs towards +x, +z is the skier's
-// right when he faces down the hill. Loadable in Node (module.exports) for scripts/vikersund-alpine/check.mjs.
+// right when he faces down the hill. Loadable in Node (module.exports) for vikersund-gp/alpine/check.mjs.
 //
 //   const s = AlpinePhysics.create({ ground, ski: 'sl1994', snow: 'packed', x, z, psi, speed });
 //   AlpinePhysics.step(s, { steer, tuck, pivot }, AlpinePhysics.DT);   // one fixed step

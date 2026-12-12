@@ -1,4 +1,4 @@
-# The alpine skier's skis and poles (docs/SLALOM.md, section 7.3), for mods/alpine-skier.js.
+# The alpine skier's skis and poles (vikersund-gp/SLALOM.md, section 7.3), for mods/alpine-skier.js.
 #
 # Metres, +x to the ski's tip, +y up, +z to the right.
 #   skiSL, skiGS  the long, nearly straight skis of 1994, with a plate and a binding. The origin is on the base,

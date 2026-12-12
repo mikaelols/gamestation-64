@@ -1,4 +1,4 @@
-// Vikersund GP mods: one alpine run, from the start house to the finish. See docs/SLALOM.md, sections 3.2, 3.3 and 5.
+// Vikersund GP mods: one alpine run, from the start house to the finish. See vikersund-gp/SLALOM.md, sections 3.2, 3.3 and 5.
 //
 // The state machine (in the start house, running, finished, out), the keys, the fixed-step clock, the camera, the
 // HUD and the pause. The simulation is alpine-physics.js and alpine-course.js; what is drawn is alpine-world.js and
@@ -619,7 +619,7 @@
         if (o.auto || A.testAuto) R.driver = new Course.Driver(course, kit, {});
         // the edge assist: the player picks the side and the moment, the driver's planner (kept to that side) sets
         // how hard the edge bites and when to skid. Without it a held key is a full edge or none, and no hand is
-        // quick enough to ski the gates at racing speed that way (scripts/vikersund-alpine/assist.mjs measures it).
+        // quick enough to ski the gates at racing speed that way (vikersund-gp/alpine/assist.mjs measures it).
         // `vgp.alpine.rawSteer = true` switches it off.
         else if (!A.rawSteer) {
           const as = Course.ASSIST?.[kit] || Course.ASSIST?.[disc] || {};

@@ -1,10 +1,10 @@
-// Vikersund GP mods: what is drawn on an alpine slope. See docs/SLALOM.md, sections 3.3, 5.5, 7 and 8.
+// Vikersund GP mods: what is drawn on an alpine slope. See vikersund-gp/SLALOM.md, sections 3.3, 5.5, 7 and 8.
 //
 // The terrain mesh (from the course's height function), the gates (poles that fold and whip back up, panels that
 // snap), nets, start house, finish, crowd, trees, the blue dye lines and the snow's grain; fog and light. It hides the
 // jumping world on the way in and brings it back on the way out (`enter`, `leave`).
 //
-// Model parts come from assets/models/alpine-*.vgm (made in Blender by scripts/vikersund-models/). Every part has a
+// Model parts come from assets/models/alpine-*.vgm (made in Blender by vikersund-gp/models/). Every part has a
 // stand-in of the same size, origin and direction, so nothing waits for a model: a part missing from the files keeps
 // its stand-in, and `?models=0` uses stand-ins only. `__vgp.alpine.reloadModels()` reads the files again.
 //
@@ -864,7 +864,7 @@
             }
           }
         }
-        // on easy: the driver's line, a dashed orange guide from the start to the finish (docs/SLALOM.md, 5.2)
+        // on easy: the driver's line, a dashed orange guide from the start to the finish (vikersund-gp/SLALOM.md, 5.2)
         if (opts.line && Course?.makeLine) {
           const D = Course.DRIVE[disc];
           const line = Course.makeLine(course, D.clear + (old ? 0.3 : 0), D.lead);

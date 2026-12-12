@@ -1,4 +1,4 @@
-// Vikersund GP mods: the Olympic alpine events, slalom and giant slalom. See docs/SLALOM.md, sections 3.4 and 6.5.
+// Vikersund GP mods: the Olympic alpine events, slalom and giant slalom. See vikersund-gp/SLALOM.md, sections 3.4 and 6.5.
 //
 // olympics.js starts an event of kind 'alp' here (vgp.alpineEvent.start(state)) and gets it back through its own
 // finish() for the result, the medal and the ceremony. In between: the field (50 starters from the 20 nations, the
@@ -40,7 +40,7 @@
   const STEP = [0.02, -0.05, -0.11]; // how far each of a nation's three is from the nation's strength
   // The field's pace against the scripted driver's time. The driver plans every tenth of a second with a free hand on
   // the edge; a person with keys and the edge assist skis the slalom 10 to 30 % slower than that and the giant slalom
-  // 0 to 7 % (scripts/vikersund-alpine/assist.mjs). The field is set inside those spans, so a clean run with good
+  // 0 to 7 % (vikersund-gp/alpine/assist.mjs). The field is set inside those spans, so a clean run with good
   // timing is among the medals and an ordinary clean run is near the cut for the second run.
   const K = { sl: 1.2, gs: 1.04 };
   const K_DIFF = { easy: 0.06, normal: 0, hard: -0.04 };

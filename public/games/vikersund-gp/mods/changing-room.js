@@ -3,7 +3,7 @@
 // A small wood-panelled room with lockers, a bench, a shelf with hooks, a boot rack, a poster and a lamp, built once
 // (the first time the locker opens) somewhere high above the hill where nothing else is. The walls, floor and poster
 // are painted here. The furnishing is modelled in Blender (assets/models/room.vgm, made by
-// scripts/vikersund-models/room.py, read when the room is built); if that file does not load, the room gets the
+// vikersund-gp/models/room.py, read when the room is built); if that file does not load, the room gets the
 // plain lockers, bench and lamp this file can build from boxes. While the locker is open the jumper stands in it, the camera
 // looks at him, and his skis lean against the wall behind him in the picked design (they come off his feet, so they
 // can be seen). Dragging across the room turns him round.

@@ -2,7 +2,7 @@
 // with a helmet and goggles.
 //
 // The game builds its jumper from stretched balls and tubes. This file swaps the geometry of those 16 meshes for
-// models made in Blender (scripts/vikersund-models/, see the README). The meshes themselves stay, with their
+// models made in Blender (vikersund-gp/models/, see the README). The meshes themselves stay, with their
 // materials and their places in the rig, so everything that moves or paints the jumper works as before: the poses,
 // the replay, the locker's pictures (jumper-kit.js).
 //

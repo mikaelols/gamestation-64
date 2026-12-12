@@ -106,6 +106,7 @@ function slugFromHash() {
 }
 
 function indexOfSlug(slug) {
+  slug = config.renamedGames?.[slug] || slug; // an old link or a game picked last under its old name
   return games.findIndex((g) => g.slug === slug);
 }
 

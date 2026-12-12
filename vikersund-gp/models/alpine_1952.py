@@ -1,4 +1,4 @@
-# Oslo 1952 (docs/SLALOM.md, section 7.6): what the alpine skier wore and skied on then, and what stood on the
+# Oslo 1952 (vikersund-gp/SLALOM.md, section 7.6): what the alpine skier wore and skied on then, and what stood on the
 # course. The same rules as the 1994 parts, and the same rig: a part here takes the place of the 1994 part of the
 # same name without the "52" (head52 for head, ski52 for skiSL and skiGS, and so on). The arms are the 1994 ones: in
 # a knitted sweater's sleeves they look the same.

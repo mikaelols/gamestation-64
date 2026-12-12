@@ -1,4 +1,4 @@
-# The gates of the alpine events (docs/SLALOM.md, section 7.4), for mods/alpine-world.js.
+# The gates of the alpine events (vikersund-gp/SLALOM.md, section 7.4), for mods/alpine-world.js.
 #
 # Metres, +x down the hill, +y up, +z to the right. A part's origin is where the code holds it: a pole turns on its
 # hinge, the cloth hangs from the middle of its top edge. Poles and cloth are `paint`: the code makes them red or

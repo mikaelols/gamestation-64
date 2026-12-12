@@ -7,6 +7,8 @@
 // A game folder can also carry them as files (label.png and label-mask.png, see the README). What
 // you upload here wins over the files, and "Reset" goes back to them.
 
+import config from './config.js';
+
 const DB = 'gs64';
 const STORE = 'labels';
 
@@ -100,6 +102,20 @@ export async function applyOverrides(games) {
     g.defaultMask = g.labelMask || '';
   }
   const saved = await loadAll();
+  // a game whose folder was renamed keeps the pictures it had under its old slug
+  for (const [from, to] of Object.entries(config.renamedGames || {})) {
+    if (!saved[from]) continue;
+    if (!saved[to]) {
+      saved[to] = saved[from];
+      try {
+        await run('readwrite', (s) => s.put(saved[to], to));
+      } catch {
+        /* kept for this visit only */
+      }
+    }
+    delete saved[from];
+    run('readwrite', (s) => s.delete(from)).catch(() => {});
+  }
   for (const g of games) {
     const mine = saved[g.slug];
     if (!mine) continue;

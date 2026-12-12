@@ -1,4 +1,4 @@
-# What stands on and beside an alpine course at Lillehammer 1994 (docs/SLALOM.md, section 7.5), for
+# What stands on and beside an alpine course at Lillehammer 1994 (vikersund-gp/SLALOM.md, section 7.5), for
 # mods/alpine-world.js: the start house, the finish, nets and fences, a TV tower, people and trees.
 #
 # Metres, +x down the hill, +y up, +z to the right. A part's origin is where the code puts it down: mostly its foot

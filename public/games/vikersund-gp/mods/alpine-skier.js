@@ -1,4 +1,4 @@
-// Vikersund GP mods: the alpine skier figure. See docs/SLALOM.md, sections 7.2, 7.3 and 7.6.
+// Vikersund GP mods: the alpine skier figure. See vikersund-gp/SLALOM.md, sections 7.2, 7.3 and 7.6.
 //
 // One mesh per part (hips, chest, bib, head, lens, the arms, legs, boots, skis and poles), each placed in the world
 // every frame from the simulation's state: no bones, no skinning. The legs and arms are solved as two bones each
