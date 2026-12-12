@@ -618,9 +618,17 @@
       presenter.group.position.set(2.2, 0, 9);
       presenter.group.rotation.y = Math.PI / 2; // walking in from the side
       g.add(presenter.group);
+      // a second speaker who waits at the side until the first has finished (the Clean Sweep)
+      let guest = null;
+      if (o.guest) {
+        guest = figure(PEOPLE[o.guest.presenter] || PEOPLE.official);
+        guest.group.position.set(2.2, 0, 9);
+        guest.group.rotation.y = Math.PI / 2;
+        g.add(guest.group);
+      }
 
       scene.add(g);
-      return { g, poles, people, presenter, medals: [], raise: 0, walk: 0, camMix: 0, pan: 0 };
+      return { g, poles, people, presenter, guest, medals: [], raise: 0, walk: 0, camMix: 0, pan: 0 };
     }
 
     const at = new Matrix();
@@ -738,13 +746,17 @@
       const s = show;
 
       // the presenter walks: legs swing while he moves
-      const pr = s.presenter;
-      const moving = tweens.some((t) => t.obj === pr.group.position);
-      const swing = moving ? Math.sin(clock * 9) * 0.5 : 0;
-      pr.legL.rotation.z = swing;
-      pr.legR.rotation.z = -swing;
-      pr.armL.rotation.z = -swing * 0.6;
-      pr.armR.rotation.z = s.reach != null ? s.reach : swing * 0.6;
+      for (const pr of [s.presenter, s.guest]) {
+        if (!pr) continue;
+        const moving = tweens.some((t) => t.obj === pr.group.position);
+        const swing = moving ? Math.sin(clock * 9) * 0.5 : 0;
+        pr.legL.rotation.z = swing;
+        pr.legR.rotation.z = -swing;
+        pr.armL.rotation.z = -swing * 0.6;
+        pr.armR.rotation.z = s.reach != null && pr === s.presenter ? s.reach : swing * 0.6;
+      }
+      // a simple nod while a speaker has the floor
+      for (const pr of [s.presenter, s.guest]) if (pr) pr.group.rotation.x = s.speaker === pr ? Math.sin(clock * 5) * 0.025 : 0;
 
       s.poles.forEach((p) => p && (p.flag.position.y = p.low + (p.high - p.low) * s.raise));
 
@@ -837,13 +849,18 @@
       ui?.classList.add('vgp-ceremony');
       ui?.append(layer);
       let skipLine = null;
-      const press = () => skipLine?.();
+      const press = () => {
+        if (api.speech) api.skipped = true; // in the speeches a press skips them all
+        skipLine?.();
+      };
       button.addEventListener('click', press);
       const offKey = vgp.onKey((ev) => {
         if (ev.type === 'keydown' && !ev.repeat && ['Space', 'Enter', 'NumpadEnter', 'Escape'].includes(ev.code)) press();
         return true;
       });
-      return {
+      const api = {
+        speech: false,
+        skipped: false,
         layer,
         title,
         button,
@@ -874,6 +891,7 @@
           return new Promise((resolve) => (skipLine = resolve));
         },
       };
+      return api;
     }
     const readTime = (text) => Math.min(11, 1.6 + text.length * 0.055);
 
@@ -899,7 +917,7 @@
           const st2 = STEPS[i];
           dir?.cut({ from: P(4.8, st2.h + 1.55, st2.z + 1.1), to: P(3.9, st2.h + 1.5, st2.z + 0.4), look: P(0, st2.h + 1.3, st2.z), fov: tight ? 24 : 30, seconds: 4 });
         },
-        follow: () => dir?.cut({ from: P(7.5, 1.5, 3.5), to: P(6.2, 1.7, 1.5), look: () => [gx + pr.position.x, gy + 1.35, pr.position.z], fov: 36, seconds: 4 }),
+        follow: (who = pr.position) => dir?.cut({ from: P(7.5, 1.5, 3.5), to: P(6.2, 1.7, 1.5), look: () => [gx + who.x, gy + 1.35, who.z], fov: 36, seconds: 4 }),
         // (from the front and a little to the side, so nobody on the next step stands in the way)
         two: (z) => dir?.cut({ from: P(4.4, 2.1, z + 3.1), to: P(3.5, 2.0, z + 2.3), look: P(0.6, 1.7, z), fov: 34, seconds: 12 }),
         flags: () => dir?.cut({ from: P(3.2, 1.0, 3.2), to: P(7.5, 1.6, 4.5), look: P(-3.4, 3.2, 0.6), lookTo: P(-3.4, 6.3, 0.6), fov: 46, seconds: 5.6 }),
@@ -948,23 +966,70 @@
       await st.wait(1.6);
 
       // the speech: the two of them side by side; the jumper's own line is his alone
-      if ((o.lines || []).length) shots.two(STEPS[toStep].z);
-      for (const line of o.lines || []) {
-        if (!alive()) return;
-        if (line.pause) {
-          st.say('', '');
-          shots.face(toStep, true);
-          await st.wait(line.pause);
+      // (the jumper's reply is caption only: no sound and no speaking animation, he stands still)
+      st.speech = !!o.guest; // with a second speaker one press skips all the speeches
+      let current = pr; // whoever stands on the podium now
+      const speak = async (lines, speaker) => {
+        s.speaker = speaker;
+        for (const line of lines) {
+          if (!alive() || st.skipped) break;
+          if (line.pause) {
+            st.say('', '');
+            s.speaker = null;
+            shots.face(toStep, true);
+            await st.wait(line.pause);
+            if (!alive() || st.skipped) break;
+          }
+          s.speaker = line.silent ? null : speaker;
+          st.say(line.who, line.text);
+          await st.wait(readTime(line.text));
         }
-        st.say(line.who, line.text);
-        await st.wait(readTime(line.text));
-      }
+        s.speaker = null;
+      };
+      if ((o.lines || []).length) shots.two(STEPS[toStep].z);
+      await speak(o.lines || [], s.presenter);
       if (!alive()) return;
+
+      // the second speaker: the first steps aside, the guest walks on and speaks, and the jumper answers in a caption
+      if (o.guest && !st.skipped) {
+        const gp = s.guest.group;
+        st.say('', '');
+        pr.rotation.y = -Math.PI / 2;
+        tween(pr.position, 'z', -6.5, 2.4);
+        await st.wait(1.2);
+        if (!alive()) return;
+        if (!st.skipped) {
+          shots.follow(gp.position);
+          st.say('', o.guest.presenterLine || '');
+          tween(gp.position, 'z', STEPS[toStep].z, 2.6);
+          await st.wait(2.7);
+          if (!alive()) return;
+        }
+        if (!st.skipped) {
+          tweens.length = 0;
+          pr.position.z = -6.5;
+          gp.position.z = STEPS[toStep].z;
+          gp.position.x = 1.25;
+          gp.rotation.y = Math.PI;
+          current = gp;
+          shots.two(STEPS[toStep].z);
+          await speak(o.guest.lines || [], s.guest);
+          if (!alive()) return;
+        }
+      }
+      if (st.skipped) {
+        tweens.length = 0;
+        if (o.guest) pr.position.z = -6.5; // whoever is still on the podium leaves below
+        if (current === pr && s.guest) s.guest.group.position.z = 9; // the guest never made it on
+        if (current !== pr) current.position.x = 1.25;
+      }
+      st.speech = false;
+      st.skipped = false;
 
       // he steps aside, the flags go up
       st.say('', '');
-      pr.rotation.y = -Math.PI / 2;
-      tween(pr.position, 'z', -6.5, 2.4);
+      current.rotation.y = -Math.PI / 2;
+      tween(current.position, 'z', -6.5, 2.4);
       tween(s, 'camMix', 1, 3);
       tween(s, 'raise', 1, 5.4);
       s.audio = fanfare();

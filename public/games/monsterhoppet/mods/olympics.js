@@ -948,8 +948,12 @@
       if (sweep) saved.sweep = true;
       // a run moves on to its next event
       const run = state.inRun ? saved.run : null;
+      let ukraineSweep = false; // the Clean Sweep scene: all three Lillehammer golds, as Ukraine, in this run, once
       if (run) {
         run.medals[ev.id] = medal;
+        ukraineSweep = run.nation === 'UKR' && games.id === 'lh94' && ev.sport === 'jump' && medal === 0 && !run.sweepShown
+          && GAMES[1].events.filter((e) => e.sport === 'jump').every((e) => run.medals[e.id] === 0);
+        if (ukraineSweep) run.sweepShown = true;
         // the placing and the result, for the programme
         (run.results ||= {})[ev.id] = { place: place >= 1 ? place : 0, points: time == null ? points : null, time: time ?? null };
         // who took the medals, for the medal table between the events
@@ -993,7 +997,7 @@
       const end = async () => {
         panelNow?.close();
         if (run && (medal >= 0 || grand || close)) dressHill();
-        if (run && medal >= 0) await vgp.venue?.ceremony(ceremonyFor({ medal, podium, sweep, lh }));
+        if (run && medal >= 0) await vgp.venue?.ceremony(ceremonyFor({ medal, podium, sweep, lh, ukraineSweep }));
         if (grand && state) await vgp.venue?.grandClosing({ nation, lines: t(T.grand, vgp.nations.name(nation, era), words(ORDER.length)), out: t(T.grandOut) });
         else if (close && state) await vgp.venue?.closing(t(T.closing, games.city, era));
         if (!state) return;
@@ -1010,26 +1014,31 @@
       });
     }
 
-    function ceremonyFor({ medal, podium, sweep, lh }) {
+    function ceremonyFor({ medal, podium, sweep, lh, ukraineSweep }) {
       const { ev, games, era } = state;
       const king = t(T.king[era]);
       let presenter = 'official';
       let who = t(T.official);
       let lines = t(T.officialLine, t(T.medal[medal]));
-      let after = [];
+      let guest = null;
       if (medal === 0) {
         presenter = era === 1952 ? 'haakon' : 'harald';
         who = king;
         lines = t((ev.sport === 'alpine' ? T.kingGoldAlpine : T.kingGold)[era]);
-        if (sweep) {
+        if (ukraineSweep) {
+          // the King speaks first, then the President steps up; the jumper, silent until now, answers in a caption
+          lines = t(T.sweepNorway);
+          guest = {
+            presenter: 'zelensky',
+            presenterLine: t(T.steps, t(T.president)),
+            lines: [
+              ...t(T.sweepUkraine).map((text) => ({ who: t(T.president), text })),
+              { who: t(T.you), text: T.heroyam, pause: 1.2, silent: true },
+            ],
+          };
+        } else if (sweep) {
           const nations = new Set(lh.map((m) => m.nation));
-          if (nations.size === 1 && nations.has('UKR')) {
-            presenter = 'zelensky';
-            who = t(T.president);
-            lines = t(T.sweepUkraine);
-            // the jumper, silent until now, answers
-            after = [{ who: t(T.you), text: T.heroyam, pause: 1.2 }];
-          } else lines = t(nations.size === 1 && nations.has('NOR') ? T.sweepNorway : T.sweepGuest);
+          lines = t(nations.size === 1 && nations.has('NOR') ? T.sweepNorway : T.sweepGuest);
         }
       }
       return {
@@ -1037,7 +1046,8 @@
         podium,
         presenter,
         presenterLine: t(T.steps, who),
-        lines: [...lines.map((text) => ({ who, text })), ...after],
+        lines: lines.map((text) => ({ who, text })),
+        guest,
         games,
       };
     }
