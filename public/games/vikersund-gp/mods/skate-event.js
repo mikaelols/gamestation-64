@@ -17,13 +17,15 @@
     5000: { or: 499.6, orBy: 'Ivar Ballangrud, 1936', wr: 487.3, wrBy: 'Hjalmar Andersen, 1951' },
     10000: { or: 1044.3, orBy: 'Ivar Ballangrud, 1936', wr: 992.6, wrBy: 'Hjalmar Andersen, 1952' },
   };
-  // The 1952 fields: the medallists' times are the real results; the other times are near their real places and
-  // are to be checked against the Wikipedia pages named in vikersund-gp/SKATING.md, section 5.
+  // The 1952 fields, from the English Wikipedia results tables (checked 2026-12-12, vikersund-gp/SKATING.md section 5):
+  // the top finishers and a spread further down, each name, nation and time as the page has it. Skaters of nations
+  // without a flag here (GBR, HUN, AUS, BEL) are left out, and so is Finn Helgesen (500 m, 44.0 but placed 5th
+  // behind his pair-mate Johansen), whom the tie rule would give a bronze he did not get.
   const FIELD = {
-    500: [['Ken Henry', 'USA', 43.2], ['Don McDermott', 'USA', 43.9], ['Arne Johansen', 'NOR', 44.0], ['Gordon Audley', 'CAN', 44.0], ['Finn Hodt', 'NOR', 44.2], ['Toivo Salonen', 'FIN', 44.5], ['Frank Stack', 'CAN', 44.7], ['Wim van der Voort', 'NED', 45.0], ['Lassi Parkkinen', 'FIN', 45.3], ['Carl-Erik Asplund', 'SWE', 45.6]],
-    1500: [['Hjalmar Andersen', 'NOR', 140.4], ['Wim van der Voort', 'NED', 140.6], ['Roald Aas', 'NOR', 141.6], ['Carl-Erik Asplund', 'SWE', 142.6], ['Kees Broekman', 'NED', 143.0], ['Lassi Parkkinen', 'FIN', 143.4], ['Toivo Salonen', 'FIN', 143.9], ['Ken Henry', 'USA', 144.2], ['Sverre Haugli', 'NOR', 144.6], ['Gordon Audley', 'CAN', 145.1], ['Pentti Lammio', 'FIN', 145.5], ['Anton Huiskes', 'NED', 146.0]],
-    5000: [['Hjalmar Andersen', 'NOR', 490.6], ['Kees Broekman', 'NED', 501.6], ['Sverre Haugli', 'NOR', 502.4], ['Anton Huiskes', 'NED', 508.5], ['Carl-Erik Asplund', 'SWE', 510.2], ['Pentti Lammio', 'FIN', 511.8], ['Wim van der Voort', 'NED', 513.0], ['Lassi Parkkinen', 'FIN', 515.4], ['Roald Aas', 'NOR', 518.0], ['Toivo Salonen', 'FIN', 522.6]],
-    10000: [['Hjalmar Andersen', 'NOR', 1005.8], ['Kees Broekman', 'NED', 1030.6], ['Carl-Erik Asplund', 'SWE', 1036.6], ['Pentti Lammio', 'FIN', 1040.5], ['Anton Huiskes', 'NED', 1046.1], ['Sverre Haugli', 'NOR', 1050.4], ['Lassi Parkkinen', 'FIN', 1058.0], ['Wim van der Voort', 'NED', 1066.2]],
+    500: [['Ken Henry', 'USA', 43.2], ['Don McDermott', 'USA', 43.9], ['Gordon Audley', 'CAN', 44.0], ['Arne Johansen', 'NOR', 44.0], ['Hroar Elvenes', 'NOR', 44.1], ['Kiyotaka Takabayashi', 'JPN', 44.1], ['Toivo Salonen', 'FIN', 44.2], ['Johnny Werket', 'USA', 44.5], ['Frank Stack', 'CAN', 44.8], ['Wim van der Voort', 'NED', 45.3], ['Theo Meding', 'GER', 46.8], ['Guido Citterio', 'ITA', 48.2]],
+    1500: [['Hjalmar Andersen', 'NOR', 140.4], ['Wim van der Voort', 'NED', 140.6], ['Roald Aas', 'NOR', 141.6], ['Carl-Erik Asplund', 'SWE', 142.6], ['Kees Broekman', 'NED', 142.8], ['Lassi Parkkinen', 'FIN', 143.0], ['Sigvard Ericsson', 'SWE', 143.4], ['Ivar Martinsen', 'NOR', 143.4], ['Ken Henry', 'USA', 145.0], ['Toivo Salonen', 'FIN', 147.4], ['Enrico Musolino', 'ITA', 150.7], ['Konrad Pecher', 'AUT', 154.8]],
+    5000: [['Hjalmar Andersen', 'NOR', 490.6], ['Kees Broekman', 'NED', 501.6], ['Sverre Haugli', 'NOR', 502.4], ['Anton Huiskes', 'NED', 508.5], ['Wim van der Voort', 'NED', 510.6], ['Carl-Erik Asplund', 'SWE', 510.7], ['Pentti Lammio', 'FIN', 511.9], ['Arthur Mannsbarth', 'AUT', 516.3], ['Yoshiyasu Gomi', 'JPN', 518.6], ['Ken Henry', 'USA', 539.9]],
+    10000: [['Hjalmar Andersen', 'NOR', 1005.8], ['Kees Broekman', 'NED', 1030.6], ['Carl-Erik Asplund', 'SWE', 1036.6], ['Pentti Lammio', 'FIN', 1040.5], ['Anton Huiskes', 'NED', 1045.5], ['Sverre Haugli', 'NOR', 1050.2], ['Kazuhiko Sugawara', 'JPN', 1054.0], ['Lassi Parkkinen', 'FIN', 1056.8], ['Arthur Mannsbarth', 'AUT', 1064.2], ['Guido Caroli', 'ITA', 1153.6]],
   };
   const NAME = { 500: { en: '500 m', nb: '500 m' }, 1500: { en: '1500 m', nb: '1500 m' }, 5000: { en: '5000 m', nb: '5000 m' }, 10000: { en: '10,000 m', nb: '10 000 m' } };
   const TX = {
