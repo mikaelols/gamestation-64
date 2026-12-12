@@ -89,6 +89,7 @@
       const frac = pairs.length > 1 ? pi / (pairs.length - 1) : 0;
       E = { state, D, field, me, pairs, pi, opp, inner, frac };
       const mine = E;
+      k?.close(); // the nation picker (olympics.js) would cover the intro
       await SW.intro({ D, event: t(NAME[D]) });
       if (E !== mine) return;
       before();

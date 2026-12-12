@@ -59,7 +59,8 @@
       } else held[k] = down;
       return true;
     });
-    window.addEventListener('blur', () => Object.keys(held).forEach((k) => (held[k] = false)));
+    const letGo = () => Object.keys(held).forEach((k) => (held[k] = false));
+    window.addEventListener('blur', letGo);
 
     // ---------- sound: the pistol, the brass bell, the blades, the crowd ----------
     let ac = null, out = null, noiseBuf = null, crowd = null;
@@ -217,6 +218,7 @@
       SW.world.group.add(me.group, opp.group);
       const release = vgp.lockInput();
       S.active = true;
+      letGo(); // a key held when the last race ended (its keyup went to a panel) must not lean or sprint this one
       R = {
         st, D, sp, me, oppFig: opp, queue: [], started: false, oppS: 0, oppLane: st.lane === 'inner' ? 'outer' : 'inner', oppDelay: 0, acc: 0, clock: 0,
         opp: o.opp, oppT: o.opp.time * (D === 10000 ? 1 : 1), resolve, release, hud: hud(o), cam: null, oppFoot: 'L', oppStrokeT: 0, after: 0,
@@ -234,6 +236,7 @@
       if (!r) return;
       R = null;
       S.active = false;
+      letGo();
       r.paused?.remove();
       r.hud.remove();
       r.release?.();
