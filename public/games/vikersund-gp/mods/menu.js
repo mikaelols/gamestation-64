@@ -37,6 +37,7 @@
     upNext: { en: 'Up next', nb: 'Neste' },
     fmtInd: { en: 'Qualification + 2 rounds', nb: 'Kvalifisering + 2 omganger' },
     fmtTeam: { en: '4 jumpers · 2 rounds', nb: '4 hoppere · 2 omganger' },
+    fmtSkate: { en: 'Pairs · one race', nb: 'Par · ett løp' },
     fmtRuns: { en: (n) => (n === 1 ? 'One run' : `${n} runs`), nb: (n) => (n === 1 ? 'Én omgang' : `${n} omganger`) },
     placeN: { en: (n) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'} place`, nb: (n) => `${n}. plass` },
     noFinish: { en: 'No result', nb: 'Uten resultat' },
@@ -50,7 +51,7 @@
     medalsWon: { en: 'Medals', nb: 'Medaljer' },
     venue: { en: 'Venue', nb: 'Arena' },
     sports: { en: 'Sports', nb: 'Idretter' },
-    sportsList: { en: 'Ski jumping, slalom, giant slalom', nb: 'Skihopp, slalåm, storslalåm' },
+    sportsList: { en: 'Ski jumping, slalom, giant slalom, speed skating', nb: 'Skihopp, slalåm, storslalåm, skøyter' },
     editions: { en: 'Olympic editions', nb: 'Olympiske leker' },
     editionOf: { en: (r) => `${r} Olympic Winter Games`, nb: (r) => `De ${r}. olympiske vinterleker` },
     gamesTitle: { en: 'Olympic Games', nb: 'Olympiske leker' },
@@ -327,7 +328,7 @@
 
       function gamesPage(s) {
         const venueOf = (g, ev) => (ev.sport === 'skate' ? 'Bislett stadion' : ev.sport === 'alpine' ? vgp.t(globalThis.AlpineCourse?.VENUES?.[ev.venue]?.name || '') : vgp.t(g.hill));
-        const formatOf = (ev) => (ev.kind === 'team' ? tx('fmtTeam') : ev.kind === 'alp' ? tx('fmtRuns', ev.runs) : tx('fmtInd'));
+        const formatOf = (ev) => (ev.kind === 'team' ? tx('fmtTeam') : ev.kind === 'alp' ? tx('fmtRuns', ev.runs) : ev.kind === 'skate' ? tx('fmtSkate') : tx('fmtInd'));
         const cards = O.games.map((g) => {
           // the programme: the events in the order they are held, under their sport
           const groups = [];

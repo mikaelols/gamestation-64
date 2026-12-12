@@ -286,6 +286,7 @@
     btwNoResult: { en: 'No result', nb: 'Uten resultat' },
     fmtInd: { en: 'Qualification + 2 rounds', nb: 'Kvalifisering + 2 omganger' },
     fmtTeam: { en: '4 jumpers · 2 rounds', nb: '4 hoppere · 2 omganger' },
+    fmtSkate: { en: 'Pairs · one race', nb: 'Par · ett løp' },
     fmtRuns: { en: (n) => (n === 1 ? 'One run' : `${n} runs`), nb: (n) => (n === 1 ? 'Én omgang' : `${n} omganger`) },
     singles: { en: 'Single events', nb: 'Enkeltøvelser' },
     noMedalShort: { en: 'no medal', nb: 'ingen medalje' },
@@ -1098,7 +1099,7 @@
     };
 
     const venueOf = (o) => (o.ev.sport === 'skate' ? 'Bislett stadion' : o.ev.sport === 'alpine' ? t(globalThis.AlpineCourse?.VENUES?.[o.ev.venue]?.name || '') : t(o.g.hill));
-    const formatOf = (ev) => (ev.kind === 'team' ? t(T.fmtTeam) : ev.kind === 'alp' ? t(T.fmtRuns, ev.runs) : t(T.fmtInd));
+    const formatOf = (ev) => (ev.kind === 'team' ? t(T.fmtTeam) : ev.kind === 'alp' ? t(T.fmtRuns, ev.runs) : ev.kind === 'skate' ? t(T.fmtSkate) : t(T.fmtInd));
     /** The medal table of a run so far: [{ nation, count: [gold, silver, bronze], rank }], best first. */
     function medalTable(run) {
       const by = new Map();
