@@ -1,0 +1,78 @@
+# Vikersund GP: speed skating at Bislett, Oslo 1952
+
+A plan for the men's speed skating of Oslo 1952 (500, 1500, 5000 and 10,000 m) as a new Oslo 1952 event in Vikersund GP's Olympic campaign (`public/games/monsterhoppet/`), next to the jumping and the slalom and giant slalom. It follows the pattern of `docs/SLALOM.md`. Owner's decisions (request item 5, 2026-12-12): skating sits inside the existing Oslo 1952 Games; "completing the campaign" means jumping, slalom/GS **and** skating; all four distances ship together; stand-in shapes, no Blender session; the 10,000 m WR is shown as **16:32.6**, as the owner decided; the emblem may be used.
+
+## 1. Build order (a commit for each step)
+
+| Step | What | State |
+| --- | --- | --- |
+| S1 | `mods/skate-physics.js` (pure numbers, Node) and `scripts/vikersund-skate/check.mjs`; the emblem in `assets/oslo1952-emblem.webp` | **Done** (6a0205c) |
+| S2 | `mods/skate-world.js`: the Bislett bowl on top of the idling bundle through `vgp.alpineWorld.enter({ group, light, dispose })` (it hides the jumping world, sets fog and light, and gives it all back), with the oval, snowbanks, painted crowd terraces, the inner rink, the lap-board man, the starter, two box-built skaters; the exterior (concrete arches, roof flags, queue, painted bygård fronts, snowy humps) | To do |
+| S3 | `mods/skate.js`: one race (`vgp.skate.race({ D, lane, opponent, ice, era })` → `{ time, laps }`): keys, camera, HUD, pistol and smoke, bell, lap-board, pause; the film look from `alpine.js` (expose it as `vgp.alpine.film`, and let `vgp.skate.filmFull` ask for full strength in the intro) | To do |
+| S4 | `mods/skate-event.js`: the fields (section 5), the pairs, the boards (pre-race banner with WR and OR), the record check, the hand-over to `olympics.js`'s `finish()`; load the three mods in `index.html` after `alpine-event.js` | To do |
+| S5 | `olympics.js`: four events `{ id: 'oslo52-500' … 'oslo52-10000', kind: 'skate', sport: 'skate', D }` at the end of Oslo's list (a run stores medals by event id, so this is safe); `begin()` hands `kind: 'skate'` to `vgp.skateEvent.start(state)`; `finish()` plays the Bislett medal ceremony instead of the jumping hill's for skating, and the Bislett closing at dusk when every Oslo 1952 event is done | To do |
+| S6 | The ceremonies in `skate-world.js`: wooden podium on the infield, Princess Ragnhild, three flags rising, a shared step for a tie to the tenth; the closing at dusk with the flame and the emblem. `olympic-flags.js` needs a `PAINT.NED` (the Netherlands is not in its list; add the painter only, not a choosable nation) | To do |
+
+## 2. Race days and records (shown exactly so)
+
+| Distance | Laps | Day | Weather | OR before the Games | WR | Benchmark |
+| --- | --- | --- | --- | --- | --- | --- |
+| 500 m | 1.25 | Sat 16 Feb 1952 | Crisp, sunny winter morning, −6 °C | 43.1 (Finn Helgesen, 1948) | 41.8 (Hans Engnestangen, 1938) | 43.2 (ties the OR) |
+| 1500 m | 3.75 | Mon 18 Feb 1952 | Crisp, partly sunny afternoon, −3 °C | 2:17.6 (Sverre Farstad, 1948) | 2:13.8 (Hans Engnestangen, 1939) | 2:20.4 |
+| 5000 m | 12.5 | Sun 17 Feb 1952 | Bright, clear winter afternoon, −4 °C | 8:19.6 (Ivar Ballangrud, 1936) | 8:07.3 (Hjalmar Andersen, 1951) | 8:10.6 (new OR) |
+| 10,000 m | 25 | Tue 19 Feb 1952 | Milder, sunny/overcast afternoon, +1 °C | 17:24.3 (Ivar Ballangrud, 1936) | 16:32.6 (Hjalmar Andersen, 1952) | 16:45.8 (new OR) |
+
+These numbers live in `SkatePhysics.DIST` (seconds). The intro plays the exterior, then the film-filtered weather card (venue "Bislett stadion, Oslo", the date, the weather, the temperature, the emblem), then the interior.
+
+## 3. Physics (`skate-physics.js`)
+
+- **The oval.** 400 m a lap, measured along the track. Phase 0 is the finish line at the end of the home straight; turn 1 (0–100 m), the back straight where the lanes cross (100–200), turn 2 (200–300), the home straight (300–400). A race of D m starts at phase `(400 − D mod 400) mod 400`. Lane centres in the turns: inner 26 m, outer 30 m (used for the lean; the official distance is the same in both lanes, as the crossing makes it on a real oval). The lanes swap where the back straight ends (event `cross`).
+- **Stride.** L and R in turn. A stroke's quality is a Gaussian of how far it is from the beat (0.86 s cruising, 0.75 s sprinting, 0.42 s on the running start), harsher when early. The same foot twice, or quality under 0.3, is a slip: speed lost, nothing gained. A good stroke adds `gain · q · (1 − v / vmax)`. Shift is the sprint (arms swinging): 2.2 times the push, drawing on a tank of 72 s; under a quarter of the tank the push fades to 72 %.
+- **Drag.** `air · v² + μ · g · ice`: air 0.0026 (upright wool, 0.32 m²), μ 0.0052.
+- **Corner lean.** ↑ / ↓ move the lean at 30°/s. The turn needs `atan(v² / (r g))` (17° to 30°). More than 4° too little drifts wide; 1.35 m out is the snowbank: a bump that keeps 88 % of the speed. More than 6° too much for 0.35 s catches the inside edge: a stumble that keeps 86 %.
+- **Soft ice** (10,000 m only): ice friction × `1 + 0.7 · frac`, `frac` 0 for the first pair and 1 for the last.
+- **Bell** when the last 400 m begin (not the 500 m, which is all one lap and a bit). **Lap** events at each pass of the finish line give the lap-board its last lap; `goldAt(D, s)` gives the gold schedule for its +/−.
+- **Opponents** run `paceAt(D, T, t, ice)`: a kinematic run to their real time.
+- Fixed step 1/120 s, deterministic.
+
+## 4. The check
+
+`node scripts/vikersund-skate/check.mjs` (`… check.mjs tune` sweeps the two stroke gains). The scripted skater strokes on the beat, leans to what the turn needs a few metres early, and sprints once the finish is within what the tank holds. Result of S1:
+
+| Case | Time | Window |
+| --- | --- | --- |
+| 500 m | 43.2 | 42.6–44.1 |
+| 1500 m | 2:19.6 | 2:18.3–2:23.2 |
+| 5000 m | 8:16.0 | 8:03.2–8:20.4 |
+| 10,000 m, first pair | 16:45.2 (laps 40.39 s) | 16:30–17:05 |
+| 10,000 m, last pair | 17:27.8 (laps 42.15 s) | 16:45–17:40, and ≥ 0.4 s a lap slower: 1.76 s |
+| 500 m, every third stroke the same foot | 55.8 (26 slips) | ≥ 4 % slow |
+| 1500 m, rushing the beat | 2:31.8 | ≥ 3 % slow |
+| 500 m, 9° too little lean | 58.7 | ≥ 2 % slow |
+| 500 m, 10° too much lean | 1:04.3 (43 stumbles) | ≥ 2 % slow |
+| Same inputs twice | identical | |
+
+The 5000 m good run is 5 s slower than Andersen; a player who sprints earlier and holds the beat gets there.
+
+## 5. The fields
+
+Real 1952 competitors from the four Wikipedia pages named in the request. **Not yet checked against the pages:** the build session could not reach the web, so only the medallists below were entered from memory, and they must be checked (and the rest of each field filled in with its real times) in S4 before anything is shipped.
+
+| Distance | Gold | Silver | Bronze |
+| --- | --- | --- | --- |
+| 500 m | Ken Henry (USA) 43.2 | Don McDermott (USA) 43.9 | Arne Johansen (NOR) and Gordon Audley (CAN), 44.0, a shared bronze |
+| 1500 m | Hjalmar Andersen (NOR) 2:20.4 | Wim van der Voort (NED) 2:20.6 | Roald Aas (NOR) 2:21.6 |
+| 5000 m | Hjalmar Andersen (NOR) 8:10.6 | Kees Broekman (NED) 8:21.6 | Sverre Haugli (NOR) 8:22.4 |
+| 10,000 m | Hjalmar Andersen (NOR) 16:45.8 | Kees Broekman (NED) 17:10.6 | Carl-Erik Asplund (SWE) 17:16.6 |
+
+Placing is to the tenth, as the hand timing was: equal tenths share a place and a podium step.
+
+## 6. Left out (owner's brief)
+
+Individual spectators (the crowd is a painted bowl), Blender models, fine arm swing, clap skates, detailed figure skaters, bygårder and hills (stand-ins only), touch controls if the stride does not work on touch at first, and skating from other Games.
+
+## History
+
+| Date | Change |
+| --- | --- |
+| 2026-12-12 | Plan written; S1 built: physics and check pass every window; emblem copied in. S2–S6 not built yet. |
