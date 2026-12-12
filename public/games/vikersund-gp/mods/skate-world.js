@@ -17,23 +17,27 @@
   const EMBLEM = './assets/oslo1952-emblem.webp';
   S.EMBLEM = EMBLEM;
 
-  // the oval: straights from x = −50 to 50, turn centres at x = ±50, R the centre line between the lanes
+  // the oval: straights from x = −50 to 50, turn centres at x = ±50, R the centre line between the lanes. It is
+  // skated anticlockwise seen from above, left turns, as every oval: the home straight runs along z = −28 (in front
+  // of the roofed stand) towards −x, the finish line is at (−50, −28), turn 1 goes round (−50, 0) at the speaker's
+  // pavilion's end, the back (crossing) straight runs along z = 28 towards +x, turn 2 goes round the corner building.
   const R = 28;
   const LANE = { inner: -2, outer: 2 };
   /** a point on the oval at phase p (0..400, see skate-physics.js) and offset d outwards: [x, z, tx, tz, inX, inZ] */
   function at(p, d = 0) {
     p = ((p % 400) + 400) % 400;
     const r = R + d;
+    // worked out clockwise round the other end, then mirrored in x
+    let q;
     if (p < 100) {
       const th = -Math.PI / 2 + (Math.PI * p) / 100;
-      return [50 + r * Math.cos(th), r * Math.sin(th), -Math.sin(th), Math.cos(th), -Math.cos(th), -Math.sin(th)];
-    }
-    if (p < 200) return [50 - (p - 100), r, -1, 0, 0, -1];
-    if (p < 300) {
+      q = [50 + r * Math.cos(th), r * Math.sin(th), -Math.sin(th), Math.cos(th), -Math.cos(th), -Math.sin(th)];
+    } else if (p < 200) q = [50 - (p - 100), r, -1, 0, 0, -1];
+    else if (p < 300) {
       const th = Math.PI / 2 + (Math.PI * (p - 200)) / 100;
-      return [-50 + r * Math.cos(th), r * Math.sin(th), -Math.sin(th), Math.cos(th), -Math.cos(th), -Math.sin(th)];
-    }
-    return [-50 + (p - 300), -r, 1, 0, 0, 1];
+      q = [-50 + r * Math.cos(th), r * Math.sin(th), -Math.sin(th), Math.cos(th), -Math.cos(th), -Math.sin(th)];
+    } else q = [-50 + (p - 300), -r, 1, 0, 0, 1];
+    return [-q[0], q[1], -q[2], q[3], -q[4], q[5]];
   }
   S.at = at;
   S.LANE = LANE;
@@ -479,9 +483,10 @@
       clock += dt;
       // the figure skaters on the inner rink
       for (const k of world.rink) {
+        // anticlockwise too, as everyone on the ice
         k.a += k.w * dt;
-        k.f.group.position.set(Math.cos(k.a) * k.r * 2, 0.02, Math.sin(k.a) * k.r * 0.9);
-        k.f.group.rotation.y = -k.a;
+        k.f.group.position.set(Math.cos(k.a) * k.r * 2, 0.02, -Math.sin(k.a) * k.r * 0.9);
+        k.f.group.rotation.y = Math.atan2(0.9 * Math.cos(k.a), -2 * Math.sin(k.a));
         k.f.pose({ arms: 'down', crouch: 0.15 });
         k.f.armR.rotation.set(1.3, 0, 0);
       }
