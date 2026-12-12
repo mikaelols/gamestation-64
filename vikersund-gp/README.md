@@ -9,6 +9,7 @@ Ski flying on a monster hill, plus Olympic Games (Oslo 1952, Lillehammer 1994) w
 | `vikersund-gp/alpine/` | The numeric check of the alpine physics (`check.mjs`), the edge-assist measurement (`assist.mjs`) and the loader they share (`load.mjs`). Node, no browser. |
 | `vikersund-gp/splat/` | The splat add-on (`?splat=1`), built into the game's `assets/splat-addon.js` with `npx vite build --config vikersund-gp/splat/vite.config.mjs`. |
 | `vikersund-gp/SLALOM.md` | The plan and history of the slalom and giant slalom events. |
+| `vikersund-gp/models/SKATE-MODELS.md` | The models for the speed skating at Bislett, Oslo 1952: every file and part, where it goes, what the code may colour. |
 
 Every command here is run from the repository's root. Until 2026-12-12 the game's folder and slug were `monsterhoppet`; the shelf moves a player's achievements, label art and last-played game over to the new slug on its own.
 
@@ -99,7 +100,26 @@ If `room.vgm` does not load (or with `?models=0`), the room gets the plain locke
 | `alpine-venue.vgm` | `alpine_venue.py` | Start house, its name board, wand and clock; finish post, banner, scoreboard and its face; net post and net, padded fence, TV tower; two spectators, a gate judge, two spruces, a flag pole. | 2,006 |
 | `alpine-1952.vgm` | `alpine_1952.py` | Oslo 1952: cap and round goggles, sweater, cloth bib, wide trousers, leather boot, wooden ski with a cable binding, bamboo pole, a board hut, rope with pennants, a spectator in coat and hat. For the corridor of people: four crowd figures, each arms down and arms up, a gate keeper with a shovel or a spare pole and his head as a part of its own, the 2.2 m gate pole and its cloth, two dark spruces. | 6,691 |
 
-`--only alpine-gates` (or `alpine-gear`, `alpine-skier`, `alpine-venue`, `alpine-1952`) builds one of them. After each file the build prints every part's triangles against its budget (`BUDGET` at the top of the script) and writes `OVER` beside one that has passed it.
+`--only alpine-gates` (or `alpine-gear`, `alpine-skier`, `alpine-venue`, `alpine-1952`) builds one of them.
+
+**The skating models.** The speed skating of Oslo 1952 at Bislett stadion has four more files from the same build, and one picture. `vikersund-gp/models/SKATE-MODELS.md` is the list of every part: its size, origin and facing, the skater's joints and poses, where things stand round the oval, which colours the code may set, and where the cameras fit. Change that note first when a part changes: the skating mods are written from it.
+
+| File | Script | What it holds | Triangles |
+| --- | --- | --- | --- |
+| `skate-skater.vgm` | `skate_body.py` | The skater of 1952: tights, a knitted sweater, a cap over the ears, mittens, low boots on long fixed blades. The alpine skier's rig (`meta.skateRig`). | 4,516 |
+| `skate-people.vgm` | `skate_people.py` | The starter with his pistol up, the lap-board man and his board, the bell man and his bell arm, Princess Ragnhild, the wooden podium, a flag pole and its cloth, the flame's bowl on its tower, a modelled flame, a card for the filmed flame. | 3,104 |
+| `skate-venue.vgm` | `skate_venue.py` | Bislett round the ice: terraces and their crowd, the long roofed stand, the small roofed stand, the corner building with the rings and the lettering, the speaker's pavilion, floodlight masts, lamp posts, flags. | 8,032 |
+| `skate-city.vgm` | `skate_city.py` | A ring of apartment blocks under snow, their windows dark and lit, the streets. | 3,628 |
+
+`--only skate-skater` (or `skate-people`, `skate-venue`, `skate-city`) builds one of them. They follow the alpine models' rules, with these differences:
+
+- **Every part's name starts with `sk`**, so the skating parts and the alpine parts can share one table.
+- **The stadium and the town are in the world's frame**, not a frame of their own: the oval of `mods/skate-world.js`, its middle at the origin, the ice at y = 0. `at(p, d)` in `skate_venue.py` is the code's own function, and the bowl's numbers at the top of that script (where the front wall, the terraces, the rim and the outer wall are) are also in the file as `meta.skateVenue`. The ice, its lines and its snowbanks stay with the code: nothing modelled comes nearer than 4.9 m outside the oval's centre line.
+- **The crowd is a picture the code paints** onto two parts with texture coordinates, `skCrowd` (the terraces) and `skCrowdRim` (the people along the top): once on each of 22 bays. The lap-board's face and the flag's cloth are painted by the code too.
+- **The skater's skate has its origin on the ice**, under the ankle, and `meta.skateRig.ankle` is the ankle's height over the ice.
+- **The lettering on the corner building is made from Blender's built-in font**, so it needs no font file and builds the same everywhere.
+- **`assets/oslo1952-flame.webp`** is not built: it is 64 pictures (8 x 8, 256 px each, on black, 12 a second, looping) cut from a film of a flame that the owner supplied, for `skFlameCard`.
+- **The check pictures `bislett-*.png` are taken from the game's camera places** (`SHOTS` in `skate_venue.py`, through `vgpm.view`): the race camera on both straights and both turns, the intro, the ceremony, the closing, and the corner building from the street. After each file the build prints every part's triangles against its budget (`BUDGET` at the top of the script) and writes `OVER` beside one that has passed it.
 
 They follow the jumper's rules (the same frame, limbs and boots once for the right side, a ball at every joint) with these differences:
 
