@@ -3,7 +3,8 @@
 #   "C:\Program Files\Blender Foundation\Blender 4.2\blender.exe" --background --factory-startup ^
 #       --python vikersund-gp/models/build.py -- [--only <name>] [--render <folder>]
 #
-# `--only` takes skis, jumper, room, alpine-gates, alpine-gear, alpine-skier, alpine-venue or alpine-1952.
+# `--only` takes skis, jumper, room, alpine-gates, alpine-gear, alpine-skier, alpine-venue, alpine-1952,
+# skate-skater, skate-people, skate-venue or skate-city.
 #
 # Writes public/games/vikersund-gp/assets/models/skis.vgm, jumper.vgm and room.vgm (the format is described in
 # vgpm.py, the reader is public/games/vikersund-gp/mods/jumper-models.js). `--render` also saves check pictures of
@@ -21,6 +22,12 @@
 #   alpine_body.py    the alpine skier, and `meta.rig`: where his joints are
 #   alpine_venue.py   start house, finish, nets, the people and trees beside the course
 #   alpine_1952.py    Oslo 1952: the skier's clothes, wooden skis, bamboo poles, flag gates, a timber hut
+#
+# The speed skating at Bislett, Oslo 1952 (vikersund-gp/models/SKATE-MODELS.md), has its own files, skate-*.vgm:
+#   skate_body.py     the skater of 1952 on long blades, and `meta.skateRig`: where his joints are
+#   skate_people.py   the starter, the lap-board man, the bell man, Princess Ragnhild, podium, flag pole, flame tower
+#   skate_venue.py    Bislett stadion round the ice: terraces, the roofed stand, the corner building, masts, lamps
+#   skate_city.py     the apartment blocks and streets round the stadium
 
 import os
 import sys
@@ -71,9 +78,11 @@ def main():
         if shots:
             room.check_pictures(parts, shots)
 
-    # the alpine files: (name, module, has it parts that are drawn unlit?)
+    # the alpine and the skating files: (name, module)
     for name, module in (('alpine-gates', 'alpine_gates'), ('alpine-gear', 'alpine_gear'), ('alpine-skier', 'alpine_body'),
-                         ('alpine-venue', 'alpine_venue'), ('alpine-1952', 'alpine_1952')):
+                         ('alpine-venue', 'alpine_venue'), ('alpine-1952', 'alpine_1952'),
+                         ('skate-skater', 'skate_body'), ('skate-people', 'skate_people'), ('skate-venue', 'skate_venue'),
+                         ('skate-city', 'skate_city')):
         if only not in (None, name):
             continue
         if not os.path.exists(os.path.join(HERE, module + '.py')):
