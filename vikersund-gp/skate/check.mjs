@@ -59,6 +59,16 @@ row('500 m, every third stroke same foot', race(500, { offBeat: true }), g5 * 1.
 row('1500 m, rushing the beat', race(1500, { rush: true }), P.DIST[1500].gold * 1.03, 400);
 row('500 m, 9° too little lean', race(500, { leanErr: -9 }), g5 * 1.02, 80);
 row('500 m, 10° too much lean', race(500, { leanErr: 10 }), g5 * 1.02, 80);
+// the bell rings once, for the last lap, in every race but the 500 m
+for (const D of [500, 1500, 5000, 10000]) {
+  const st = race(D);
+  const bells = st.events.filter((e) => e.type === 'bell');
+  const want = D === 500 ? 0 : 1;
+  const left = bells.length ? st.finish - bells[0].t : null;
+  const ok = bells.length === want;
+  if (!ok) bad++;
+  console.log(`${ok ? 'ok ' : 'BAD'} ${D} m: ${bells.length} bell${bells.length === 1 ? '' : 's'}${left != null ? `, ${left.toFixed(1)} s before the finish` : ''} (want ${want})`);
+}
 const a = race(1500), b = race(1500);
 if (a.finish !== b.finish) { bad++; console.log('BAD same in, same out'); } else console.log('ok  same in, same out');
 process.exit(bad ? 1 : 0);

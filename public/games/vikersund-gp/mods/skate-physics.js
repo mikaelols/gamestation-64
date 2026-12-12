@@ -146,7 +146,7 @@
       st.lane = st.lane === 'inner' ? 'outer' : 'inner';
       ev.push({ type: 'cross', lane: st.lane, t: st.t });
     }
-    if (st.D > 400 && st.D - st.s <= LAP && !st.bell) {
+    if (st.D > 500 && st.D - st.s <= LAP && !st.bell) {
       st.bell = true;
       ev.push({ type: 'bell', t: st.t });
     }
