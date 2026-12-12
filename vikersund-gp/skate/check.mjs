@@ -1,4 +1,4 @@
-// The numeric check of the Bislett speed skating (vikersund-gp/SKATING.md, section 3.4). Node, no browser.
+// The numeric check of the Bislett speed skating (vikersund-gp/SKATING.md, section 4). Node, no browser.
 // node vikersund-gp/skate/check.mjs  -> a table, and exit 1 if anything is outside its window.
 import { readFileSync } from 'node:fs';
 // the mod is a classic script (the repository's package is ESM): run it with a module object of its own
@@ -19,31 +19,26 @@ function race(D, opt = {}) {
   const st = P.create({ D, ice: P.iceFactor(D, opt.frac ?? 0) });
   st.started = true;
   let n = 0;
-  opt.k = 0;
-  while (!st.done && n++ < 120 * 2400) {
-    const inp = P.driver(st, opt);
-    if (opt.offBeat && inp.stroke && ++opt.k % 3 === 0) inp.stroke = st.lastFoot || 'L';
-    if (opt.rush && st.sinceStroke >= 0.75 &&!inp.stroke && st.s > 30) inp.stroke = st.lastFoot === 'L' ? 'R' : 'L';
-    P.step(st, inp);
-  }
+  while (!st.done && n++ < 120 * 2400) P.step(st, P.driver(st, opt));
   return st;
 }
+const inTurn = (st) => P.where(st.D, st.s).turn;
 if (process.argv[2] === 'tune') {
   // a sweep of the two stroke gains: the cruise sets the 10,000 m, the sprint the 500 m
-  for (const gain of [0.66, 0.69]) for (const sg of [2.0, 2.2]) {
-    Object.assign(P.C, { gain, sprintGain: sg, vmax: 18 });
-    console.log(gain, sg, [500, 1500, 5000, 10000].map((D) => { const r = race(D); return `${r.finish.toFixed(1)}(${r.slips}/${r.stumbles}/${r.events.filter((e) => e.type === 'bank').length})`; }).join(' '));
+  for (const gain of [0.56, 0.566]) for (const sg of [2.1, 2.2]) {
+    Object.assign(P.C, { gain, sprintGain: sg });
+    console.log(gain, sg, [500, 1500, 5000, 10000].map((D) => { const r = race(D); return `${r.finish.toFixed(1)}(${r.misses}/${r.banks})`; }).join(' '));
   }
   process.exit(0);
 }
 const fmt = (s) => (s == null ? 'never' : s >= 60 ? `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}` : s.toFixed(1));
 let bad = 0;
-const row = (name, st, lo, hi) => {
+const row = (name, st, lo, hi, ref) => {
   const ok = st.finish >= lo && st.finish <= hi;
   if (!ok) bad++;
   const laps = st.laps.slice(1, -1);
   const avg = laps.length ? laps.reduce((a, b) => a + b, 0) / laps.length : 0;
-  console.log(`${ok ? 'ok ' : 'BAD'} ${name.padEnd(34)} ${fmt(st.finish).padStart(8)}  window ${fmt(lo)}..${fmt(hi)}  lap ${avg.toFixed(2)} s  slips ${st.slips}  stumbles ${st.stumbles}`);
+  console.log(`${ok ? 'ok ' : 'BAD'} ${name.padEnd(40)} ${fmt(st.finish).padStart(8)}  window ${fmt(lo)}..${fmt(hi)}${ref ? `  ${st.finish >= ref ? '+' : ''}${((st.finish / ref - 1) * 100).toFixed(0)} %` : ''}  lap ${avg.toFixed(2)} s  perfect ${st.perfects}  good ${st.goods}  miss ${st.misses}  banks ${st.banks}`);
   return avg;
 };
 for (const D of [500, 1500, 5000, 10000]) {
@@ -54,11 +49,29 @@ const early = row('10000 m, first pair (frac 0)', race(10000, { frac: 0 }), 990,
 const late = row('10000 m, last pair (frac 1)', race(10000, { frac: 1 }), 1005, 1060);
 if (!(late > early + 0.4)) { bad++; console.log('BAD soft ice: the last pair is not measurably slower a lap'); }
 else console.log(`ok  soft ice: ${(late - early).toFixed(2)} s a lap slower for the last pair`);
-const g5 = P.DIST[500].gold;
-row('500 m, every third stroke same foot', race(500, { offBeat: true }), g5 * 1.04, 80);
-row('1500 m, rushing the beat', race(1500, { rush: true }), P.DIST[1500].gold * 1.03, 400);
-row('500 m, 9° too little lean', race(500, { leanErr: -9 }), g5 * 1.02, 80);
-row('500 m, 10° too much lean', race(500, { leanErr: 10 }), g5 * 1.02, 80);
+const g5 = P.DIST[500].gold, g15 = P.DIST[1500].gold;
+// every marker hit, but each a little late: Good, not Perfect
+row('500 m, every press Good (0.2 beat late)', race(500, { late: 0.2 }), g5 * 1.02, g5 * 1.1, g5);
+// every third marker left unpressed: a Miss each, the rhythm goes on
+row('500 m, every third marker missed', race(500, { skip: (m) => m.k % 3 === 0 }), g5 * 1.1, g5 * 1.4, g5);
+row('1500 m, every third marker missed', race(1500, { skip: (m) => m.k % 3 === 0 }), g15 * 1.1, g15 * 1.5, g15);
+// every third marker pressed on the wrong side
+row('500 m, every third press the wrong side', race(500, { wrong: (m) => m.k % 3 === 0 }), g5 * 1.1, g5 * 1.4, g5);
+// Misses only in the turns, two in three: he drifts out into the snowbank
+const tm = race(500, { skip: (m, st) => inTurn(st) && m.k % 3 !== 0 });
+row('500 m, Misses in the turns (2 in 3)', tm, g5 * 1.1, g5 * 1.5, g5);
+if (!(tm.banks >= 2)) { bad++; console.log(`BAD Misses in the turns: ${tm.banks} snowbank bumps, want 2 or more`); }
+// the same Misses on the straights only cost the push, not the snowbank
+const sm = race(500, { skip: (m, st) => !inTurn(st) && m.k % 3 !== 0 });
+if (sm.banks) { bad++; console.log(`BAD Misses on the straights: ${sm.banks} snowbank bumps, want none`); }
+else console.log('ok  Misses on the straights: no snowbank bump');
+// a sloppy, honest player: every other marker missed, presses late; he finishes, and never stands still after the start
+const sl = race(1500, { skip: (m) => m.k % 2 === 0, late: 0.25 });
+row('1500 m, sloppy (half missed, late)', sl, g15 * 1.3, g15 * 3, g15);
+// nothing pressed at all: the push off the line and the glide, no getting stuck in a loop
+const none = race(500, { skip: () => true });
+console.log(`${none.done ? 'BAD' : 'ok '} 500 m, no presses at all: ${none.done ? 'finished?' : `stops at ${none.s.toFixed(0)} m`} after ${none.misses} misses`);
+if (none.done) bad++;
 // the bell rings once, for the last lap, in every race but the 500 m
 for (const D of [500, 1500, 5000, 10000]) {
   const st = race(D);

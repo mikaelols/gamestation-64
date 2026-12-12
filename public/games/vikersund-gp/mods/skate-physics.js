@@ -4,8 +4,10 @@
 // The oval: 400 m a lap, measured along the track. Phase 0 is the finish line at the end of the home straight; then
 // turn 1 (0..100 m), the back straight where the lanes cross (100..200), turn 2 (200..300), the home straight (300..400).
 // A race of D metres starts at phase (400 − D mod 400) mod 400, so every race ends on the finish line.
-// The skater: speed v (m/s); a stroke (L or R, alternating) adds speed when it comes on the beat; the body leans in
-// the turns. Fixed step 1/120 s, deterministic: the same inputs give the same race.
+// The skater: speed v (m/s). The strokes come as markers on a beat (L, R, L, … ; 0.42 s on the running start, 0.75 s
+// sprinting, 0.86 s cruising): a press on the marker's side as it is due adds speed by how close it came (Perfect, Good),
+// a press far off, on the wrong side, or no press at all is a Miss and costs speed. The body leans into the turns by
+// itself; Misses in a turn let him drift out towards the snowbank. Fixed step 1/120 s, deterministic.
 (function () {
   'use strict';
   const LAP = 400;
@@ -15,25 +17,26 @@
   const C = {
     air: 0.0026, // ½ ρ CdA / m: 1.2 kg/m³, 0.32 m² (upright 1952 style, wool), 74 kg
     mu: 0.0052, // ice friction, hard natural ice
-    gain: 0.575, // speed a perfect cruising stroke adds from a standstill, m/s (tuned: check.mjs tune)
+    gain: 0.563, // speed a perfect cruising stroke adds from a standstill, m/s (tuned: check.mjs tune)
     vmax: 18, // where a stroke adds nothing more, m/s
     beat: 0.86, // the leg's rhythm at cruising speed, s a stroke
     beatSprint: 0.75, // with the arms swinging (Shift), s a stroke
     sprintGain: 2.2, // a sprint stroke against a cruising one
-    window: 0.2, // share of the beat that still counts as on it (Gaussian width)
+    window: 0.25, // share of the beat that still counts as on it (Gaussian width)
+    perfect: 0.8, // stroke quality from which a press is Perfect (Good from 0.3, under that a Miss)
+    good: 0.3,
+    ahead: 3, // beats a marker takes to slide from the centre to its ring (so three are on their way)
     tank: 72, // seconds of full sprint the legs hold
-    startBoost: 1.65, // the first strokes off the line (running steps)
+    startBoost: 1.85, // the first strokes off the line (running steps)
     startRun: 28, // m of running start
-    slip: 0.35, // m/s lost by a slip (same foot twice, or far off the beat)
-    // the turns
-    band: 4, // degrees of lean either side of the right lean that cost nothing
-    drift: 0.16, // m/s outward per degree too little
+    slip: 0.012, // share of the speed lost by a Miss (the push slips: off the beat, the wrong side, or no press)
+    // the turns: he leans by himself; a Miss in a turn loses the edge's grip and he drifts out
+    leanRate: 40, // degrees a second the body follows the lean the turn needs
+    missDrift: 0.55, // m outward for a Miss in a turn (at full speed)
+    hold: 0.12, // m back in for a good stroke in a turn
+    driftRate: 1.2, // m/s the drift plays out at
     bank: 1.35, // m from the lane's centre to the snowbank
     bankKeep: 0.88, // speed kept by a bump into the snowbank
-    edge: 6, // degrees too much before the inside edge bites
-    edgeTime: 0.35, // s over that before a stumble
-    stumble: 0.86, // speed kept in a stumble
-    leanRate: 30, // degrees a second with ↑ / ↓
   };
   const DIST = {
     500: { laps: 1.25, or: 43.1, wr: 41.8, gold: 43.2 },
@@ -54,63 +57,101 @@
   const needLean = (v, lane) => (Math.atan((v * v) / (TURN_R[lane] * G)) * 180) / Math.PI;
 
   function create({ D = 500, lane = 'inner', ice = 1 } = {}) {
-    return { D, lane, ice, s: 0, v: 0, t: 0, started: false, done: false, finish: null, lastFoot: null, sinceStroke: 9, tank: 1, lean: 0, off: 0, edgeT: 0, laps: [], lapStart: 0, crossedLap: 0, q: 0, slips: 0, stumbles: 0, inBank: false, sprint: false, events: [] };
+    // beat: the rhythm's clock in beats since the shot; marker k (1, 2, …; odd left, even right) is due at beat
+    // C.ahead + k − 1, so the first leaves the centre at the shot. next: the first marker not yet pressed or passed.
+    return { D, lane, ice, s: 0, v: 0, t: 0, started: false, done: false, finish: null, lastFoot: null, sinceStroke: 9, tank: 1, lean: 0, off: 0, push: 0, laps: [], lapStart: 0, crossedLap: 0, q: 0, beat: 0, next: 1, pushed: false, perfects: 0, goods: 0, misses: 0, slips: 0, stumbles: 0, banks: 0, inBank: false, sprint: false, events: [] };
   }
 
-  /** One step. input: { stroke: 'L' | 'R' | null (a new press this step), sprint, leanUp, leanDown } */
+  /** the marker k: its side and the beat it is due at */
+  const marker = (k) => ({ k, foot: k % 2 ? 'L' : 'R', due: C.ahead + k - 1 });
+  /** the stroke quality of a press `off` beats from the marker (early is worse than late: a rushed push slips) */
+  const quality = (off) => {
+    const x = off / C.window;
+    return Math.exp(-x * x * (x < 0 ? 1.6 : 0.7));
+  };
+  const rating = (q) => (q >= C.perfect ? 'perfect' : q >= C.good ? 'good' : 'miss');
+  /** the beat now, s a stroke */
+  const beatOf = (st) => (st.s < C.startRun ? 0.42 : st.sprint ? C.beatSprint : C.beat);
+
+  /** One step. input: { stroke: 'L' | 'R' | null (a new press this step), sprint } */
   function step(st, input, h = 1 / 120) {
     if (!st.started || st.done) return st;
     const ev = st.events;
     const w = where(st.D, st.s);
     st.sprint = !!input.sprint && st.tank > 0.02;
     const running = st.s < C.startRun;
-    const beat = running ? 0.42 : st.sprint ? C.beatSprint : C.beat;
+    const beat = beatOf(st);
+    const tired = 0.72 + 0.28 * Math.min(1, st.tank / 0.25);
+    const k = (running ? C.startBoost : 1) * (st.sprint ? C.sprintGain : 1) * tired;
+    // a stroke's push by its quality: a Perfect pushes fully, a Good press a little less (0.72 to 0.92)
+    const push = (q) => (st.v += C.gain * (0.6 + 0.4 * q) * k * Math.max(0, 1 - st.v / C.vmax));
+    const slip = (q) => {
+      st.v *= 1 - C.slip * (1 - q);
+      st.tank = Math.max(0, st.tank - 0.004);
+    };
+    // the shot: he springs off the line by himself; the first marker leaves the centre now
+    if (!st.pushed) {
+      st.pushed = true;
+      push(1);
+      ev.push({ type: 'push', t: st.t });
+    }
     st.sinceStroke += h;
-    if (input.stroke) {
-      const same = input.stroke === st.lastFoot;
-      const off = (st.sinceStroke - beat) / (C.window * beat);
-      // early is worse than late: a rushed stroke slips
-      let q = st.lastFoot == null ? 1 : Math.exp(-off * off * (off < 0 ? 1.6 : 0.7));
-      if (same) q = 0;
-      st.q = q;
-      if (q < 0.3) {
-        st.v = Math.max(0, st.v - C.slip * (1 - q));
-        st.tank = Math.max(0, st.tank - 0.004);
-        st.slips++;
-        ev.push({ type: 'slip', same, t: st.t });
-      } else {
-        const tired = 0.72 + 0.28 * Math.min(1, st.tank / 0.25);
-        const k = (running ? C.startBoost : 1) * (st.sprint ? C.sprintGain : 1) * tired;
-        st.v += C.gain * q * k * Math.max(0, 1 - st.v / C.vmax);
-        ev.push({ type: 'stroke', foot: input.stroke, q, t: st.t });
-      }
-      st.lastFoot = input.stroke;
+    st.beat += h / beat;
+    const turnMiss = () => {
+      if (w.turn) st.push += C.missDrift * Math.min(1, st.v / 10);
+    };
+    // a marker that passed its ring unpressed: a Miss, and the next one still comes on the beat
+    for (let m = marker(st.next); st.beat > m.due + 0.5; m = marker(++st.next)) {
+      slip(0);
+      st.misses++;
+      st.slips++;
+      st.q = 0;
+      st.lastFoot = m.foot;
       st.sinceStroke = 0;
+      turnMiss();
+      ev.push({ type: 'miss', k: m.k, foot: m.foot, press: null, t: st.t });
+    }
+    if (input.stroke) {
+      const m = marker(st.next);
+      const off = st.beat - m.due;
+      // a press counts for the marker that is due from half a beat before it; earlier ones (between markers) do nothing
+      if (off >= -0.5) {
+        const q = input.stroke === m.foot ? quality(off) : 0;
+        const r = rating(q);
+        st.q = q;
+        st.next++;
+        if (r === 'miss') {
+          slip(q);
+          st.misses++;
+          st.slips++;
+          turnMiss();
+        } else {
+          push(q);
+          if (r === 'perfect') st.perfects++;
+          else st.goods++;
+          if (w.turn) st.push -= C.hold;
+        }
+        ev.push({ type: r === 'miss' ? 'miss' : 'stroke', k: m.k, foot: m.foot, press: input.stroke, q, rating: r, wrong: input.stroke !== m.foot, off, t: st.t });
+        st.lastFoot = m.foot;
+        st.sinceStroke = 0;
+      }
     }
     if (st.sprint) st.tank = Math.max(0, st.tank - h / C.tank);
-    // the turns: lean against what the turn needs
+    // the lean: he follows what the turn needs (a few metres early, as a skater does), upright on the straights
+    const soon = w.turn || w.phase > 390 || (w.phase > 190 && w.phase < 200);
+    const want = soon ? needLean(st.v, st.lane) : 0;
     const lr = C.leanRate * h;
-    if (input.leanUp) st.lean = Math.min(45, st.lean + lr);
-    if (input.leanDown) st.lean = Math.max(0, st.lean - lr);
+    st.lean += Math.max(-lr, Math.min(lr, want - st.lean));
     let drag = C.air * st.v * st.v + C.mu * G * st.ice;
     if (w.turn) {
-      const need = needLean(st.v, st.lane);
-      const err = need - st.lean;
-      if (err > C.band) st.off = Math.min(C.bank + 0.6, st.off + (err - C.band) * C.drift * h);
-      if (-err > C.edge) {
-        st.edgeT += h;
-        if (st.edgeT > C.edgeTime) {
-          st.v *= C.stumble;
-          st.lean = Math.max(0, need - 6);
-          st.edgeT = 0;
-          st.stumbles++;
-          ev.push({ type: 'edge', t: st.t });
-        }
-      } else st.edgeT = Math.max(0, st.edgeT - h);
+      // the drift a Miss started plays out; good strokes hold him back in towards his line
+      const dd = Math.max(-C.driftRate * h, Math.min(C.driftRate * h, st.push));
+      st.push -= dd;
+      st.off = Math.max(0, Math.min(C.bank + 0.6, st.off + dd));
+      if (st.off === 0 && st.push < 0) st.push = 0;
     } else {
+      st.push = 0;
       st.off = Math.max(0, st.off - 0.6 * h);
-      if (!input.leanUp) st.lean = Math.max(0, st.lean - 40 * h);
-      st.edgeT = 0;
     }
     // into the snowbank: a bump that costs speed and throws the skater back into his lane
     const inBank = st.off > C.bank;
@@ -118,11 +159,12 @@
       ev.push({ type: 'bank', t: st.t });
       st.v *= C.bankKeep;
       st.off = C.bank * 0.6;
-      st.banks = (st.banks || 0) + 1;
+      st.push = 0;
+      st.banks++;
     }
     st.inBank = inBank;
     // wide in a turn: the longer way round costs its share of the speed
-    if (w.turn && st.off > 0) drag += (st.off / TURN_R[st.lane]) * st.v * 0.5;
+    if (w.turn && st.off > 0) drag += (st.off / TURN_R[st.lane]) * st.v * 0.15;
     const v0 = st.v;
     st.v = Math.max(0, st.v - drag * h);
     const ds = ((v0 + st.v) / 2) * h;
@@ -177,28 +219,19 @@
   /** how much slower soft ice makes a skater, as a factor on time (from the simulation, check.mjs) */
   const iceTime = (D, frac) => 1 + (0.044 * (iceFactor(D, frac) - 1)) / 0.7;
 
-  /** The scripted skater for the check: on the beat, sprinting when the tank allows the rest of the race. */
+  /** The scripted skater for the check: presses each marker as it is due, sprinting when the tank allows the rest of
+   * the race. opt.skip(marker, st) -> true leaves that marker unpressed; opt.late adds beats to every press. */
   function driver(st, opt = {}) {
-    const jitter = opt.jitter || 0;
-    const w = where(st.D, st.s);
-    const running = st.s < C.startRun;
     const left = st.D - st.s;
     // once the finish is within what the tank holds, sprint to the line (kept, so it does not flicker)
     if (opt.sprint !== 'never' && !st.drvSprint && left / Math.max(st.v * 1.12, 1) < st.tank * C.tank) st.drvSprint = true;
     const sprint = !!st.drvSprint && st.tank > 0.02;
-    const want = running ? 0.42 : sprint ? C.beatSprint : C.beat;
-    const need = needLean(st.v, st.lane) + (opt.leanErr || 0);
-    // lean in a few metres before the turn, as a skater does
-    const soon = w.turn || (w.phase > 390 || (w.phase > 190 && w.phase < 200));
-    return {
-      stroke: st.sinceStroke >= want + jitter ? (st.lastFoot === 'L' ? 'R' : 'L') : null,
-      sprint,
-      leanUp: soon && st.lean < need - 0.5,
-      leanDown: soon && st.lean > need + 0.5,
-    };
+    const m = marker(st.next);
+    const press = st.beat >= m.due + (opt.late || 0) && !(opt.skip && opt.skip(m, st));
+    return { stroke: press ? (opt.wrong && opt.wrong(m, st) ? (m.foot === 'L' ? 'R' : 'L') : m.foot) : null, sprint };
   }
 
-  const api = { LAP, TURN_R, C, DIST, where, startPhase, iceFactor, iceTime, needLean, create, step, goldAt, paceAt, driver };
+  const api = { LAP, TURN_R, C, DIST, where, startPhase, iceFactor, iceTime, needLean, marker, quality, rating, beatOf, create, step, goldAt, paceAt, driver };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.SkatePhysics = api;
 })();
