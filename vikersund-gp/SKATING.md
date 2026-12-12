@@ -40,9 +40,9 @@ These numbers live in `SkatePhysics.DIST` (seconds). The intro plays the exterio
 ## 3. Physics (`skate-physics.js`)
 
 - **The oval.** 400 m a lap, measured along the track. Phase 0 is the finish line at the end of the home straight; turn 1 (0–100 m), the back straight where the lanes cross (100–200), turn 2 (200–300), the home straight (300–400). A race of D m starts at phase `(400 − D mod 400) mod 400`. Lane centres in the turns: inner 26 m, outer 30 m (used for the lean; the official distance is the same in both lanes, as the crossing makes it on a real oval). The lanes swap where the back straight ends (event `cross`).
-- **Stride.** L and R in turn. A stroke's quality is a Gaussian of how far it is from the beat (0.86 s cruising, 0.75 s sprinting, 0.42 s on the running start), harsher when early. The same foot twice, or quality under 0.3, is a slip: speed lost, nothing gained. A good stroke adds `gain · q · (1 − v / vmax)`. Shift is the sprint (arms swinging): 2.2 times the push, drawing on a tank of 72 s; under a quarter of the tank the push fades to 72 %.
+- **Stride markers** (the controls since 2026-12-12). The strokes come as markers on the beat: 0.42 s on the running start (the first 28 m), 0.75 s sprinting, 0.86 s cruising. The physics keeps a beat clock (`st.beat`, in beats since the shot); marker k (odd left, even right) is due at beat `ahead + k − 1` (`ahead` = 3), so the first leaves the middle of the stride bar at the shot and three are always on their way; when the tempo changes, the clock runs faster or slower and the markers speed up or slow down, they do not jump. On screen (`skate.js`) a ring sits low on the left and the right with the legs panel between them, and each marker slides out from the middle to its ring, reaching it as it is due. ← or A presses for the left ring, → or D for the right; a tap on the left or right half of the screen does the same. A press counts for the marker that is due from half a beat before it to half a beat after; its quality q is a Gaussian of how far off it is (width a quarter of the beat, harsher when early). q ≥ 0.8 is **Perfect**, q ≥ 0.3 **Good**, under that, or the wrong side, a **Miss**; a marker that passes half a beat beyond its ring unpressed is a Miss too, and the next one still comes on the beat. A Perfect or Good stroke adds `gain · (0.6 + 0.4 q) · (1 − v / vmax)`; a Miss adds nothing and costs 1.2 % of the speed. He springs off the line by himself at the shot (one free push). Shift is the sprint (arms swinging): 2.2 times the push, drawing on a tank of 72 s; under a quarter of the tank the push fades to 72 %.
 - **Drag.** `air · v² + μ · g · ice`: air 0.0026 (upright wool, 0.32 m²), μ 0.0052.
-- **Corner lean.** ↑ / ↓ move the lean at 30°/s. The turn needs `atan(v² / (r g))` (17° to 30°). More than 4° too little drifts wide; 1.35 m out is the snowbank: a bump that keeps 88 % of the speed. More than 6° too much for 0.35 s catches the inside edge: a stumble that keeps 86 %.
+- **The turns.** He leans by himself: the lean follows what the turn needs, `atan(v² / (r g))` (17° to 30°), at up to 40°/s, from a few metres before the turn. A Miss in a turn loses the edge's grip: he drifts 0.55 m out (at full speed, less when slow), played out at 1.2 m/s; each good stroke in a turn holds him 0.12 m back in. 1.35 m out is the snowbank: a bump that keeps 88 % of the speed and throws him back to 0.4 m out. Being wide also costs a little drag. On the straights he comes back into his line. The old lean keys (↑ / ↓ against a lean meter) and the inside-edge stumble were removed at the owner's request after a play-test (2026-12-12): the controls were too hard and hard to understand.
 - **Soft ice** (10,000 m only): ice friction × `1 + 0.7 · frac`, `frac` 0 for the first pair and 1 for the last.
 - **Bell** when the last 400 m begin (not the 500 m, which is all one lap and a bit). **Lap** events at each pass of the finish line give the lap-board its last lap; `goldAt(D, s)` gives the gold schedule for its +/−.
 - **Opponents** run `paceAt(D, T, t, ice)`: a kinematic run to their real time.
@@ -50,23 +50,27 @@ These numbers live in `SkatePhysics.DIST` (seconds). The intro plays the exterio
 
 ## 4. The check
 
-`node vikersund-gp/skate/check.mjs` (`… check.mjs tune` sweeps the two stroke gains). The scripted skater strokes on the beat, leans to what the turn needs a few metres early, and sprints once the finish is within what the tank holds. Result of S1:
+`node vikersund-gp/skate/check.mjs` (`… check.mjs tune` sweeps the two stroke gains). The scripted skater presses each marker as it is due (no lean input: there is none) and sprints once the finish is within what the tank holds; the other cases leave markers unpressed, press late or press the wrong side. Result with the stride markers (2026-12-12; `gain` 0.563 and `startBoost` 1.85, retuned because the markers keep the beat exactly and the first one leaves at the shot):
 
 | Case | Time | Window |
 | --- | --- | --- |
 | 500 m | 43.2 | 42.6–44.1 |
-| 1500 m | 2:19.6 | 2:18.3–2:23.2 |
-| 5000 m | 8:16.0 | 8:03.2–8:20.4 |
-| 10,000 m, first pair | 16:45.2 (laps 40.39 s) | 16:30–17:05 |
-| 10,000 m, last pair | 17:27.8 (laps 42.15 s) | 16:45–17:40, and ≥ 0.4 s a lap slower: 1.76 s |
-| 500 m, every third stroke the same foot | 55.8 (26 slips) | ≥ 4 % slow |
-| 1500 m, rushing the beat | 2:31.8 | ≥ 3 % slow |
-| 500 m, 9° too little lean | 58.7 | ≥ 2 % slow |
-| 500 m, 10° too much lean | 1:04.3 (43 stumbles) | ≥ 2 % slow |
+| 1500 m | 2:19.0 | 2:18.3–2:23.2 |
+| 5000 m | 8:15.3 | 8:03.2–8:20.4 |
+| 10,000 m, first pair | 16:44.4 (laps 40.37 s) | 16:30–17:05 |
+| 10,000 m, last pair | 17:27.2 (laps 42.15 s) | 16:45–17:40, and ≥ 0.4 s a lap slower: 1.78 s |
+| 500 m, every press Good (0.2 beat late) | 45.7, +6 % | +2 to +10 % |
+| 500 m, every third marker missed | 52.4, +21 % (24 Misses, 2 bumps) | +10 to +40 % |
+| 1500 m, every third marker missed | 3:02.6, +30 % | +10 to +50 % |
+| 500 m, every third press the wrong side | 52.6, +22 % | +10 to +40 % |
+| 500 m, two in three markers missed in the turns only | 53.2, +23 % (6 snowbank bumps) | +10 to +50 %, and 2 bumps or more |
+| The same Misses on the straights only | no bump | none |
+| 1500 m, sloppy: every other marker missed, the rest late | 4:39.0, +99 % | finishes, +30 to +200 % |
+| 500 m, nothing pressed | stops 8 m out after the push off the line | does not finish |
 | The bell | none in the 500 m, once in the others, a lap from the finish | |
 | Same inputs twice | identical | |
 
-The 5000 m good run is 5 s slower than Andersen; a player who sprints earlier and holds the beat gets there.
+The 5000 m good run is 5 s slower than Andersen; a player who sprints earlier and holds the beat gets there. Missing every third marker takes a third of the pushes away, so the speed falls a lot even without the Miss's own cost (35 to 30 km/h in the 1500 m with no slip and no drift).
 
 ## 5. The fields
 
@@ -83,7 +87,7 @@ Placing is to the tenth, as the hand timing was: equal tenths share a place and 
 
 ## 6. Left out (owner's brief)
 
-Individual spectators (the crowd is a painted sheet on the modelled terraces), clap skates, detailed figure skaters (the inner rink's skaters are the speed skater model), the hills (stand-ins only), touch controls if the stride does not work on touch at first, and skating from other Games.
+Individual spectators (the crowd is a painted sheet on the modelled terraces), clap skates, detailed figure skaters (the inner rink's skaters are the speed skater model), the hills (stand-ins only), a touch button for the sprint and the pause (a tap on either half of the screen is a stroke), and skating from other Games.
 
 ## History
 
@@ -94,3 +98,4 @@ Individual spectators (the crowd is a painted sheet on the modelled terraces), c
 | 2026-12-12 | Moved onto the new folder layout (this plan from `docs/`, the check to `vikersund-gp/skate/`, the mods and the emblem to `public/games/vikersund-gp/`) and into the README's tables. Played in a browser; the six faults of the play-test fixed (see the note under section 1), and the check counts the bells. The fields still need checking against Wikipedia. |
 | 2026-12-12 | S7 and S8: skated anticlockwise, and the Bislett models in (the stadium, the town, the skater on his rig, the officials, podium, flag poles, flame tower), with the box shapes as each file's fallback; the outside shot, the intro's inside shot, the emblem board and the closing's first shot moved to fit; the filmed flame behind a switch, off. Played in a browser from intro to closing, and with the model files gone. |
 | 2026-12-12 | The fields checked against the four Wikipedia results tables and corrected (section 5); the medallists were right. |
+| 2026-12-12 | New controls after the owner's play-test (too hard, hard to understand): stride markers slide out to a ring on each side on the beat, each press rated Perfect / Good / Miss, an unpressed marker a Miss without stalling the rhythm; taps on either half of the screen count. The lean keys, the lean meter, the inside-edge stumble and the "same foot twice" fault were removed at the owner's request: he leans by himself, and Misses in a turn drift him towards the snowbank. Miss cost now a share of the speed (no getting stuck at 0 km/h), gains retuned to the same windows, the check's lean cases replaced by Miss cases (section 4). Played in headless Edge (the in-app browser pane was hidden and throttled): start, cruise, sprint, Misses in a turn into the snowbank and back, touch taps. |
