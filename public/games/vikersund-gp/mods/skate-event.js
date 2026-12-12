@@ -1,4 +1,4 @@
-// Vikersund GP mods: the men's speed skating of Oslo 1952 as Olympic events. See docs/SKATING.md, step S4.
+// Vikersund GP mods: the men's speed skating of Oslo 1952 as Olympic events. See vikersund-gp/SKATING.md, step S4.
 //
 // olympics.js starts an event of kind 'skate' here (vgp.skateEvent.start(state)) and gets it back through its own
 // finish(). In between: the Bislett intro, the real 1952 field drawn into pairs with the player in one of them, the
@@ -18,7 +18,7 @@
     10000: { or: 1044.3, orBy: 'Ivar Ballangrud, 1936', wr: 992.6, wrBy: 'Hjalmar Andersen, 1952' },
   };
   // The 1952 fields: the medallists' times are the real results; the other times are near their real places and
-  // are to be checked against the Wikipedia pages named in docs/SKATING.md, section 5.
+  // are to be checked against the Wikipedia pages named in vikersund-gp/SKATING.md, section 5.
   const FIELD = {
     500: [['Ken Henry', 'USA', 43.2], ['Don McDermott', 'USA', 43.9], ['Arne Johansen', 'NOR', 44.0], ['Gordon Audley', 'CAN', 44.0], ['Finn Hodt', 'NOR', 44.2], ['Toivo Salonen', 'FIN', 44.5], ['Frank Stack', 'CAN', 44.7], ['Wim van der Voort', 'NED', 45.0], ['Lassi Parkkinen', 'FIN', 45.3], ['Carl-Erik Asplund', 'SWE', 45.6]],
     1500: [['Hjalmar Andersen', 'NOR', 140.4], ['Wim van der Voort', 'NED', 140.6], ['Roald Aas', 'NOR', 141.6], ['Carl-Erik Asplund', 'SWE', 142.6], ['Kees Broekman', 'NED', 143.0], ['Lassi Parkkinen', 'FIN', 143.4], ['Toivo Salonen', 'FIN', 143.9], ['Ken Henry', 'USA', 144.2], ['Sverre Haugli', 'NOR', 144.6], ['Gordon Audley', 'CAN', 145.1], ['Pentti Lammio', 'FIN', 145.5], ['Anton Huiskes', 'NED', 146.0]],

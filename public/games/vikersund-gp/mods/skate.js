@@ -1,4 +1,4 @@
-// Vikersund GP mods: one speed skating race at Bislett, Oslo 1952. See docs/SKATING.md, step S3.
+// Vikersund GP mods: one speed skating race at Bislett, Oslo 1952. See vikersund-gp/SKATING.md, step S3.
 //
 //   vgp.skate.race({ D, lane, me, opp, frac, records }) -> Promise<{ time, laps, opp } | { quit: true }>
 //     D: 500 | 1500 | 5000 | 10000; lane: 'inner' | 'outer' (the player's start lane); me / opp: { name, nation },

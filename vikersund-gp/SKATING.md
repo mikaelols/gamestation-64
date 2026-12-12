@@ -1,12 +1,12 @@
 # Vikersund GP: speed skating at Bislett, Oslo 1952
 
-A plan for the men's speed skating of Oslo 1952 (500, 1500, 5000 and 10,000 m) as a new Oslo 1952 event in Vikersund GP's Olympic campaign (`public/games/monsterhoppet/`), next to the jumping and the slalom and giant slalom. It follows the pattern of `docs/SLALOM.md`. Owner's decisions (request item 5, 2026-12-12): skating sits inside the existing Oslo 1952 Games; "completing the campaign" means jumping, slalom/GS **and** skating; all four distances ship together; stand-in shapes, no Blender session; the 10,000 m WR is shown as **16:32.6**, as the owner decided; the emblem may be used.
+A plan for the men's speed skating of Oslo 1952 (500, 1500, 5000 and 10,000 m) as a new Oslo 1952 event in Vikersund GP's Olympic campaign (`public/games/vikersund-gp/`), next to the jumping and the slalom and giant slalom. It follows the pattern of `vikersund-gp/SLALOM.md`. Owner's decisions (request item 5, 2026-12-12): skating sits inside the existing Oslo 1952 Games; "completing the campaign" means jumping, slalom/GS **and** skating; all four distances ship together; stand-in shapes, no Blender session; the 10,000 m WR is shown as **16:32.6**, as the owner decided; the emblem may be used.
 
 ## 1. Build order (a commit for each step)
 
 | Step | What | State |
 | --- | --- | --- |
-| S1 | `mods/skate-physics.js` (pure numbers, Node) and `scripts/vikersund-skate/check.mjs`; the emblem in `assets/oslo1952-emblem.webp` | **Done** (6a0205c) |
+| S1 | `mods/skate-physics.js` (pure numbers, Node) and `vikersund-gp/skate/check.mjs`; the emblem in `assets/oslo1952-emblem.webp` | **Done** (6a0205c) |
 | S2 | `mods/skate-world.js`: the Bislett bowl on top of the idling bundle through `vgp.alpineWorld.enter({ group, light, dispose })` (it hides the jumping world, sets fog and light, and gives it all back), with the oval, snowbanks, painted crowd terraces, the inner rink, the lap-board man, the starter, two box-built skaters; the exterior (concrete arches, roof flags, queue, painted bygård fronts, snowy humps) | Built |
 | S3 | `mods/skate.js`: one race (`vgp.skate.race({ D, lane, me, opp, frac, records, title })` → `{ time, laps, opp }` or `{ quit }`): keys, camera, HUD, pistol and smoke, bell, lap-board, pause; the film look from `alpine.js` (`vgp.alpine.film`; `vgp.skateWorld.filmFull` asks for full strength in the broadcast shots) | Built |
 | S4 | `mods/skate-event.js`: the fields (section 5), the pairs, the banner with WR and OR, the record check, the hand-over to `olympics.js`'s `finish()`; loaded in `index.html` after `alpine-event.js` | Built |
@@ -39,7 +39,7 @@ These numbers live in `SkatePhysics.DIST` (seconds). The intro plays the exterio
 
 ## 4. The check
 
-`node scripts/vikersund-skate/check.mjs` (`… check.mjs tune` sweeps the two stroke gains). The scripted skater strokes on the beat, leans to what the turn needs a few metres early, and sprints once the finish is within what the tank holds. Result of S1:
+`node vikersund-gp/skate/check.mjs` (`… check.mjs tune` sweeps the two stroke gains). The scripted skater strokes on the beat, leans to what the turn needs a few metres early, and sprints once the finish is within what the tank holds. Result of S1:
 
 | Case | Time | Window |
 | --- | --- | --- |

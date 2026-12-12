@@ -1,5 +1,5 @@
 // Vikersund GP mods: speed skating at Bislett, Oslo 1952. The simulation, pure numbers (no DOM, no three.js, no vgp),
-// also loadable in Node (scripts/vikersund-skate/check.mjs). See docs/SKATING.md, section 3.
+// also loadable in Node (vikersund-gp/skate/check.mjs). See vikersund-gp/SKATING.md, section 3.
 //
 // The oval: 400 m a lap, measured along the track. Phase 0 is the finish line at the end of the home straight; then
 // turn 1 (0..100 m), the back straight where the lanes cross (100..200), turn 2 (200..300), the home straight (300..400).

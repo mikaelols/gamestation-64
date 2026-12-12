@@ -1,4 +1,4 @@
-// Vikersund GP mods: Bislett stadion, Oslo 1952, for the speed skating. See docs/SKATING.md, steps S2 and S6.
+// Vikersund GP mods: Bislett stadion, Oslo 1952, for the speed skating. See vikersund-gp/SKATING.md, steps S2 and S6.
 //
 // Everything is built from stand-in shapes (boxes, arches, painted crowd bands, painted bygård fronts) and goes up
 // through vgp.alpineWorld.enter(), which hides the jumping world and gives it back on leave().

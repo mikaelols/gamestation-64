@@ -46,7 +46,7 @@
         // the alpine events of 1952 (alpine-event.js): giant slalom at Norefjell in one run, slalom at Rødkleiva
         { id: 'oslo52-gs', kind: 'alp', sport: 'alpine', disc: 'gs', venue: 'norefjell', kit: 'gs1952', runs: 1, name: { en: 'Giant slalom', nb: 'Storslalåm' } },
         { id: 'oslo52-sl', kind: 'alp', sport: 'alpine', disc: 'sl', venue: 'rodkleiva', kit: 'sl1952', runs: 2, name: { en: 'Slalom', nb: 'Slalåm' } },
-        // the men's speed skating at Bislett (skate-event.js, docs/SKATING.md), in the order of the race days
+        // the men's speed skating at Bislett (skate-event.js, vikersund-gp/SKATING.md), in the order of the race days
         { id: 'oslo52-500', kind: 'skate', sport: 'skate', D: 500, name: { en: 'Speed skating · 500 m', nb: 'Skøyter · 500 m' } },
         { id: 'oslo52-5000', kind: 'skate', sport: 'skate', D: 5000, name: { en: 'Speed skating · 5000 m', nb: 'Skøyter · 5000 m' } },
         { id: 'oslo52-1500', kind: 'skate', sport: 'skate', D: 1500, name: { en: 'Speed skating · 1500 m', nb: 'Skøyter · 1500 m' } },

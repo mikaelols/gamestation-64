@@ -1,14 +1,14 @@
-// The numeric check of the Bislett speed skating (docs/SKATING.md, section 3.4). Node, no browser.
-// node scripts/vikersund-skate/check.mjs  -> a table, and exit 1 if anything is outside its window.
+// The numeric check of the Bislett speed skating (vikersund-gp/SKATING.md, section 3.4). Node, no browser.
+// node vikersund-gp/skate/check.mjs  -> a table, and exit 1 if anything is outside its window.
 import { readFileSync } from 'node:fs';
 // the mod is a classic script (the repository's package is ESM): run it with a module object of its own
 const mod = { exports: {} };
-new Function('module', readFileSync(new URL('../../public/games/monsterhoppet/mods/skate-physics.js', import.meta.url), 'utf8'))(mod);
+new Function('module', readFileSync(new URL('../../public/games/vikersund-gp/mods/skate-physics.js', import.meta.url), 'utf8'))(mod);
 const P = mod.exports;
 // the browser mods of the skating must at least parse (they need the game to run)
 for (const f of ['skate-world.js', 'skate.js', 'skate-event.js', 'olympics.js', 'menu.js', 'alpine.js', 'olympic-flags.js']) {
   try {
-    new Function(readFileSync(new URL(`../../public/games/monsterhoppet/mods/${f}`, import.meta.url), 'utf8'));
+    new Function(readFileSync(new URL(`../../public/games/vikersund-gp/mods/${f}`, import.meta.url), 'utf8'));
   } catch (e) {
     console.log(`BAD ${f} does not parse: ${e.message}`);
     process.exitCode = 1;
