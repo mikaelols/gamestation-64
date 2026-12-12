@@ -243,6 +243,8 @@
       crowdOn(false);
       r.me.group.parent?.remove(r.me.group);
       r.oppFig.group.parent?.remove(r.oppFig.group);
+      r.me.dispose?.();
+      r.oppFig.dispose?.();
       r.resolve(res);
     }
 

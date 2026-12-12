@@ -1,7 +1,12 @@
 // Vikersund GP mods: Bislett stadion, Oslo 1952, for the speed skating. See vikersund-gp/SKATING.md, steps S2 and S6.
 //
-// Everything is built from stand-in shapes (boxes, arches, painted crowd bands, painted bygård fronts) and goes up
-// through vgp.alpineWorld.enter(), which hides the jumping world and gives it back on leave().
+// The stadium, the town, the skater and the people are models (assets/models/skate-*.vgm, made by
+// vikersund-gp/models/, described in vikersund-gp/models/SKATE-MODELS.md); the ice, its lines and snowbanks, the
+// crowd's pictures and the lap-board are drawn here. A model file that does not load (or `?models=0`) leaves the
+// stand-in shapes in its place: boxes, a painted crowd band, painted bygård fronts. The whole goes up through
+// vgp.alpineWorld.enter(), which hides the jumping world and gives it back on leave().
+//   vgp.skateWorld.models()                   -> Promise: the model files are read (or found missing)
+//   vgp.skateWorld.filmedFlame = true         the closing's flame from the owner's film (a flipbook), not the model
 //   vgp.skateWorld.enter() / leave()          the bowl up and down
 //   vgp.skateWorld.place(s, D, s, lane, off)  (internal) where a skater is on the oval
 //   vgp.skateWorld.figure(colours)            a skater figure: { group, pose(o) }
@@ -13,7 +18,7 @@
   'use strict';
   const vgp = window.__vgp;
   if (!vgp) return;
-  const S = (vgp.skateWorld = { active: false });
+  const S = (vgp.skateWorld = { active: false, filmedFlame: false });
   const EMBLEM = './assets/oslo1952-emblem.webp';
   S.EMBLEM = EMBLEM;
 
@@ -59,6 +64,38 @@
     const { Mesh, Geometry, Attribute, Lambert, Basic, CanvasTexture, Group } = W.T;
     const el = vgp.el;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    // ---------- the model files (vikersund-gp/models/SKATE-MODELS.md) ----------
+    // Read once; a file that is missing (or `?models=0`, which leaves vgp.modelFile out) keeps the box shapes below.
+    const SK = { parts: {}, meta: {}, mirror: {} };
+    let loading = null;
+    S.models = () => (loading ||= Promise.all(
+      ['skate-skater', 'skate-people', 'skate-venue', 'skate-city'].map(async (f) => {
+        if (!vgp.modelFile) return;
+        try {
+          const file = await vgp.modelFile.load(`./assets/models/${f}.vgm`);
+          Object.assign(SK.parts, file.parts);
+          Object.assign(SK.meta, file.meta || {});
+        } catch (err) {
+          if (!/not a model file|404/.test(String(err?.message))) console.warn(`[vgp] ${f}.vgm could not be read, boxes instead`, err);
+        }
+      }),
+    ));
+    S.models();
+    S.has = (...names) => names.every((n) => !!SK.parts[n]);
+    S.SK = SK;
+    /** a part's geometry (mirrored for the left side), coloured: paint and second are '#rrggbb' or linear [r, g, b] */
+    const lin = (c) => (typeof c === 'string' ? W.lin(c) : c);
+    const partGeo = (name, paint, second, mirror = false) => {
+      let p = SK.parts[name];
+      if (mirror) p = SK.mirror[name] ||= W.mirrored(p);
+      return W.partGeometry(p, paint ? lin(paint) : undefined, second ? lin(second) : undefined);
+    };
+    const solid = (name, mat) => {
+      const m = new Mesh(partGeo(name), mat || W.lambert());
+      m.frustumCulled = false;
+      return m;
+    };
 
     // ---------- geometry ----------
     const hex = (c) => {
@@ -175,6 +212,79 @@
       c.fillStyle = 'rgba(255,255,255,0.85)';
       c.fillRect(0, 0, w, 8);
     });
+    // the modelled bowl's crowd: one bay (about 20 m across at the front), packed from the front row (the bottom of the
+    // picture) to the back, about 55 rows; the lowest 8 % is the front row's coats, upright behind the wall
+    const COATS = ['#232224', '#2e2b29', '#3a332d', '#1f2330', '#463a30', '#2a2724', '#54493d', '#19191b', '#30343a'];
+    const HATS = ['#1a1a1a', '#2a2522', '#4a3c30', '#3a3a3e', '#5b4c3e'];
+    const FACE = ['#d9b49a', '#cfa588', '#e0bfa6', '#c4977c'];
+    const pick = (a) => a[(Math.random() * a.length) | 0];
+    const crowdSheet = () => canvas(1024, 512, (c, w, h) => {
+      c.fillStyle = '#26231f';
+      c.fillRect(0, 0, w, h);
+      const front = h * 0.08;
+      // the slope: rows of heads and shoulders, the far rows smaller
+      const rows = 54;
+      for (let row = rows - 1; row >= 0; row--) {
+        const y = h - front - ((row + 0.7) / rows) * (h - front);
+        const n = 42 + ((row * 7) % 5);
+        const s = 1 - row / (rows * 2.2);
+        for (let i = 0; i < n; i++) {
+          const x = ((i + (row % 2) * 0.5 + (Math.random() - 0.5) * 0.35) / n) * w;
+          c.fillStyle = pick(COATS);
+          c.fillRect(x - 9 * s, y - 2, 18 * s, 9);
+          c.fillStyle = pick(FACE);
+          c.fillRect(x - 3.5 * s, y - 6, 7 * s, 5);
+          if (Math.random() < 0.7) {
+            c.fillStyle = pick(HATS);
+            c.fillRect(x - 5 * s, y - 8, 10 * s, 3);
+          }
+          if (Math.random() < 0.05) {
+            c.fillStyle = pick(['#8e2a22', '#d8d0c0', '#2a4f8a', '#6a5a2a']);
+            c.fillRect(x - 6 * s, y - 1.5, 12 * s, 2.2);
+          }
+        }
+      }
+      // the front row, nearer and upright: coats, collars, faces, hats
+      c.fillStyle = '#1c1a18';
+      c.fillRect(0, h - front, w, front);
+      for (let i = 0; i < 44; i++) {
+        const x = ((i + 0.5 + (Math.random() - 0.5) * 0.3) / 44) * w;
+        c.fillStyle = pick(COATS);
+        c.fillRect(x - 10, h - front + 14, 20, front - 14);
+        c.fillStyle = pick(FACE);
+        c.fillRect(x - 5, h - front + 4, 10, 11);
+        c.fillStyle = pick(HATS);
+        c.fillRect(x - 7, h - front + 1, 14, 5);
+      }
+    });
+    // the row standing along the rim: feet (bottom) to hats (top), 1.75 m, on a clear ground; the code draws it with
+    // alphaTest so only the people show
+    const rimSheet = () => canvas(1024, 96, (c, w, h) => {
+      for (let i = 0; i < 38; i++) {
+        if (Math.random() < 0.12) continue;
+        const x = ((i + 0.5 + (Math.random() - 0.5) * 0.4) / 38) * w;
+        const t = h * (0.92 + Math.random() * 0.08);
+        const coat = pick(COATS);
+        c.fillStyle = '#1b1b1d';
+        c.fillRect(x - 6, h - t * 0.45, 5, t * 0.45);
+        c.fillRect(x + 1, h - t * 0.45, 5, t * 0.45);
+        c.fillStyle = coat;
+        c.fillRect(x - 10, h - t * 0.84, 20, t * 0.5);
+        c.fillStyle = pick(FACE);
+        c.fillRect(x - 4, h - t * 0.95, 8, t * 0.12);
+        c.fillStyle = pick(HATS);
+        c.fillRect(x - 6, h - t, 12, t * 0.06);
+      }
+    });
+    /** a soft round puff for the pistol's smoke */
+    const puffCanvas = () => canvas(64, 64, (c) => {
+      const g = c.createRadialGradient(32, 32, 2, 32, 32, 31);
+      g.addColorStop(0, 'rgba(255,255,255,0.95)');
+      g.addColorStop(0.6, 'rgba(240,240,240,0.5)');
+      g.addColorStop(1, 'rgba(230,230,230,0)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 64, 64);
+    });
 
     // ---------- figures ----------
     function part(sx, sy, sz, color, y0 = 0) {
@@ -182,8 +292,159 @@
       b.box(0, y0, 0, sx, sy, sz, color);
       return b.mesh();
     }
-    /** a skater (or an official): boxes in groups that can be posed */
-    S.figure = (o = {}) => {
+    /** a skater: the modelled one when skate-skater.vgm is read, else boxes. { group, pose(o), dispose() } */
+    S.figure = (o = {}) => (!o.boxes && S.has('skHips', 'skChest', 'skHead', 'skUpperArm', 'skForeArm', 'skThigh', 'skShin', 'skSkate') && SK.meta.skateRig ? modelFigure(o) : boxFigure(o));
+
+    // ---------- the modelled skater on his rig (SKATE-MODELS.md, section 1; pose() in skate_body.py) ----------
+    // Every part is its own mesh under one group, placed each frame in the skater's own frame (+x forward, +y up, +z his
+    // right) from a pelvis, a chest on it, a head on that, each skate set on the ice and the leg solved from hip to
+    // ankle with the knee forward, each arm from the shoulder. The group stands on the oval and leans into the turn
+    // (S.put), so the blades go on edge with him.
+    const D2R = Math.PI / 180;
+    const Rx = (a) => { const c = Math.cos(a * D2R), s = Math.sin(a * D2R); return [[1, 0, 0], [0, c, -s], [0, s, c]]; };
+    const Ry = (a) => { const c = Math.cos(a * D2R), s = Math.sin(a * D2R); return [[c, 0, s], [0, 1, 0], [-s, 0, c]]; };
+    const Rz = (a) => { const c = Math.cos(a * D2R), s = Math.sin(a * D2R); return [[c, -s, 0], [s, c, 0], [0, 0, 1]]; };
+    const mm = (a, b) => a.map((r) => [0, 1, 2].map((j) => r[0] * b[0][j] + r[1] * b[1][j] + r[2] * b[2][j]));
+    const mv = (m, v) => m.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+    /** M a M, M the mirror in z: the same turn for the left side */
+    const mir = (a) => [[a[0][0], a[0][1], -a[0][2]], [a[1][0], a[1][1], -a[1][2]], [-a[2][0], -a[2][1], a[2][2]]];
+    const vadd = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+    const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    const vlen = (a) => Math.hypot(a[0], a[1], a[2]);
+    const vnorm = (a) => { const l = vlen(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+    const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    /** a turn whose −y points along `down` and whose x is as near `fwd` as that allows */
+    const frameDown = (down, fwd) => {
+      const y = vnorm(down).map((v) => -v);
+      const z = vnorm(vcross(fwd, y));
+      const x = vcross(y, z);
+      return [[x[0], y[0], z[0]], [x[1], y[1], z[1]], [x[2], y[2], z[2]]];
+    };
+    const setM = (mesh, r, p) => {
+      const e = mesh.matrix.elements;
+      e[0] = r[0][0]; e[1] = r[1][0]; e[2] = r[2][0]; e[3] = 0;
+      e[4] = r[0][1]; e[5] = r[1][1]; e[6] = r[2][1]; e[7] = 0;
+      e[8] = r[0][2]; e[9] = r[1][2]; e[10] = r[2][2]; e[11] = 0;
+      e[12] = p[0]; e[13] = p[1]; e[14] = p[2]; e[15] = 1;
+      mesh.matrixWorldNeedsUpdate = true;
+    };
+    // the arms: [forward, out, twist, elbow] in degrees. Twisting the upper arm folds the forearm in across the back.
+    const ARMS = { back: [-28, 6, 82, 108], down: [0, 8, 0, 6], fwd: [95, 4, -20, 70], aft: [-38, 22, 10, 12], wave: [165, 14, 0, 18] };
+    const lerpA = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+    function modelFigure(o) {
+      const rig = SK.meta.skateRig;
+      const suit = o.suit || '#2a3550', cap = o.cap || '#1c1c1c', legs = o.legs || suit;
+      const root = new Group();
+      root.rotation.order = 'YXZ';
+      const mat = W.lambert();
+      const mk = (name, paint, mirror = false) => {
+        const m = new Mesh(partGeo(name, paint, cap, mirror), mat);
+        m.matrixAutoUpdate = false;
+        m.frustumCulled = false;
+        root.add(m);
+        return m;
+      };
+      const two = (name, paint) => ({ 1: mk(name, paint), [-1]: mk(name, paint, true) });
+      const P = {
+        hips: mk('skHips', legs), chest: mk('skChest', suit), head: mk('skHead', suit),
+        upper: two('skUpperArm', suit), fore: two('skForeArm', suit), thigh: two('skThigh', legs), shin: two('skShin', legs), skate: two('skSkate', suit),
+      };
+      if (o.scale) root.scale.setScalar(o.scale);
+      const stand = rig.ankle + rig.shin + rig.thigh - 0.004;
+      const fig = { group: root, inside: 0 };
+      let lastT = null, swingK = 0;
+      /**
+       * pose: { crouch 0..1 (0.85 is the race's crouch), stroke 0..1 (how far through the push), foot 'L' | 'R' (the
+       * leg pushing), arms 'back' | 'swing' | 'down' | 'wave', t (seconds, for the blends) }. fig.inside (set by
+       * S.put) is −1 or +1 in a turn: the side the turn goes to.
+       */
+      fig.pose = (p = {}) => {
+        const dt = lastT == null || p.t == null ? 1 : Math.min(0.1, Math.max(0, p.t - lastT));
+        lastT = p.t ?? null;
+        const k = clamp01((p.crouch ?? 0) / 0.85);
+        const side = p.foot === 'R' ? 1 : p.foot === 'L' ? -1 : 0;
+        const e = side && p.stroke != null ? Math.sin(clamp01(p.stroke) * Math.PI) * k : 0;
+        const inside = fig.inside || 0;
+        // the pelvis: from standing to the deep crouch, shifted over the gliding skate
+        const pel = [-0.2 * k, stand + (0.74 - stand) * k, -side * 0.1 * e];
+        const rp = mm(mm(Ry(0), Rx(-side * 4 * e)), Rz(-50 * k));
+        setM(P.hips, rp, pel);
+        const rc = mm(rp, Rz(-26 * k));
+        const waist = vadd(pel, mv(rp, rig.waist));
+        setM(P.chest, rc, waist);
+        const rh = mm(rc, mm(Ry(inside * -8 * k), Rz(52 * k)));
+        setM(P.head, rh, vadd(waist, mv(rc, rig.neck)));
+        // the skates: the pushing one out to the side and back on its inside edge, toe out; in a turn both legs push to
+        // the outside, the inside one under the body, and the outside one crosses over in front
+        for (const sd of [1, -1]) {
+          let at = [0.02 - 0.02 * sd, 0, sd * (0.12 - 0.02 * k)], edge = 0, yaw = sd * -6 * (1 - k);
+          if (sd === side && e > 0) {
+            if (inside && sd === inside) {
+              at = [-0.22 * e, 0, sd * (0.1 - 0.5 * e)];
+              edge = -sd * 20 * e;
+            } else {
+              at = [-0.3 * e, 0, sd * (0.1 + 0.62 * e)];
+              edge = -sd * 34 * e;
+              yaw = -sd * 22 * e;
+            }
+          } else if (side && sd !== side) {
+            edge = sd * 3 * e;
+            if (inside && sd === -inside) at = [0.06 + 0.1 * e, 0, sd * (0.12 - 0.3 * e)];
+          }
+          let rb = mm(Ry(yaw), Rx(edge));
+          const hip = vadd(pel, mv(rp, [rig.hip[0], rig.hip[1], sd * rig.hip[2]]));
+          let ankle = vadd(at, mv(rb, [0, rig.ankle, 0]));
+          // a leg can only stretch so far: past that the skate comes up off the ice at the end of the push
+          const reach = (rig.thigh + rig.shin) * 0.995;
+          let d = vsub(ankle, hip);
+          if (vlen(d) > reach) {
+            ankle = vadd(hip, vnorm(d), reach);
+            at = vsub(ankle, mv(rb, [0, rig.ankle, 0]));
+            d = vsub(ankle, hip);
+          }
+          setM(P.skate[sd], rb, at);
+          const dist = Math.max(vlen(d), Math.abs(rig.thigh - rig.shin) + 1e-3);
+          const along = vnorm(d);
+          const fwd = mv(rb, [1, 0, 0]);
+          const perp = vnorm(vadd(fwd, along, -vdot(fwd, along)));
+          const c = Math.max(-1, Math.min(1, (rig.thigh ** 2 + dist ** 2 - rig.shin ** 2) / (2 * rig.thigh * dist)));
+          const knee = vadd(vadd(hip, along, rig.thigh * c), perp, rig.thigh * Math.sqrt(1 - c * c));
+          setM(P.thigh[sd], frameDown(vsub(knee, hip), fwd), hip);
+          setM(P.shin[sd], frameDown(vsub(ankle, knee), fwd), knee);
+        }
+        // the arms: on the back, or swinging in time with the legs (the pushing side's arm goes back)
+        const want = p.arms === 'swing' ? 1 : 0;
+        swingK += (want - swingK) * Math.min(1, dt * 6);
+        const q = side && p.stroke != null ? side * Math.cos(clamp01(p.stroke) * Math.PI) : Math.sin((p.t || 0) * 7);
+        for (const sd of [1, -1]) {
+          let a;
+          if (p.arms === 'down') a = ARMS.down;
+          else if (p.arms === 'wave') a = sd === 1 ? lerpA(ARMS.wave, [175, 10, 0, 10], 0.5 + 0.5 * Math.sin((p.t || 0) * 5)) : ARMS.down;
+          else {
+            const swing = lerpA(ARMS.aft, ARMS.fwd, clamp01((1 + sd * q) / 2));
+            const rest = k > 0.3 ? ARMS.back : ARMS.down;
+            a = lerpA(rest, swing, swingK);
+          }
+          const ru0 = mm(mm(Rz(a[0]), Rx(-a[1])), Ry(a[2]));
+          const ru = mm(rc, sd > 0 ? ru0 : mir(ru0));
+          const shoulder = vadd(waist, mv(rc, [rig.shoulder[0], rig.shoulder[1], sd * rig.shoulder[2]]));
+          setM(P.upper[sd], ru, shoulder);
+          const rf = mm(ru, sd > 0 ? Rz(a[3]) : mir(Rz(a[3])));
+          setM(P.fore[sd], rf, vadd(shoulder, mv(ru, [0, -rig.upperArm, 0])));
+        }
+      };
+      fig.dispose = () => {
+        root.traverse((m) => m.geometry?.dispose());
+        mat.dispose();
+      };
+      fig.pose({});
+      return fig;
+    }
+
+    /** a skater (or an official) from boxes in groups that can be posed: the stand-in when the model is missing */
+    function boxFigure(o = {}) {
       const suit = o.suit || '#2a3550', skin = '#e2b896', cap = o.cap || '#1c1c1c', legs = o.legs || suit;
       const root = new Group();
       root.rotation.order = 'YXZ';
@@ -242,8 +503,8 @@
         }
       };
       pose({});
-      return { group: root, pose, armR };
-    };
+      return { group: root, pose, armR, dispose() {} };
+    }
     /** put a figure on the oval facing along the track, leaning into the turn by lean degrees */
     S.put = (fig, phase, d, lean = 0) => {
       const [x, z, tx, tz, ix, iz] = at(phase, d);
@@ -252,6 +513,7 @@
       const turn = phase < 100 || (phase >= 200 && phase < 300);
       fig.group.position.set(x, 0.02, z);
       fig.group.rotation.set(turn ? (side * lean * Math.PI) / 180 : 0, yaw, 0);
+      fig.inside = turn ? side : 0;
     };
 
     // ---------- the bowl ----------
@@ -261,7 +523,7 @@
       group.name = 'vgpSkateWorld';
       const B = Builder();
       // the snow round about, the infield, and the ground outside the stadium
-      B.quad([-400, -0.02, -400], [400, -0.02, -400], [400, -0.02, 400], [-400, -0.02, 400], '#e8ecef');
+      B.quad([-400, -0.06, -400], [400, -0.06, -400], [400, -0.06, 400], [-400, -0.06, 400], '#e8ecef');
       // the ice: both lanes, all the way round
       group.add(strip(-4.4, 4.4, 0.01, 0.01, '#bcd3df', 0, 400, 160));
       // the inner rink behind its snowbank, where the figure skaters practise
@@ -279,6 +541,60 @@
         F.quad([a[0] - 0.08, 0.03, a[1]], [a[0] + 0.08, 0.03, a[1]], [b[0] + 0.08, 0.03, b[1]], [b[0] - 0.08, 0.03, b[1]], p === 0 ? '#202020' : '#8a3030');
       }
       group.add(F.mesh());
+      // the modelled stadium and town (SKATE-MODELS.md, sections 3 and 4), in the oval's own frame: add at (0, 0, 0)
+      const venue = S.has('skTerraces', 'skCrowd', 'skRoofs', 'skBuilding');
+      const town = venue && S.has('skCity');
+      const glows = [];
+      const lam = W.lambert();
+      /** a part drawn lit by day and unlit and bright at dusk (lamps, lit windows) */
+      const glow = (name, k) => {
+        const m = solid(name, lam);
+        m.userData.glow = { day: lam, dusk: new Basic({ vertexColors: true, color: new W.T.Color(k[0], k[1], k[2]), fog: false }) };
+        glows.push(m);
+        group.add(m);
+      };
+      if (venue) {
+        for (const n of ['skTerraces', 'skRoofs', 'skBuilding', 'skRings', 'skLettering', 'skPavilion', 'skMasts', 'skLamps', 'skFlags']) if (SK.parts[n]) group.add(solid(n, lam));
+        // the crowd's two sheets take the painted winter crowd, once to a bay
+        group.add(solid('skCrowd', W.lambert({ map: W.texture(crowdSheet()) })));
+        if (SK.parts.skCrowdRim) group.add(solid('skCrowdRim', W.lambert({ map: W.texture(rimSheet()), alphaTest: 0.5, side: 2 })));
+        if (SK.parts.skMastLamps) glow('skMastLamps', [1.8, 1.7, 1.5]);
+        if (SK.parts.skLampGlobes) glow('skLampGlobes', [1.9, 1.6, 1.1]);
+      }
+      if (town) {
+        group.add(solid('skCity', lam));
+        if (SK.parts.skCityWindows) group.add(solid('skCityWindows', lam));
+        if (SK.parts.skCityLit) glow('skCityLit', [1.9, 1.5, 0.9]);
+      }
+      if (!venue) buildBowl(group);
+      if (!town) buildTown(group);
+
+      // the snowy hills behind (Holmenkollen's ridge), and others round the bowl
+      const H = Builder();
+      const hill = (cx, cz, r, h) => {
+        const n = 10;
+        for (let i = 0; i < n; i++) {
+          const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+          H.quad([cx + r * Math.cos(a0), 0, cz + r * Math.sin(a0)], [cx + r * Math.cos(a1), 0, cz + r * Math.sin(a1)], [cx, h, cz], [cx, h, cz], '#f0f2f4');
+        }
+      };
+      hill(-160, -420, 260, 120);
+      hill(140, -460, 300, 150);
+      hill(420, 120, 260, 90);
+      hill(-420, 200, 300, 110);
+      hill(60, 420, 280, 95);
+      group.add(H.mesh());
+      const dispose = () => group.traverse((o) => {
+        o.geometry?.dispose?.();
+        o.material?.map?.dispose?.();
+        o.material?.dispose?.();
+        o.userData.glow?.dusk.dispose();
+      });
+      return { group, glows, venue, town, dispose, light: LIGHT.day, ...buildPeople(group) };
+    }
+
+    /** the box bowl, when the stadium's model file is missing: painted terraces, the roof, the front on Sofies gate */
+    function buildBowl(group) {
       // the terraces: steep, packed, a painted crowd, with a concrete rim on top
       const crowd = crowdCanvas();
       group.add(strip(9, 34, 0.6, 15, null, 0, 400, 120, { map: crowd, rep: 12 }));
@@ -294,9 +610,8 @@
         M.box(x, 15.5, z, 0.12, 6, 0.12, '#dcdcdc');
         M.box(x + 0.6, 19.8, z, 1.2, 0.8, 0.05, flagCols[i % flagCols.length]);
       }
-      // the lap-board man's spot and the bell official's, on the inside snowbank by the finish
       group.add(M.mesh());
-      // the outside: the functionalist front on Sofies gate, its arches, the queues, the bygårder and the hills
+      // the outside: the functionalist front on Sofies gate, its arches, the queues
       const X = Builder();
       const fz = -82;
       X.box(0, 0, fz, 160, 13, 3, '#c9c2b4');
@@ -317,7 +632,12 @@
           X.box(qx, 0, qz, 0.45, 1.55 + (k % 3) * 0.08, 0.4, ['#2b2a2c', '#3b3632', '#4d4136', '#24283a'][k % 4]);
         }
       }
-      // the street, the tramlines, the bygårder across it
+      group.add(X.mesh());
+    }
+
+    /** the box town, when the town's model file is missing: the street, the tramlines, the bygårder across it */
+    function buildTown(group) {
+      const X = Builder();
       X.box(0, 0, -112, 260, 0.02, 30, '#d4d6d6');
       group.add(X.mesh());
       for (let i = 0; i < 9; i++) {
@@ -330,70 +650,81 @@
         back.box(-104 + i * 26, 22, -140, 26, 2.5, 24, '#eef0f2'); // snow on the roof
         group.add(back.mesh());
       }
-      // the snowy hills behind (Holmenkollen's ridge), and others round the bowl
-      const H = Builder();
-      const hill = (cx, cz, r, h) => {
-        const n = 10;
-        for (let i = 0; i < n; i++) {
-          const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
-          H.quad([cx + r * Math.cos(a0), 0, cz + r * Math.sin(a0)], [cx + r * Math.cos(a1), 0, cz + r * Math.sin(a1)], [cx, h, cz], [cx, h, cz], '#f0f2f4');
-        }
-      };
-      hill(-160, -420, 260, 120);
-      hill(140, -460, 300, 150);
-      hill(420, 120, 260, 90);
-      hill(-420, 200, 300, 110);
-      hill(60, 420, 280, 95);
-      group.add(H.mesh());
+    }
 
-      // the officials and the inner rink's skaters
-      const lapMan = S.figure({ suit: '#3a3630', coat: '#3a3630', cap: '#2c2a26' });
-      const [lx, lz] = at(3, -6.5);
-      lapMan.group.position.set(lx, 0.35, lz);
-      lapMan.group.rotation.y = Math.PI / 2;
-      lapMan.pose({ arms: 'down' });
-      lapMan.armR.rotation.set(2.4, 0, 0);
-      group.add(lapMan.group);
-      const boardCanvas = document.createElement('canvas');
-      boardCanvas.width = 256;
-      boardCanvas.height = 160;
-      const board = picture(boardCanvas, 1.5, 0.95);
-      board.position.set(lx, 2.2, lz - 0.15);
-      board.rotation.y = 0;
-      group.add(board);
-      const bellMan = S.figure({ suit: '#2e2a28', coat: '#2e2a28' });
-      const [bx, bz] = at(394, -6.5);
-      bellMan.group.position.set(bx, 0.35, bz);
-      bellMan.group.rotation.y = Math.PI / 2;
-      bellMan.pose({ arms: 'down' });
-      group.add(bellMan.group);
-      const starter = S.figure({ suit: '#262626', coat: '#262626' });
-      starter.pose({ arms: 'down' });
-      starter.armR.rotation.set(2.9, 0, 0);
-      group.add(starter.group);
+    /** the yaw that turns a figure's +x at (x, z) towards (tx, tz) */
+    const facing = (x, z, tx, tz) => Math.atan2(-(tz - z), tx - x);
+    /** the officials (modelled, or boxes), the pistol's smoke and the inner rink's skaters */
+    function buildPeople(group) {
+      const meta = SK.meta.skatePeople || {};
+      const models = S.has('skStarter', 'skLapMan', 'skLapBoard', 'skBellMan', 'skBellArm') && !!meta.board;
+      const lam = W.lambert();
+      const boardCanvas = canvas(256, 160, () => {});
+      // the lap-board man just past the finish line, inside the oval, and the bell man just before it: both face the
+      // skaters coming down the home straight
+      const [lx, lz] = at(3, -6.5), [bx, bz] = at(394, -6.5), [ax, az] = at(-30, 0);
+      const lap = new Group(), bell = new Group(), starter = { group: new Group() };
+      lap.position.set(lx, 0, lz);
+      lap.rotation.y = facing(lx, lz, ax, az);
+      bell.position.set(bx, 0, bz);
+      bell.rotation.y = facing(bx, bz, ax, az);
+      group.add(lap, bell, starter.group);
+      let board, bellArm = null, bellMan = null;
+      if (models) {
+        lap.add(solid('skLapMan', lam));
+        const tex = W.texture(boardCanvas);
+        board = new Mesh(partGeo('skLapBoard'), W.lambert({ map: tex, side: 2 }));
+        board.frustumCulled = false;
+        board.userData.tex = tex;
+        lap.add(board);
+        bell.add(solid('skBellMan', lam));
+        bellArm = new Group();
+        bellArm.position.fromArray(meta.bellShoulder || [0, 1.385, 0.205]);
+        bellArm.add(solid('skBellArm', lam));
+        bell.add(bellArm);
+        starter.group.add(solid('skStarter', lam));
+        starter.muzzle = meta.muzzle || [0.115, 2.2, 0.3];
+      } else {
+        const lapMan = S.figure({ suit: '#3a3630', coat: '#3a3630', cap: '#2c2a26', boxes: true });
+        lapMan.group.position.y = 0.35;
+        lapMan.pose({ arms: 'down' });
+        lapMan.armR.rotation.set(2.4, 0, 0);
+        lap.add(lapMan.group);
+        board = picture(boardCanvas, 1.5, 0.95);
+        board.position.set(0.35, 2.2, 0);
+        board.rotation.y = Math.PI / 2;
+        lap.add(board);
+        bellMan = S.figure({ suit: '#2e2a28', coat: '#2e2a28', boxes: true });
+        bellMan.group.position.y = 0.35;
+        bellMan.pose({ arms: 'down' });
+        bell.add(bellMan.group);
+        const st = S.figure({ suit: '#262626', coat: '#262626', boxes: true });
+        st.group.position.y = 0.4;
+        st.pose({ arms: 'down' });
+        st.armR.rotation.set(2.9, 0, 0);
+        starter.group.add(st.group);
+        starter.muzzle = [0, 2.5, 0.24];
+      }
       const smoke = [];
-      for (let i = 0; i < 6; i++) {
-        const m = new Mesh(part(0.3, 0.3, 0.3, '#ffffff').geometry, new Basic({ color: '#ffffff', transparent: true, opacity: 0 }));
+      const puffTex = W.texture(puffCanvas());
+      for (let i = 0; i < 7; i++) {
+        const g = new Geometry();
+        g.setAttribute('position', new Attribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), 3));
+        g.setAttribute('uv', new Attribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
+        g.setIndex([0, 1, 2, 0, 2, 3]);
+        const m = new Mesh(g, new Basic({ map: puffTex, transparent: true, opacity: 0, depthWrite: false, side: 2 }));
         m.frustumCulled = false;
         group.add(m);
         smoke.push(m);
       }
       const rink = [];
       for (let i = 0; i < 5; i++) {
-        const f = S.figure({ suit: ['#7a2a3a', '#2a4a6a', '#5a5a2a', '#6a3a6a', '#2a5a4a'][i], scale: 0.95 });
+        const f = S.figure({ suit: ['#7a2a3a', '#2a4a6a', '#5a5a2a', '#6a3a6a', '#2a5a4a'][i], cap: ['#e8e2d6', '#1c1c1c', '#a83228', '#1c1c1c', '#e8e2d6'][i], scale: 0.95 });
         f.pose({ arms: 'down' });
         group.add(f.group);
         rink.push({ f, r: 4 + i * 2.1, w: 0.25 + i * 0.05, a: i * 1.3 });
       }
-      const dispose = () => group.traverse((o) => {
-        o.geometry?.dispose?.();
-        o.material?.map?.dispose?.();
-        o.material?.dispose?.();
-      });
-      return {
-        group, dispose, board, boardCanvas, starter, smoke, rink, bellMan,
-        light: LIGHT.day,
-      };
+      return { board, boardCanvas, starter, smoke, rink, bellMan, bellArm };
     }
     const LIGHT = {
       day: { dir: [0.4, 0.45, -0.8], sunColor: '#fff1dc', sunInt: 4.6, hemiSky: '#b3c6e0', hemiGround: '#e8e2d6', hemiInt: 1.4, top: '#7d9cc4', mid: '#b5c6da', horizon: '#e6e3da', fog: '#dfe2e4', bg: '#dfe2e4' },
@@ -406,6 +737,7 @@
       else {
         world = build();
         world.light = LIGHT[opts.light || 'day'];
+        lamps(opts.light);
         W.enter(world);
         W.setFog(0.0012);
         camera.far = Math.max(camera.far, 3000);
@@ -417,8 +749,13 @@
     S.light = (name) => {
       if (!world || !name || !LIGHT[name]) return;
       world.light = LIGHT[name];
+      lamps(name);
       W.swap?.(world);
     };
+    /** the lamps, the floodlights and the lit windows: unlit and bright at dusk, plain parts by day */
+    function lamps(name) {
+      for (const m of world?.glows || []) m.material = name === 'dusk' ? m.userData.glow.dusk : m.userData.glow.day;
+    }
     S.leave = () => {
       if (!S.active) return;
       S.active = false;
@@ -451,19 +788,22 @@
     /** the starter by the start line for a race starting at phase p */
     S.starterAt = (p) => {
       if (!world) return;
-      const [x, z] = at(p - 2, 6.5);
-      world.starter.group.position.set(x, 0.4, z);
-      world.starter.group.rotation.y = Math.PI / 2;
+      // outside the oval, a step behind the line, facing the pair across the ice
+      const [x, z, , , ix, iz] = at(p - 2, 6.5);
+      world.starter.group.position.set(x, 0, z);
+      world.starter.group.rotation.y = facing(x, z, x + ix, z + iz);
     };
-    /** the pistol: a puff of white smoke over the starter's raised hand */
+    /** the pistol: a puff of white smoke from the muzzle of the starter's raised pistol */
     S.puff = () => {
       if (!world) return;
-      const g = world.starter.group.position;
+      const g = world.starter.group;
+      g.updateMatrixWorld(true);
+      const mz = new W.T.Vector3().fromArray(world.starter.muzzle).applyMatrix4(g.matrixWorld);
       world.smoke.forEach((m, i) => {
-        m.position.set(g.x + (Math.random() - 0.5) * 0.3, g.y + 2.5 + i * 0.05, g.z + (Math.random() - 0.5) * 0.3);
-        m.userData = { t: 0, vx: (Math.random() - 0.5) * 0.4, vy: 0.4 + Math.random() * 0.3 };
-        m.material.opacity = 0.85;
-        m.scale.setScalar(0.6);
+        m.position.set(mz.x + (Math.random() - 0.5) * 0.12, mz.y + i * 0.03, mz.z + (Math.random() - 0.5) * 0.12);
+        m.userData = { t: -i * 0.03, vx: (Math.random() - 0.5) * 0.5, vy: 0.3 + Math.random() * 0.35, vz: (Math.random() - 0.5) * 0.5 };
+        m.material.opacity = 0.9;
+        m.scale.setScalar(0.25);
       });
     };
     S.ringBell = () => {
@@ -472,11 +812,23 @@
 
     // ---------- the camera, and the bowl's own motion ----------
     S.shot = (o) => (S.cam = o);
-    let extras = [];
+    let extras = [], extrasOwned = [];
     const clearExtras = () => {
-      for (const o of extras) o.parent?.remove(o);
+      for (const o of extras) {
+        o.parent?.remove(o);
+        o.traverse((m) => {
+          m.geometry?.dispose?.();
+          m.material?.map?.dispose?.();
+          m.material?.dispose?.();
+        });
+      }
+      for (const f of extrasOwned) f.dispose?.();
       extras = [];
+      extrasOwned = [];
+      rinkOn(true);
     };
+    /** the inner rink's skaters, off the ice while the podium or the flame is up there */
+    const rinkOn = (on) => world?.rink.forEach((k) => (k.f.group.visible = on));
     let clock = 0;
     vgp.beforeRender((dt) => {
       if (!S.active || !world) return;
@@ -487,22 +839,26 @@
         k.a += k.w * dt;
         k.f.group.position.set(Math.cos(k.a) * k.r * 2, 0.02, -Math.sin(k.a) * k.r * 0.9);
         k.f.group.rotation.y = Math.atan2(0.9 * Math.cos(k.a), -2 * Math.sin(k.a));
-        k.f.pose({ arms: 'down', crouch: 0.15 });
-        k.f.armR.rotation.set(1.3, 0, 0);
+        k.f.pose({ arms: 'down', crouch: 0.15, t: clock });
+        k.f.armR?.rotation.set(1.3, 0, 0);
       }
       for (const m of world.smoke) {
         if (m.material.opacity <= 0) continue;
         const u = m.userData;
         u.t += dt;
+        if (u.t < 0) continue;
         m.position.x += u.vx * dt;
         m.position.y += u.vy * dt;
-        m.scale.setScalar(0.6 + u.t * 1.8);
-        m.material.opacity = Math.max(0, 0.85 - u.t * 0.45);
+        m.position.z += u.vz * dt;
+        m.quaternion.copy(camera.quaternion);
+        m.scale.setScalar(0.25 + u.t * 1.6);
+        m.material.opacity = Math.max(0, 0.9 - u.t * 0.4);
       }
-      if (world.bellT > 0) {
-        world.bellT -= dt;
-        world.bellMan.armR.rotation.set(2.2 + Math.sin(clock * 22) * 0.5, 0, 0);
-      } else world.bellMan.armR.rotation.set(0.08, 0, 0);
+      // the bell: the arm swung forward and up, about 70°, and shaken
+      const ringing = world.bellT > 0;
+      if (ringing) world.bellT -= dt;
+      if (world.bellArm) world.bellArm.rotation.z = ringing ? 1.22 + Math.sin(clock * 22) * 0.28 : 0;
+      else if (world.bellMan) world.bellMan.armR.rotation.set(ringing ? 2.2 + Math.sin(clock * 22) * 0.5 : 0.08, 0, 0);
       for (const f of extras) f.userData.tick?.(dt, clock);
       const c = S.cam;
       if (c && !vgp.director?.busy) {
@@ -603,18 +959,24 @@
     /** The pre-race broadcast: the outside, the weather card, the inside. Space or a tap skips. */
     S.intro = async ({ D, event }) => {
       const day = DAYS[D];
+      await S.models();
       S.enter({ light: day.light });
       S.filmFull = true;
       skipper();
       caption(`<small>${T({ en: 'The VI Olympic Winter Games', nb: 'De VI. Olympiske Vinterleker' })}</small><b>Bislett stadion</b><i>Sofies gate · Bislettgata, Oslo</i>`, 'low');
-      await move({ from: [-40, 3, -122], look: [-10, 9, -82], fov: 50 }, { from: [20, 4, -118], look: [6, 10, -82], fov: 46 }, 6);
+      // the walk up the street to the corner building, its rings and its lettering (the box bowl: the front on Sofies gate)
+      if (world.venue) {
+        const o = SK.meta.skateVenue?.outsideShot || { from: [139, 3.6, -27], look: [118.5, 6.4, 2], fov: 50 };
+        await move(o, { from: [134, 3.4, -12], look: [118.5, 7.2, 0], fov: 44 }, 6);
+      } else await move({ from: [-40, 3, -122], look: [-10, 9, -82], fov: 50 }, { from: [20, 4, -118], look: [6, 10, -82], fov: 46 }, 6);
       if (!skipFlag) {
         caption(`<img src="${EMBLEM}" alt=""><small>${T({ en: 'Speed skating · men', nb: 'Skøyter · menn' })}</small><b>${event}</b><span>Bislett stadion, Oslo</span><span>${T(day.date)}</span><span>${T(day.weather)}</span><em>${day.temp}</em>`, 'weather');
         await wait(5);
       }
       if (!skipFlag) {
         caption(`<b>${T({ en: 'A full house at Bislett', nb: 'Fullt hus på Bislett' })}</b><i>${T({ en: 'Natural ice, 400 m, two lanes', nb: 'Natur-is, 400 m, to baner' })}</i>`, 'low');
-        await move({ from: [-95, 22, -50], look: [0, 0, 0], fov: 55 }, { from: [-30, 26, -62], look: [30, 0, 10], fov: 50 }, 6);
+        // (it ends in front of the roofed stand's roof, not in it)
+        await move({ from: [-95, 22, -50], look: [0, 0, 0], fov: 55 }, { from: [-30, 25, -40], look: [30, 0, 10], fov: 50 }, 6);
       }
       skipT?.();
       cardOff();
@@ -623,47 +985,98 @@
 
     /** The medal ceremony on the infield: a wooden podium, Princess Ragnhild, three flags rising. Ties share a step. */
     S.ceremony = async ({ title, podium, era = 1952 }) => {
+      await S.models();
       if (!S.active) S.enter({});
       clearExtras();
+      rinkOn(false);
       S.filmFull = true;
       skipper();
       const g = new Group();
-      const B = Builder();
-      const step = { 1: [0, 1.0], 2: [-2.2, 0.7], 3: [2.2, 0.45] };
-      for (const k of [1, 2, 3]) B.box(step[k][0], 0, 0, 2.2, step[k][1], 1.6, '#8a5a32');
-      for (const k of [1, 2, 3]) B.box(step[k][0], step[k][1], 0.81, 0.5, 0.01, 0.02, '#d8c8a0');
-      // the flagpoles behind
-      for (const x of [-3, 0, 3]) B.box(x, 0, -4, 0.14, 9, 0.14, '#d8d2c4');
-      g.add(B.mesh());
+      const pm = SK.meta.skatePeople || {};
+      const model = S.has('skPodium', 'skFlagPole', 'skFlagCloth', 'skPrincess') && pm.podium;
+      // the podium faces +z (the camera's side); the second's step is to the winner's right (−x), the third's to his left.
+      // step[k] = [x, top, z] in the ceremony's group
+      let step;
+      if (model) {
+        const pod = solid('skPodium');
+        pod.rotation.y = -Math.PI / 2;
+        g.add(pod);
+        step = {};
+        for (const k of [1, 2, 3]) {
+          const [x, y, z] = pm.podium.steps[k];
+          step[k] = [-z, y, x];
+        }
+      } else {
+        const B = Builder();
+        step = { 1: [0, 1.0, 0], 2: [-2.2, 0.7, 0], 3: [2.2, 0.45, 0] };
+        for (const k of [1, 2, 3]) B.box(step[k][0], 0, 0, 2.2, step[k][1], 1.6, '#8a5a32');
+        for (const k of [1, 2, 3]) B.box(step[k][0], step[k][1], 0.81, 0.5, 0.01, 0.02, '#d8c8a0');
+        g.add(B.mesh());
+      }
       g.position.set(-14, 0.02, 0);
       // the medallists: by place, two side by side on a shared step
       const byPlace = { 1: [], 2: [], 3: [] };
       for (const p of podium) if (byPlace[p.place]) byPlace[p.place].push(p);
       const flags = [];
+      const poleX = { 1: 0, 2: -3.4, 3: 3.4 };
+      const fp = pm.flagPole || { top: 8.75, cloth: [1.8, 1.2] };
       for (const k of [1, 2, 3]) {
         const list = byPlace[k];
         list.forEach((p, i) => {
-          const f = S.figure({ suit: p.player ? '#7a1e2a' : '#2a3550' });
-          const spread = list.length > 1 ? (i - (list.length - 1) / 2) * 0.75 : 0;
-          f.group.position.set(step[k][0] + spread, step[k][1], 0);
+          const f = S.figure({ suit: p.player ? '#7a1e2a' : '#2a3550', cap: p.player ? '#1a1a1a' : '#d8d8d8' });
+          const spread = list.length > 1 ? (i - (list.length - 1) / 2) * (model ? 0.76 : 0.75) : 0;
+          f.group.position.set(step[k][0] + spread, step[k][1], step[k][2]);
           f.group.rotation.y = -Math.PI / 2;
           f.pose({ arms: 'down' });
           g.add(f.group);
+          extrasOwned.push(f);
           if (i === 0 || p.nation !== list[0].nation) {
-            const fl = picture(vgp.nations.flag(p.nation, era, 192), 1.8, 1.2, { fog: false });
-            const x = k === 1 ? 0 : k === 2 ? -3 : 3;
-            fl.position.set(x + 0.95 + (flags.filter((q) => q.k === k).length * 1.9), 1, -4);
+            // a pole for each flag behind the podium; the cloth flies from it towards −x and faces the camera
+            const n = flags.filter((q) => q.k === k).length;
+            const x = poleX[k] + n * (k === 2 ? -2.2 : 2.2);
+            const tex = W.texture(vgp.nations.flag(p.nation, era, 192));
+            let fl;
+            if (model) {
+              const pole = solid('skFlagPole');
+              pole.position.set(x, 0, -4);
+              g.add(pole);
+              // the cloth's u runs from the pole outwards and it faces +x, which shows the picture the wrong way round
+              // on that face (the hoist away from the pole): turned round here, it reads right from the camera's side
+              tex.repeat.x = -1;
+              tex.offset.x = 1;
+              fl = new Mesh(partGeo('skFlagCloth'), new Basic({ map: tex, side: 2, vertexColors: true }));
+              fl.frustumCulled = false;
+              fl.rotation.y = -Math.PI / 2;
+              fl.position.set(x, 2.4, -3.95);
+            } else {
+              fl = picture(vgp.nations.flag(p.nation, era, 192), 1.8, 1.2, { fog: false });
+              fl.position.set(x + 0.95, 1, -4);
+              tex.dispose();
+            }
             g.add(fl);
-            flags.push({ fl, k, top: k === 1 ? 7.7 : 7.2 });
+            flags.push({ fl, k, top: model ? (k === 1 ? fp.top : fp.top - 0.5) : k === 1 ? 7.7 : 7.2 });
           }
         });
       }
-      // Princess Ragnhild, in a long coat and a fur hat, beside the podium
-      const princess = S.figure({ suit: '#2a2f45', coat: '#2a2f45', cap: '#6a5a48', legs: '#2a2f45' });
-      princess.group.position.set(-14 + 4.2, 0.02, 1.6);
-      princess.group.rotation.y = -Math.PI / 2 + 0.5;
-      princess.pose({ arms: 'down' });
-      g.add(princess.group);
+      if (!model) for (const x of [-3, 0, 3]) {
+        const B = Builder();
+        B.box(x, 0, -4, 0.14, 9, 0.14, '#d8d2c4');
+        g.add(B.mesh());
+      }
+      // Princess Ragnhild, in a long coat and a fur hat, beside the podium, turned to it and to the camera
+      if (model) {
+        const pr = solid('skPrincess');
+        // (on the second's side, the far side from the cameras, so she does not stand in front of the podium)
+        pr.position.set(-3.6, 0, 1.3);
+        pr.rotation.y = facing(-3.6, 1.3, 0, 3);
+        g.add(pr);
+      } else {
+        const princess = S.figure({ suit: '#2a2f45', coat: '#2a2f45', cap: '#6a5a48', legs: '#2a2f45', boxes: true });
+        princess.group.position.set(-3.6, 0.02, 1.3);
+        princess.group.rotation.y = facing(-3.6, 1.3, 0, 3);
+        princess.pose({ arms: 'down' });
+        g.add(princess.group);
+      }
       g.userData.tick = (dt) => {
         for (const f of flags) if (f.fl.position.y < f.top) f.fl.position.y = Math.min(f.top, f.fl.position.y + dt * 0.55);
       };
@@ -685,26 +1098,77 @@
 
     /** The closing of the Oslo 1952 Games at Bislett, 25 February 1952: dusk, the flame, the emblem. */
     S.closing = async ({ lines = [] } = {}) => {
+      await S.models();
       if (!S.active) S.enter({ light: 'dusk' });
       else S.light('dusk');
       clearExtras();
+      rinkOn(false);
       S.filmFull = true;
       skipper();
       const g = new Group();
-      const B = Builder();
-      // the flame on its tower at the end of the bowl
-      B.box(-86, 0, 0, 3, 14, 3, '#b8b0a2');
-      B.box(-86, 14, 0, 4.2, 0.8, 4.2, '#6a625a');
-      g.add(B.mesh());
+      // the flame on its tower at the end of the bowl, between the ice and the crowd
+      const fa = SK.meta.skateVenue?.flameAt || [-86, 0, 0];
+      const pm = SK.meta.skatePeople?.flame || { at: [0, 12.4, 0], sheet: { cols: 8, rows: 8, frames: 64, fps: 12 } };
       const flame = [];
-      for (let i = 0; i < 5; i++) {
-        const m = new Mesh(part(1, 1, 1, '#ffffff').geometry, new Basic({ color: i % 2 ? '#ffb040' : '#ff6a20', transparent: true, opacity: 0.85, fog: false }));
-        m.position.set(-86 + (Math.random() - 0.5), 14.8, (Math.random() - 0.5));
-        m.frustumCulled = false;
-        g.add(m);
-        flame.push(m);
+      let flick = null;
+      if (S.has('skFlameTower', 'skFlame')) {
+        const tower = solid('skFlameTower');
+        tower.position.fromArray(fa);
+        g.add(tower);
+        const top = vadd(fa, pm.at);
+        // the filmed flame (the owner's film, as a flipbook) only when switched on; the modelled one otherwise
+        let card = null;
+        if (S.filmedFlame && S.has('skFlameCard')) {
+          const img = new Image();
+          img.src = `./${pm.sheet?.file || 'assets/oslo1952-flame.webp'}`;
+          const ok = await new Promise((res) => {
+            img.onload = () => res(true);
+            img.onerror = () => res(false);
+          });
+          if (ok) {
+            const tex = new CanvasTexture(img);
+            tex.colorSpace = 'srgb';
+            tex.repeat.set(1 / (pm.sheet?.cols || 8), 1 / (pm.sheet?.rows || 8));
+            card = new Mesh(partGeo('skFlameCard'), new Basic({ map: tex, transparent: true, blending: 2, depthWrite: false, side: 2, fog: false, toneMapped: false }));
+            card.frustumCulled = false;
+            card.position.fromArray(top);
+            g.add(card);
+            const sh = { cols: 8, rows: 8, frames: 64, fps: 12, ...(pm.sheet || {}) };
+            flick = (t) => {
+              const i = Math.floor(t * sh.fps) % sh.frames;
+              tex.offset.set((i % sh.cols) / sh.cols, 1 - (Math.floor(i / sh.cols) + 1) / sh.rows);
+            };
+          }
+        }
+        if (!card) {
+          const f = new Mesh(partGeo('skFlame'), new Basic({ vertexColors: true, fog: false, toneMapped: false }));
+          f.frustumCulled = false;
+          f.position.fromArray(top);
+          g.add(f);
+          flick = (t) => {
+            f.scale.set(1 + 0.05 * Math.sin(t * 9.1), 1 + 0.1 * Math.sin(t * 7.3) + 0.05 * Math.sin(t * 17.9), 1 + 0.05 * Math.cos(t * 8.3));
+            f.rotation.y = 0.15 * Math.sin(t * 2.1);
+          };
+        }
+      } else {
+        const B = Builder();
+        B.box(fa[0], 0, fa[2], 3, 14, 3, '#b8b0a2');
+        B.box(fa[0], 14, fa[2], 4.2, 0.8, 4.2, '#6a625a');
+        g.add(B.mesh());
+        for (let i = 0; i < 5; i++) {
+          const m = new Mesh(part(1, 1, 1, '#ffffff').geometry, new Basic({ color: i % 2 ? '#ffb040' : '#ff6a20', transparent: true, opacity: 0.85, fog: false }));
+          m.position.set(fa[0] + (Math.random() - 0.5), 14.8, fa[2] + (Math.random() - 0.5));
+          m.frustumCulled = false;
+          g.add(m);
+          flame.push(m);
+        }
+        flick = (t) => flame.forEach((m, i) => {
+          const k = 1.2 + 0.5 * Math.sin(t * (7 + i) + i * 2);
+          m.scale.set(1.3 * k, 2.2 * k * (1 - i * 0.12), 1.3 * k);
+          m.position.y = 14.8 + i * 0.35;
+        });
       }
-      // the emblem on a great board over the stand, and the flag of Norway beside it
+      // the emblem on a great board over the roofed stand's front edge, and the flag of Norway beside it
       const img = new Image();
       img.src = EMBLEM;
       await new Promise((res) => {
@@ -712,22 +1176,19 @@
       });
       const em = canvas(512, 512, (c) => img.naturalWidth && c.drawImage(img, 0, 0, 512, 512));
       const emblem = picture(em, 12, 12, { transparent: true, fog: false });
-      emblem.position.set(0, 17, -60);
+      emblem.position.set(0, 16.5, -45);
       g.add(emblem);
       const nor = picture(vgp.nations.flag('NOR', 1952, 256), 9, 6, { fog: false });
-      nor.position.set(-16, 18, -60);
+      nor.position.set(-16, 19, -45);
       g.add(nor);
-      g.userData.tick = (dt, t) => flame.forEach((m, i) => {
-        const k = 1.2 + 0.5 * Math.sin(t * (7 + i) + i * 2);
-        m.scale.set(1.3 * k, 2.2 * k * (1 - i * 0.12), 1.3 * k);
-        m.position.y = 14.8 + i * 0.35;
-      });
+      g.userData.tick = (dt, t) => flick?.(t);
       S.world.group.add(g);
       extras.push(g);
       caption(`<img src="${EMBLEM}" alt=""><small>${T({ en: '25 February 1952 · Bislett stadion', nb: '25. februar 1952 · Bislett stadion' })}</small><b>${T({ en: 'The closing of the VI Olympic Winter Games', nb: 'Avslutningen av De VI. Olympiske Vinterleker' })}</b>${lines.map((l) => `<i>${l}</i>`).join('')}`, 'weather side');
       // the card on the left, the flame tower in the right half of the picture
-      await move({ from: [60, 12, 30], look: [-94, 16, 39], fov: 50 }, { from: [10, 8, 20], look: [-90, 18, 21], fov: 40 }, 7);
-      if (!skipFlag) await move({ from: [10, 8, 20], look: [-20, 14, -50], fov: 50 }, { from: [0, 6, 10], look: [0, 22, -60], fov: 44 }, 6);
+      // (it ends 55 m from the tower, which stands at three quarters of the width)
+      await move({ from: [60, 12, 30], look: [-94, 16, 39], fov: 50 }, { from: [-30, 8, 18], look: [-90, 15, 14], fov: 40 }, 7);
+      if (!skipFlag) await move({ from: [-30, 8, 18], look: [-20, 16, -45], fov: 50 }, { from: [0, 6, 10], look: [0, 22.5, -45], fov: 44 }, 6);
       skipT?.();
       cardOff();
       S.filmFull = false;
