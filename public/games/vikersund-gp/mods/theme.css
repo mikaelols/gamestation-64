@@ -1901,6 +1901,351 @@ button.vgp-card-next:focus-visible {
   text-transform: uppercase;
 }
 
+/* ───────── Speed skating at Bislett (skate.js, skate-world.js): the alpine broadcast, the stride gates, the cards ───────── */
+.vgp-skt-title .lane {
+  color: #f2c230;
+}
+.vgp-skt-recs {
+  padding: calc(0.15 * var(--u)) calc(1.3 * var(--u)) calc(0.15 * var(--u)) calc(0.6 * var(--u));
+  background: rgba(6, 13, 28, 0.72);
+  border-left: calc(0.3 * var(--u)) solid rgba(255, 255, 255, 0.35);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.7 * var(--u)) 100%, 0 100%);
+  font-size: max(calc(0.8 * var(--u)), 10px);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vgp-skt-recs b {
+  margin-right: calc(0.25 * var(--u));
+  font-weight: 800;
+  color: #f2c230;
+}
+.vgp-skt-recs i {
+  font-style: inherit;
+  font-weight: 500;
+  opacity: 0.72;
+}
+.vgp-skt-opp {
+  font-size: calc(1.1 * var(--u));
+}
+.vgp-skt-hud .vgp-alp-msg.count.go {
+  font-size: calc(2.6 * var(--u));
+}
+
+/* the rail: dark glass from gate to gate, lighter where the markers land */
+.vgp-skt-stride .rail {
+  background: linear-gradient(90deg, rgba(6, 13, 28, 0.9), rgba(6, 13, 28, 0.55) 30%, rgba(6, 13, 28, 0.55) 70%, rgba(6, 13, 28, 0.9));
+  border-top: 1px solid var(--line2);
+  box-shadow: 0 calc(0.15 * var(--u)) calc(0.6 * var(--u)) rgba(0, 0, 0, 0.35);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.vgp-skt-stride .zL {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0));
+}
+.vgp-skt-stride .zR {
+  background: linear-gradient(270deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0));
+}
+.vgp-skt-stride .mid {
+  background: rgba(255, 255, 255, 0.4);
+}
+.vgp-skt-stride.sprint .rail {
+  border-top-color: var(--red2);
+  box-shadow: 0 0 calc(0.9 * var(--u)) rgba(240, 35, 63, 0.55);
+}
+/* the markers: gold slanted bars with a dark edge, readable on the pale ice; white as one reaches its gate; orange
+   while the beat is quicker than the cruise (the start, the sprint), red in the sprint itself; a missed one goes dull red */
+.vgp-skt-stride .mk {
+  background: linear-gradient(180deg, #ffe07a, #f2b81f);
+  box-shadow: 0 0 0 calc(0.12 * var(--u) + 1px) rgba(6, 13, 28, 0.92), 0 0 calc(0.7 * var(--u)) rgba(255, 210, 74, 0.55);
+}
+.vgp-skt-stride .mk.near {
+  background: #fff;
+  box-shadow: 0 0 0 calc(0.12 * var(--u) + 1px) rgba(6, 13, 28, 0.92), 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.85);
+}
+.vgp-skt-stride .mk.fast {
+  background: linear-gradient(180deg, #ffc46a, #ff8a1f);
+  box-shadow: 0 0 0 calc(0.12 * var(--u) + 1px) rgba(6, 13, 28, 0.92), 0 0 calc(0.8 * var(--u)) rgba(255, 138, 31, 0.6);
+}
+.vgp-skt-stride.sprint .mk {
+  background: linear-gradient(180deg, #ff9a8a, var(--red2));
+  box-shadow: 0 0 0 calc(0.12 * var(--u) + 1px) rgba(6, 13, 28, 0.92), 0 0 calc(0.9 * var(--u)) rgba(240, 35, 63, 0.75);
+}
+.vgp-skt-stride .mk.near,
+.vgp-skt-stride.sprint .mk.near {
+  background: #fff;
+}
+.vgp-skt-stride.sprint .mk.gone,
+.vgp-skt-stride .mk.gone {
+  background: rgba(200, 16, 46, 0.75);
+  box-shadow: 0 0 0 1px rgba(6, 13, 28, 0.6);
+}
+/* the gates: slanted like the plates, a white edge on dark glass; gold when a marker is due, then the rating's colour */
+.vgp-skt-stride .gate {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  transition: transform 0.08s;
+}
+.vgp-skt-stride .gate::before {
+  background: rgba(255, 255, 255, 0.6);
+  transition: background 0.1s;
+}
+.vgp-skt-stride .gate::after {
+  background: linear-gradient(180deg, rgba(12, 24, 46, 0.92), rgba(6, 13, 28, 0.92));
+  transition: background 0.1s;
+}
+.vgp-skt-stride .gate .k {
+  font-size: calc(var(--g) * 0.46);
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+.vgp-skt-stride .gate.due {
+  transform: scale(1.06);
+}
+.vgp-skt-stride .gate.due::before {
+  background: #f2c230;
+}
+.vgp-skt-stride .gate.due .k {
+  color: #ffe07a;
+}
+.vgp-skt-stride .gate.perfect {
+  transform: scale(1.12);
+}
+.vgp-skt-stride .gate.perfect::before {
+  background: #7dffa0;
+}
+.vgp-skt-stride .gate.perfect::after {
+  background: #12884a;
+}
+.vgp-skt-stride .gate.good::before {
+  background: #ffe07a;
+}
+.vgp-skt-stride .gate.good::after {
+  background: #9a7410;
+}
+.vgp-skt-stride .gate.miss::before {
+  background: #ff8a7a;
+}
+.vgp-skt-stride .gate.miss::after {
+  background: var(--red);
+}
+/* the rating: a word that pops over the gate and a slanted outline that grows from it, both gone in half a second */
+.vgp-skt-stride .gate .word {
+  font-size: max(calc(1.5 * var(--u)), 15px);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 0 calc(0.6 * var(--u)) rgba(0, 0, 0, 0.5);
+  animation: vgp-skt-word 0.55s ease-out forwards;
+}
+.vgp-skt-stride .gate .word.perfect {
+  color: #7dffa0;
+}
+.vgp-skt-stride .gate .word.good {
+  color: #ffe07a;
+}
+.vgp-skt-stride .gate .word.miss {
+  color: #ff8a7a;
+}
+@keyframes vgp-skt-word {
+  0% { opacity: 0; transform: translateY(40%) scale(0.8); }
+  18% { opacity: 1; transform: translateY(0) scale(1.12); }
+  35% { transform: translateY(0) scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-30%) scale(1); }
+}
+.vgp-skt-stride .gate .burst {
+  border: calc(0.2 * var(--u) + 1px) solid #fff;
+  transform: skewX(var(--skew));
+  animation: vgp-skt-burst 0.32s ease-out forwards;
+}
+.vgp-skt-stride .gate .burst.perfect {
+  border-color: #7dffa0;
+}
+.vgp-skt-stride .gate .burst.good {
+  border-color: #ffe07a;
+}
+.vgp-skt-stride .gate .burst.miss {
+  display: none;
+}
+@keyframes vgp-skt-burst {
+  from { opacity: 1; transform: skewX(var(--skew)) scale(1); }
+  to { opacity: 0; transform: skewX(var(--skew)) scale(1.7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vgp-skt-stride .gate .burst {
+    display: none;
+  }
+  .vgp-skt-stride .gate .word {
+    animation-name: vgp-skt-word-still;
+  }
+  @keyframes vgp-skt-word-still {
+    0%, 70% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+}
+/* the readout under the rail: the speed, the legs, the sprint */
+.vgp-skt-stride .read {
+  padding: calc(0.15 * var(--u)) calc(1.5 * var(--u));
+  background: rgba(6, 13, 28, 0.82);
+  border-bottom: calc(0.14 * var(--u)) solid var(--red2);
+  clip-path: polygon(calc(0.7 * var(--u)) 0, 100% 0, calc(100% - 0.7 * var(--u)) 100%, 0 100%);
+  font-size: max(calc(0.8 * var(--u)), 10px);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+.vgp-skt-stride .spd b {
+  font-size: max(calc(1.4 * var(--u)), 15px);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.vgp-skt-stride .legs small {
+  font-size: inherit;
+  opacity: 0.75;
+}
+.vgp-skt-stride .bar {
+  transform: skewX(var(--skew));
+  background: rgba(255, 255, 255, 0.16);
+}
+.vgp-skt-stride .bar i {
+  background: #4fc3ff;
+  transition: background 0.2s;
+}
+.vgp-skt-stride.low .bar i {
+  background: #ff9b2f;
+}
+.vgp-skt-stride .tag {
+  padding: 0 calc(0.5 * var(--u));
+  background: var(--red2);
+  transform: skewX(var(--skew));
+  font-weight: 800;
+}
+/* the tap pads (touch only, like alpine's buttons): faint until a tap on their half lights them */
+.vgp-skt-tap {
+  background: rgba(6, 13, 28, 0.38);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4);
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  color: rgba(255, 255, 255, 0.85);
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: max(calc(1.3 * var(--u)), 16px);
+  letter-spacing: 0.06em;
+}
+.vgp-skt-tap b {
+  font-size: 1.4em;
+  line-height: 1;
+}
+.vgp-skt-tap.on {
+  animation: vgp-skt-tap 0.22s ease-out;
+}
+@keyframes vgp-skt-tap {
+  from { background: rgba(255, 255, 255, 0.45); color: #fff; }
+}
+/* the broadcast cards: no more serif and sepia. The 1952 alpine opening's own type (gold kicker, big italic capitals)
+   on the HUD's dark glass; the board in the middle has the pause card's red header */
+.vgp-skt-card {
+  color: #fff;
+  font-family: var(--display);
+  font-style: italic;
+  text-transform: uppercase;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+.vgp-skt-card.low,
+.vgp-skt-card.side {
+  padding: calc(0.6 * var(--u)) calc(2.2 * var(--u)) calc(0.7 * var(--u)) calc(1.1 * var(--u));
+  background: linear-gradient(180deg, rgba(12, 24, 46, 0.92), rgba(6, 13, 28, 0.92));
+  border-left: calc(0.3 * var(--u)) solid #f2c230;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 1 * var(--u)) 100%, 0 100%);
+  animation: vgp-line-in 0.5s ease both;
+}
+.vgp-skt-card small {
+  font-size: max(calc(0.8 * var(--u)), 10px);
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: #f2c230;
+}
+.vgp-skt-card b {
+  font-size: calc(2.2 * var(--u));
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: 0.04em;
+}
+.vgp-skt-card i {
+  font-size: max(calc(0.95 * var(--u)), 11px);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  opacity: 0.85;
+}
+.vgp-skt-card span {
+  font-size: max(calc(1.05 * var(--u)), 12px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.vgp-skt-card.side span {
+  font-size: calc(1.4 * var(--u));
+  font-weight: 700;
+}
+.vgp-skt-card em {
+  font-size: calc(2.8 * var(--u));
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.vgp-skt-card.weather {
+  padding: 0 0 calc(1.2 * var(--u));
+  background: var(--glass);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(4px);
+  font-style: normal;
+  animation: vgp-skt-board-in 0.45s ease both;
+}
+.vgp-skt-card.weather > :not(small):not(img) {
+  margin: 0 calc(1.4 * var(--u));
+  font-style: italic;
+}
+.vgp-skt-card.weather small {
+  padding: calc(0.55 * var(--u)) calc(1.4 * var(--u));
+  background: linear-gradient(90deg, var(--red), var(--red2));
+  font-size: calc(1.15 * var(--u));
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #fff;
+  text-align: left;
+}
+.vgp-skt-card.weather b {
+  margin-top: calc(0.4 * var(--u));
+  font-size: calc(2.6 * var(--u));
+}
+.vgp-skt-card.weather span {
+  color: #c9d8ee;
+}
+.vgp-skt-card.weather em {
+  margin-top: calc(0.4 * var(--u));
+  color: #f2c230;
+}
+.vgp-skt-card.weather i {
+  font-size: max(calc(1.05 * var(--u)), 12px);
+  text-transform: none;
+}
+.vgp-skt-card img {
+  filter: drop-shadow(0 calc(0.2 * var(--u)) calc(0.6 * var(--u)) rgba(0, 0, 0, 0.5));
+}
+@keyframes vgp-skt-board-in {
+  from { opacity: 0; scale: 0.96; }
+}
+@media (max-aspect-ratio: 1/1) {
+  .vgp-skt-card b {
+    font-size: calc(1.8 * var(--u));
+  }
+  .vgp-skt-card.weather b {
+    font-size: calc(2.2 * var(--u));
+  }
+}
+
 /* ───────── The leaderboard page: a podium, the rest of the list, and personal records ───────── */
 .vgp-board {
   flex: 1;

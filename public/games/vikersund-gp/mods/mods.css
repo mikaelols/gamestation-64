@@ -1722,6 +1722,278 @@
   font-size: 18px;
 }
 
+/* ---------- speed skating at Bislett (skate.js, skate-world.js): the alpine HUD above, plus the stride gates ---------- */
+/* The race HUD is a .vgp-alp-hud too: the title plate, the clock plate and its chips, the message, the help strip and
+   the touch layer come from the alpine rules. Here: the records under the title, the stride gates under the skater,
+   the two tap pads, and the broadcast cards of the intro and the ceremonies. --g is a gate's size. */
+.vgp-skt-hud {
+  --g: max(calc(4.2 * var(--u)), 44px);
+  --foot: calc(0.9 * var(--u) + env(safe-area-inset-bottom, 0px));
+  --top: calc(var(--foot) + var(--g) + 2.7 * var(--u)); /* the top of the gates */
+  --words: max(calc(2.3 * var(--u)), 24px); /* room over the gates for the ratings */
+  --pad: max(calc(4 * var(--u)), 44px);
+}
+/* top left, one column: the title plate (alpine's, out of its absolute place), the records, the pause button on touch */
+.vgp-skt-head {
+  position: absolute;
+  top: calc(1 * var(--u));
+  left: max(calc(1.2 * var(--u)), env(safe-area-inset-left, 0px));
+  max-width: 48%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(0.3 * var(--u));
+}
+.vgp-skt-head .vgp-alp-title {
+  position: relative;
+  top: auto;
+  left: auto;
+  max-width: 100%;
+}
+.vgp-skt-recs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(0.15 * var(--u)) calc(0.9 * var(--u));
+}
+.vgp-skt-head .vgp-alp-tp {
+  display: none;
+}
+.mb-ui.vgp-alp-touchy .vgp-skt-head .vgp-alp-tp {
+  position: relative;
+  top: auto;
+  left: auto;
+  display: block;
+  margin-top: calc(0.3 * var(--u));
+}
+.vgp-skt-stride {
+  position: absolute;
+  left: 50%;
+  bottom: var(--foot);
+  width: min(calc(50 * var(--u)), 94vw);
+  height: calc(var(--g) + 2.7 * var(--u));
+  transform: translateX(-50%);
+}
+.vgp-skt-stride .rail {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: calc(var(--g) / 2);
+  height: calc(0.9 * var(--u));
+  transform: translateY(-50%);
+}
+.vgp-skt-stride .zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 16%;
+}
+.vgp-skt-stride .zL {
+  left: 0;
+}
+.vgp-skt-stride .zR {
+  right: 0;
+}
+.vgp-skt-stride .mid {
+  position: absolute;
+  left: 50%;
+  top: -40%;
+  bottom: -40%;
+  width: calc(0.22 * var(--u));
+  transform: translateX(-50%) skewX(var(--skew));
+}
+/* the markers sit on the middle of the rail; skate.js moves each by transform, so nothing is laid out again */
+.vgp-skt-stride .marks {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--g) / 2);
+  width: 0;
+  height: 0;
+}
+.vgp-skt-stride .mk {
+  position: absolute;
+  left: calc(var(--g) * -0.15);
+  top: calc(var(--g) * -0.31);
+  width: calc(var(--g) * 0.3);
+  height: calc(var(--g) * 0.62);
+  will-change: transform, opacity;
+}
+.vgp-skt-stride .gate {
+  position: absolute;
+  top: 0;
+  width: var(--g);
+  height: var(--g);
+  margin-left: calc(var(--g) / -2);
+  display: grid;
+  place-items: center;
+}
+.vgp-skt-stride .gL {
+  left: 6%;
+}
+.vgp-skt-stride .gR {
+  left: 94%;
+}
+.vgp-skt-stride .gate::before,
+.vgp-skt-stride .gate::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(22% 0, 100% 0, 78% 100%, 0 100%);
+}
+.vgp-skt-stride .gate::after {
+  inset: calc(0.22 * var(--u) + 1px);
+}
+.vgp-skt-stride .gate .k {
+  position: relative;
+  z-index: 1;
+}
+.vgp-skt-stride .gate .word {
+  position: absolute;
+  z-index: 2;
+  bottom: 100%;
+  margin-bottom: calc(0.35 * var(--u));
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* each word stands over the inner half of its gate, so a long one runs towards the middle, never off the screen */
+.vgp-skt-stride .gL .word {
+  left: 0;
+  transform-origin: left bottom;
+}
+.vgp-skt-stride .gR .word {
+  right: 0;
+  transform-origin: right bottom;
+}
+.vgp-skt-stride .gate .burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.vgp-skt-stride .read {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(0.9 * var(--u));
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.vgp-skt-stride .legs {
+  display: flex;
+  align-items: center;
+  gap: calc(0.4 * var(--u));
+}
+.vgp-skt-stride .bar {
+  position: relative;
+  display: block;
+  width: calc(7 * var(--u));
+  height: max(calc(0.5 * var(--u)), 5px);
+  overflow: hidden;
+}
+.vgp-skt-stride .bar i {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+}
+.vgp-skt-stride .tag {
+  display: none;
+}
+.vgp-skt-stride.sprint .tag {
+  display: inline-block;
+}
+/* the help strip under the countdown, where the eye is before the pistol, clear of the skater and the gates (twice the
+   class: alpine's upright-phone rule moves its own strip to 58 %) */
+.vgp-skt-hud .vgp-skt-help.vgp-alp-help {
+  top: calc(30% + 2.4 * var(--u));
+  bottom: auto;
+  width: auto;
+  max-width: 92vw;
+}
+/* touch: a pad on each side over the gates, lit by a tap on its half of the screen; pause under the records */
+.vgp-skt-tap {
+  position: absolute;
+  bottom: calc(var(--top) + var(--words));
+  width: max(calc(8 * var(--u)), 76px);
+  height: var(--pad);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(0.5 * var(--u));
+}
+.vgp-skt-tap.tL {
+  left: max(calc(1 * var(--u)), env(safe-area-inset-left, 0px));
+}
+.vgp-skt-tap.tR {
+  right: max(calc(1 * var(--u)), env(safe-area-inset-right, 0px));
+}
+.vgp-skt-pause {
+  z-index: 2;
+}
+/* the broadcast cards (skate-world.js caption()): a lower third, a plate at the side, a board in the middle */
+.vgp-skt-card {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.2 * var(--u));
+  pointer-events: none;
+}
+.vgp-skt-card.low {
+  left: max(calc(1.6 * var(--u)), env(safe-area-inset-left, 0px));
+  bottom: calc(2.6 * var(--u) + env(safe-area-inset-bottom, 0px));
+  max-width: 88vw;
+}
+.vgp-skt-card.side {
+  left: max(calc(1.6 * var(--u)), env(safe-area-inset-left, 0px));
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: min(40vw, calc(26 * var(--u)));
+}
+.vgp-skt-card.weather {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(calc(30 * var(--u)), 92vw);
+  align-items: stretch;
+  text-align: center;
+}
+.vgp-skt-card.weather.side {
+  left: max(calc(1.6 * var(--u)), env(safe-area-inset-left, 0px));
+  transform: translateY(-50%);
+  width: min(calc(26 * var(--u)), 44vw);
+}
+.vgp-skt-card.weather small {
+  order: -1;
+}
+.vgp-skt-card img {
+  width: calc(5.5 * var(--u));
+  height: calc(5.5 * var(--u));
+  margin: calc(0.6 * var(--u)) auto 0;
+  object-fit: contain;
+}
+/* an upright phone: the records wrap under the title, the boards take the width */
+@media (max-aspect-ratio: 1/1) {
+  .vgp-skt-head {
+    top: calc(0.6 * var(--u));
+    left: max(calc(0.6 * var(--u)), env(safe-area-inset-left, 0px));
+    max-width: 56%;
+  }
+  .vgp-skt-recs {
+    flex-direction: column;
+  }
+  .vgp-skt-hud .vgp-skt-help.vgp-alp-help {
+    top: calc(22% + 2.2 * var(--u));
+  }
+  .vgp-skt-card.side,
+  .vgp-skt-card.weather.side {
+    top: auto;
+    bottom: calc(2.6 * var(--u));
+    transform: none;
+    width: auto;
+    max-width: 80vw;
+  }
+}
+
 /* ---------- the main menu: the Games first (menu.js) ---------- */
 /* the game's own start buttons, its subtitle and its best-jump plates make way; the practice screen presses the buttons */
 .vgp-menu2 .menu-buttons > .mb-btn:not(.vgp-games),

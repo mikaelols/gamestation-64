@@ -149,6 +149,7 @@
         opp: { name: E.opp.name, nation: E.opp.nation, time: E.opp.time },
         frac: E.frac,
         title: t(E.state.ev.name),
+        pair: E.pi + 1,
         records: r,
       });
       if (E !== mine) return;
