@@ -159,6 +159,18 @@
       "tier": "silver"
     },
     {
+      "id": "chamonix-gold",
+      "title": "First of the Winter Champions",
+      "text": "Win the ski jumping gold at Chamonix 1924, the first Winter Games.",
+      "tier": "gold"
+    },
+    {
+      "id": "record-olympique",
+      "title": "Record olympique",
+      "text": "Jump 50 metres or more, standing, at Chamonix 1924.",
+      "tier": "silver"
+    },
+    {
       "id": "olympic-gold",
       "title": "Gullfeber",
       "text": "Win your first Olympic gold medal.",
@@ -181,6 +193,12 @@
       "title": "Through the Gates",
       "text": "Win an Olympic gold in the slalom or the giant slalom.",
       "tier": "silver"
+    },
+    {
+      "id": "downhill-gold",
+      "title": "Norefjell Express",
+      "text": "Win the Olympic downhill at Norefjell, Oslo 1952.",
+      "tier": "gold"
     },
     {
       "id": "alpine-double",

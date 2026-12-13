@@ -26,8 +26,8 @@
     tier: { bronze: { en: 'Bronze', nb: 'Bronse' }, silver: { en: 'Silver', nb: 'Sølv' }, gold: { en: 'Gold', nb: 'Gull' } },
     // the front end
     lead: { en: 'Olympic Winter Games', nb: 'Olympiske vinterleker' },
-    season: { en: 'Oslo 1952 · Lillehammer 1994', nb: 'Oslo 1952 · Lillehammer 1994' },
-    tag: { en: (n) => `${n} events · two Games · one set of medals`, nb: (n) => `${n} øvelser · to leker · ett sett medaljer` },
+    season: { en: 'Chamonix 1924 · Oslo 1952 · Lillehammer 1994', nb: 'Chamonix 1924 · Oslo 1952 · Lillehammer 1994' },
+    tag: { en: (n) => `${n} events · three Games · one set of medals`, nb: (n) => `${n} øvelser · tre leker · ett sett medaljer` },
     begin: { en: 'Start the Games', nb: 'Start lekene' },
     goOn: { en: 'Continue the Games', nb: 'Fortsett lekene' },
     startOver: { en: 'Start over', nb: 'Start på nytt' },
@@ -50,7 +50,7 @@
     medalsWon: { en: 'Medals', nb: 'Medaljer' },
     venue: { en: 'Venue', nb: 'Arena' },
     sports: { en: 'Sports', nb: 'Idretter' },
-    sportsList: { en: 'Ski jumping, slalom, giant slalom', nb: 'Skihopp, slalåm, storslalåm' },
+    sportsList: { en: 'Ski jumping, slalom, giant slalom, downhill', nb: 'Skihopp, slalåm, storslalåm, utfor' },
     editions: { en: 'Olympic editions', nb: 'Olympiske leker' },
     editionOf: { en: (r) => `${r} Olympic Winter Games`, nb: (r) => `De ${r}. olympiske vinterleker` },
     gamesTitle: { en: 'Olympic Games', nb: 'Olympiske leker' },
@@ -249,7 +249,7 @@
     { en: 'Bronze', nb: 'Bronse' },
   ];
   const SPORT = { jump: { en: 'Ski jumping', nb: 'Skihopp' }, alpine: { en: 'Alpine skiing', nb: 'Alpint' } };
-  const ROMAN = { 1952: 'VI', 1994: 'XVII' };
+  const ROMAN = { 1924: 'I', 1952: 'VI', 1994: 'XVII' };
 
   let showPage = () => {};
   vgp.menu = { practice: () => showPage('practice'), games: () => showPage('games') };
@@ -320,7 +320,7 @@
         ]);
         const info = el('div', 'vgp-card vgp-card-info', [
           el('div', '', [el('small', 'kicker', tx('sports')), el('b', '', tx('sportsList'))]),
-          el('div', '', [el('small', 'kicker', tx('editions')), el('b', '', 'Oslo 1952, Lillehammer 1994')]),
+          el('div', '', [el('small', 'kicker', tx('editions')), el('b', '', 'Chamonix 1924, Oslo 1952, Lillehammer 1994')]),
         ]);
         return [el('div', 'vgp-home-cards', [next, medals, info])];
       }
@@ -350,7 +350,7 @@
               const state = m != null ? 'done' : now ? 'now' : s.run ? 'locked' : '';
               let got;
               if (m != null) {
-                const score = res ? (res.time != null ? vgp.alpine?.fmt(res.time, g.era < 1960) : res.points != null ? `${res.points.toFixed(1)} p` : '') : '';
+                const score = res ? (res.time != null ? vgp.alpine?.fmt(res.time, g.era < 1960) : res.points != null ? `${res.points.toFixed(g.era === 1924 ? 3 : 1)} p` : '') : '';
                 const where = res?.place ? tx('placeN', res.place) : m >= 0 ? vgp.t(medalWord[m]) : s.run ? tx('noFinish') : '';
                 got = el('span', `got${m >= 0 ? ` m${m}` : ' none'}`, [m >= 0 ? medalDot(m) : null, el('b', '', where), score ? el('small', 'mb-num', score) : null]);
               } else got = el('span', `got none${now ? ' next' : ''}`, now ? tx('upNext') : '');
@@ -387,7 +387,7 @@
         ]);
         const top = head('games', tx('gamesTitle'), tx('gamesSub'));
         if (again) top.append(el('span', 'vgp-head-act', again));
-        return [top, el('div', 'vgp-editions', cards), strip];
+        return [top, el('div', `vgp-editions${cards.length === 3 ? ' three' : ''}`, cards), strip];
       }
 
       function practicePage(s) {

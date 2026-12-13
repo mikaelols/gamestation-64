@@ -85,6 +85,24 @@
           glove: [226, 218, 198],
           gloveBack: [186, 12, 47],
         });
+      case 'knit1924': {
+        // Chamonix 1924: a wool sweater in the nation's first colour, breeches, long stockings, mittens, no bib
+        const wool = hexToRgb(suitHex);
+        return from(wool, [236, 228, 208], {
+          knit: true,
+          legs: [96, 84, 66],
+          stripes: false,
+          panels: false,
+          zip: false,
+          flag: false,
+          sponsor: false,
+          bib: false,
+          boot: [92, 58, 34],
+          bootTrim: [60, 38, 22],
+          glove: [226, 218, 198],
+          gloveBack: [226, 218, 198],
+        });
+      }
       case 'stealth':
         return from([27, 29, 34], [198, 255, 48], { weave: true, boot: [30, 32, 36], bootTrim: [198, 255, 48], glove: [30, 32, 36], gloveBack: [198, 255, 48] });
       case 'gold':
@@ -292,6 +310,7 @@
         ctx.fillRect(FRONT + 2, py(0.3), 1.5, py(-0.14) - py(0.3));
       }
 
+      if (s.bib === false) return; // 1924: no number on the chest
       // the bib: a white tabard front and back, open at the sides
       const top = py(0.235);
       const bottom = py(0.0);
@@ -464,6 +483,20 @@
       const style = look.helmet;
       const strapTop = py(0.09);
       const strapBottom = py(0.05);
+      if (style === 'cap1924') {
+        // the poster's white knitted cap: ribs up from a turned-up brim, a soft crown, the ears covered
+        ctx.fillStyle = css([238, 234, 224]);
+        ctx.fillRect(0, 0, CELL, CELL);
+        for (let x = 4; x < CELL; x += 10) seam(ctx, [[x, 0], [x, CELL]], 1.2);
+        const brim = py(look.modelled ? 0.042 : 0.06);
+        ctx.fillStyle = css([226, 220, 206]);
+        ctx.fillRect(0, brim - 34, CELL, 34);
+        ctx.strokeStyle = 'rgba(120,110,90,0.5)';
+        ctx.lineWidth = 2;
+        for (const y of [brim - 34, brim]) seam(ctx, [[0, y], [CELL, y]], 2);
+        grain(ctx, 0.12);
+        return;
+      }
       if (style === 'leather1952') {
         // a leather cap: panels sewn from the crown, ear flaps, a buckled strap for the goggles
         ctx.fillStyle = css([118, 76, 44]);
@@ -639,6 +672,26 @@
           along('1952', binding + 120, '700 44px Georgia, "Times New Roman", serif', 'rgba(48,26,10,0.85)');
           return;
         }
+        case 'wood1924': {
+          // ash, oiled, a toe iron and a heel strap (Huitfeldt), three grooves under it
+          ctx.fillStyle = css([184, 140, 92]);
+          ctx.fillRect(0, 0, CELL, CELL);
+          let seed = 5;
+          const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+          for (let i = 0; i < 52; i++) {
+            ctx.fillStyle = rnd() > 0.5 ? `rgba(90,52,20,${0.1 + 0.22 * rnd()})` : `rgba(235,200,150,${0.08 + 0.18 * rnd()})`;
+            ctx.fillRect(rnd() * CELL * 0.6, rnd() * CELL, CELL * (0.3 + 0.7 * rnd()), 3 + rnd() * 8);
+          }
+          ctx.fillStyle = 'rgba(80,46,18,0.45)';
+          ctx.fillRect(0, CELL / 2 - 6, CELL, 12); // the ridge along the top
+          ctx.fillStyle = css([70, 70, 74]);
+          ctx.fillRect(binding - 4, 0, 30, CELL); // the toe iron
+          ctx.fillStyle = css([58, 36, 20]);
+          ctx.fillRect(binding + 26, 0, 12, CELL); // the toe strap
+          ctx.fillRect(binding - 110, 0, 10, CELL); // the heel strap round the back
+          along('1924', binding + 130, 'italic 700 44px Georgia, "Times New Roman", serif', 'rgba(60,32,12,0.8)');
+          return;
+        }
         case 'retro90': {
           ctx.fillStyle = '#ff3c96';
           ctx.fillRect(0, 0, CELL, CELL);
@@ -707,12 +760,14 @@
     vikersund: { edge: [0.012, 0.012, 0.014], base: [0.72, 0.76, 0.8] },
     retro90: { edge: [0.85, 0.85, 0.9], base: [0.9, 0.05, 0.3] },
     wood1952: { edge: [0.16, 0.08, 0.03], base: [0.2, 0.11, 0.05] },
+    wood1924: { edge: [0.3, 0.17, 0.07], base: [0.34, 0.2, 0.09] },
     carbon: { edge: [0.01, 0.01, 0.012], base: [0.05, 0.055, 0.065] },
   };
   /** The goggles and the shell's finish for each helmet. */
   const HELMET_FINISH = {
     classic: { lens: 0xff7a1a, lensMetal: 0.55, metalness: 0.05, roughness: 0.28 },
     leather1952: { lens: 0x1f3328, lensMetal: 0.2, metalness: 0, roughness: 0.8 },
+    cap1924: { lens: 0xe8e4da, lensMetal: 0, metalness: 0, roughness: 0.95 }, // no goggles: the lens is hidden
     chrome: { lens: 0x2f8cff, lensMetal: 0.7, metalness: 0.62, roughness: 0.2 }, // more than this and it only mirrors the dark sky
     gold: { lens: 0xffb020, lensMetal: 0.7, metalness: 0.9, roughness: 0.2 },
   };
@@ -841,14 +896,15 @@ if (kitSkin || kitSolid) metalnessFactor = 0.0;
     const ranges = {}; // by picture name, for the locker's previews
     const modelled = {}; // by picture name: is that part a modelled one (jumper-models.js) or the game's own?
 
-    const lookNow = () => vgp.locker?.current() || { bib: 64, ski: 'vikersund', suit: 'classic', helmet: 'classic' };
+    let wearing = null; // Chamonix 1924: what the event dresses him in, whatever the locker says
+    const lookNow = () => wearing || vgp.locker?.current() || { bib: 64, ski: 'vikersund', suit: 'classic', helmet: 'classic' };
 
     /** Paint one picture into a 512 square at the context's origin. */
     function paintCell(target, name, look) {
       const painter = painters[name.replace(/[LR]$/, '')];
       const [lo, hi] = ranges[name];
       const side = /L$/.test(name) ? 384 : 128; // the outside of a left / right limb, in its picture
-      const suit = suitOf(look.suit, game.settings?.suitColor);
+      const suit = suitOf(look.suit, look.suitHex || game.settings?.suitColor);
       target.save();
       target.beginPath();
       target.rect(0, 0, CELL, CELL);
@@ -975,6 +1031,15 @@ if (kitSkin || kitSolid) metalnessFactor = 0.0;
       },
       /** Dress a geometry that is not on the jumper (the skis leaning in the changing room). */
       tagGeometry,
+      /**
+       * The kit of 1924 on (Chamonix: knitted cap, a sweater in `hex`, wooden skis, no goggles, no bib) or off (the
+       * locker's again). Not in the locker's catalogue.
+       */
+      wear1924(on, hex = '#ba0c2f') {
+        wearing = on ? { bib: 0, ski: 'wood1924', suit: 'knit1924', helmet: 'cap1924', suitHex: hex } : null;
+        lens.visible = !on;
+        paint();
+      },
     };
   });
 })();

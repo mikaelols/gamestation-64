@@ -924,7 +924,7 @@
 }
 
 /* the medal ceremony: only its own captions are on screen */
-.mb-ui.vgp-ceremony > :not(.vgp-cer-ui) {
+.mb-ui.vgp-ceremony > :not(.vgp-cer-ui):not(.vgp-card24-layer):not(.vgp-shot24) {
   display: none !important;
 }
 .vgp-cer-ui {
@@ -1901,4 +1901,526 @@
 }
 .vgp-games .sub span {
   min-width: 0;
+}
+
+/* ---------- Chamonix 1924 (olympic-1924.js, olympic-windmill.js, olympic-film.js, olympic-venue.js) ---------- */
+
+/* the modern HUD stands aside: no speed and wind plates, no angle gauges, no hill bar, no game scorecard */
+.vgp-oly-1924 .hud-left,
+.vgp-oly-1924 .hud-right,
+.vgp-oly-1924 .hud-hill,
+.vgp-oly-1924 .gauge,
+.vgp-oly-1924 .mb-land,
+.vgp-oly-1924 .mb-pops,
+.vgp-oly-1924 .hud-light,
+.vgp-oly-1924 .hud-bottom .prompt,
+.vgp-oly-1924 .mb-result,
+.vgp-oly-1924 .vgp-gate {
+  display: none !important;
+}
+
+/* the old film: grain, dark corners, scratches, dust, the rounded gate of the projector */
+.vgp-film24 {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.vgp-film24 i {
+  position: absolute;
+  display: block;
+}
+.vgp-film24 .grain {
+  inset: -10%;
+  opacity: 0.22;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 1.6 -0.3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.vgp-film24 .vig {
+  inset: 0;
+  background: radial-gradient(ellipse 78% 74% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.55) 88%, rgba(0, 0, 0, 0.85));
+}
+.vgp-film24 .scr {
+  top: 0;
+  width: 1.5px;
+  height: 80%;
+  opacity: 0;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.8) 15%, rgba(255, 255, 255, 0.6) 85%, transparent);
+}
+.vgp-film24 .dust {
+  border-radius: 50%;
+  opacity: 0;
+}
+.vgp-film24 .frame {
+  inset: 0;
+  border-radius: 2.2% / 3.4%;
+  box-shadow: 0 0 0 40px #000, inset 0 0 18px 6px rgba(0, 0, 0, 0.7);
+}
+
+/* the intertitle cards: black, white rules, an Art Deco fan above and below */
+.vgp-card24-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.92);
+  animation: vgp24-in 0.25s ease-out;
+  cursor: pointer;
+}
+.vgp-card24-layer.out {
+  animation: vgp24-out 0.22s ease-in forwards;
+}
+@keyframes vgp24-in {
+  from { opacity: 0; }
+}
+@keyframes vgp24-out {
+  to { opacity: 0; }
+}
+.vgp-card24 {
+  position: relative;
+  width: min(calc(46 * var(--u, 10px)), 90vw);
+  padding: calc(3.4 * var(--u, 10px)) calc(3 * var(--u, 10px)) calc(3.2 * var(--u, 10px));
+  color: #f1ece0;
+  text-align: center;
+  background: #0b0b0b;
+  border: 3px double #e8e2d4;
+  outline: 1px solid rgba(232, 226, 212, 0.4);
+  outline-offset: 6px;
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+}
+.vgp-card24 .fan {
+  position: absolute;
+  left: 50%;
+  width: calc(9 * var(--u, 10px));
+  height: calc(2.2 * var(--u, 10px));
+  transform: translateX(-50%);
+  background: repeating-conic-gradient(from -90deg at 50% 100%, #e8e2d4 0 3deg, transparent 3deg 15deg);
+  -webkit-mask: radial-gradient(circle at 50% 100%, transparent 22%, #000 23% 98%, transparent 99%);
+  mask: radial-gradient(circle at 50% 100%, transparent 22%, #000 23% 98%, transparent 99%);
+}
+.vgp-card24 .fan.top {
+  top: calc(0.5 * var(--u, 10px));
+}
+.vgp-card24 .fan.bottom {
+  bottom: calc(0.5 * var(--u, 10px));
+  transform: translateX(-50%) rotate(180deg);
+}
+.vgp-card24 .grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.12;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 3px);
+}
+.vgp-card24 .body {
+  position: relative;
+  display: grid;
+  gap: calc(0.8 * var(--u, 10px));
+  justify-items: center;
+}
+.vgp-card24 h2 {
+  margin: 0;
+  font-family: 'Limelight', 'Playfair Display', Georgia, serif;
+  font-weight: 400;
+  font-size: calc(2.3 * var(--u, 10px));
+  line-height: 1.15;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.vgp-card24 p {
+  margin: 0;
+  font-style: italic;
+  font-size: calc(1.45 * var(--u, 10px));
+  line-height: 1.35;
+}
+.vgp-card24 canvas.fl24,
+.vgp-card24 .body canvas {
+  width: calc(9 * var(--u, 10px));
+  height: auto;
+  border: 2px solid #e8e2d4;
+}
+.vgp-card24 .foot {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: calc(1.8 * var(--u, 10px));
+  font-size: calc(0.95 * var(--u, 10px));
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.vgp-card24 .foot .go {
+  display: inline-flex;
+  gap: 0.5em;
+  align-items: center;
+}
+.vgp-card24 .foot .skip {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 1px solid rgba(232, 226, 212, 0.5);
+  padding: 0.3em 0.8em;
+  cursor: pointer;
+}
+.vgp-card24 kbd {
+  font: inherit;
+  font-size: 0.85em;
+  padding: 0.1em 0.4em;
+  border: 1px solid rgba(232, 226, 212, 0.6);
+}
+.vgp-card24.record h2 {
+  font-size: calc(3 * var(--u, 10px));
+}
+.vgp-card24.coubertin h2 {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* the opening's establishing shot: an iris opens, the ornament in a corner */
+.vgp-shot24 {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+}
+.vgp-iris24 {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, transparent 0, transparent 0%, #000 0.5%);
+  transition: background-size 1.6s ease-out;
+}
+.vgp-iris24.open {
+  animation: vgp24-iris 1.8s ease-out forwards;
+}
+@keyframes vgp24-iris {
+  0% { -webkit-mask: radial-gradient(circle, transparent 0, #000 1%); mask: radial-gradient(circle, transparent 0, #000 1%); }
+  100% { -webkit-mask: radial-gradient(circle, transparent 100%, #000 101%); mask: radial-gradient(circle, transparent 100%, #000 101%); opacity: 0; }
+}
+.vgp-orn24 {
+  position: absolute;
+  right: calc(2 * var(--u, 10px));
+  bottom: calc(2 * var(--u, 10px));
+  display: grid;
+  justify-items: center;
+  padding: calc(0.8 * var(--u, 10px)) calc(1.4 * var(--u, 10px));
+  color: #f1ece0;
+  background: rgba(0, 0, 0, 0.7);
+  border: 3px double #e8e2d4;
+}
+.vgp-orn24 b {
+  font-family: 'Limelight', Georgia, serif;
+  font-weight: 400;
+  font-size: calc(1.7 * var(--u, 10px));
+  letter-spacing: 0.14em;
+}
+.vgp-orn24 small {
+  font-family: 'Playfair Display', Georgia, serif;
+  letter-spacing: 0.3em;
+}
+.vgp-orn24 .fan {
+  display: block;
+  width: calc(5 * var(--u, 10px));
+  height: calc(1.2 * var(--u, 10px));
+  background: repeating-conic-gradient(from -90deg at 50% 100%, #e8e2d4 0 3deg, transparent 3deg 15deg);
+  -webkit-mask: radial-gradient(circle at 50% 100%, transparent 22%, #000 23% 98%, transparent 99%);
+  mask: radial-gradient(circle at 50% 100%, transparent 22%, #000 23% 98%, transparent 99%);
+}
+
+/* the windmill's dial beside the jumper: a ring, a mark at the top, the hand that is his arms */
+.vgp-dial24 {
+  position: absolute;
+  z-index: 20;
+  width: 90px;
+  height: 90px;
+  margin: -45px 0 0 -45px;
+  border-radius: 50%;
+  border: 3px solid rgba(241, 236, 224, 0.9);
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.vgp-dial24.off {
+  opacity: 0;
+  visibility: hidden;
+}
+.vgp-dial24 .top {
+  position: absolute;
+  left: 50%;
+  top: -9px;
+  width: 0;
+  height: 0;
+  margin-left: -7px;
+  border: 7px solid transparent;
+  border-top: 11px solid #f1ece0;
+}
+.vgp-dial24 .hand {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  bottom: 50%;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: #f1ece0;
+  transform-origin: 50% 100%;
+}
+.vgp-dial24 .lbl {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-top: 6px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: #f1ece0;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px #000;
+}
+.vgp-dial24.steady {
+  border-color: #fff;
+  box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.35);
+}
+.vgp-dial24.loose {
+  border-style: dashed;
+}
+.vgp-dial24.missed {
+  border-color: #111;
+  background: rgba(255, 255, 255, 0.35);
+  animation: vgp24-shake 0.3s;
+}
+.vgp-dial24.still.missed {
+  animation: none;
+  border-width: 6px;
+}
+@keyframes vgp24-shake {
+  25% { translate: -5px 0; }
+  75% { translate: 5px 0; }
+}
+/* the beat on a touch screen: a big round button on the right */
+.vgp-beat24 {
+  display: none;
+}
+.mb-ui.touch .vgp-beat24 {
+  position: absolute;
+  z-index: 21;
+  right: calc(3vw + env(safe-area-inset-right, 0px));
+  bottom: calc(max(30vh, 200px) + env(safe-area-inset-bottom, 0px)); /* above the game's own landing button */
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 3px solid #f1ece0;
+  color: #f1ece0;
+  font-size: 40px;
+  background: rgba(0, 0, 0, 0.5);
+  touch-action: none;
+}
+.mb-ui.touch .vgp-beat24.off {
+  display: none;
+}
+
+/* the target for the lead, the length on landing, the scorecard: period boards */
+.vgp-target24,
+.vgp-land24 {
+  position: absolute;
+  z-index: 18;
+  color: #f1ece0;
+  background: #0b0b0b;
+  border: 3px double #e8e2d4;
+  font-family: 'Playfair Display', Georgia, serif;
+  pointer-events: none;
+}
+.vgp-target24 {
+  top: calc(1.6 * var(--u, 10px));
+  left: calc(1.6 * var(--u, 10px));
+  display: grid;
+  gap: 2px;
+  padding: calc(0.6 * var(--u, 10px)) calc(1.1 * var(--u, 10px));
+}
+.vgp-target24 small {
+  font-size: calc(0.85 * var(--u, 10px));
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+.vgp-target24 b {
+  font-size: calc(1.8 * var(--u, 10px));
+}
+.vgp-land24 {
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  padding: calc(0.6 * var(--u, 10px)) calc(2 * var(--u, 10px));
+  font-family: 'Limelight', Georgia, serif;
+  font-size: calc(3 * var(--u, 10px));
+  animation: vgp24-in 0.2s ease-out;
+}
+.vgp-score24 {
+  position: absolute;
+  z-index: 40;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(calc(34 * var(--u, 10px)), 92vw);
+}
+.vgp-score24 .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  width: 100%;
+  gap: 1em;
+  font-size: calc(1.2 * var(--u, 10px));
+  border-bottom: 1px solid rgba(232, 226, 212, 0.25);
+  padding-bottom: 0.2em;
+}
+.vgp-score24 .row.big {
+  font-size: calc(1.6 * var(--u, 10px));
+  border-bottom: 0;
+  border-top: 3px double #e8e2d4;
+  padding-top: 0.3em;
+}
+.vgp-score24 .judges {
+  display: inline-flex;
+  gap: 0.8em;
+  font-style: italic;
+  opacity: 0.85;
+}
+.vgp-score24 .parts {
+  font-style: italic;
+  opacity: 0.75;
+}
+.vgp-score24 .foot {
+  justify-content: center;
+  opacity: 1;
+}
+.mb-ui .vgp-score24 .mb-btn,
+.mb-ui.vgp-oly-1924 .vgp-oly-sheet .mb-btn:not(.ghost) {
+  font-family: 'Playfair Display', Georgia, serif;
+  color: #0b0b0b !important;
+  background: #e8e2d4 !important;
+  box-shadow: none !important;
+  border-radius: 0;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.mb-ui .vgp-score24 .mb-btn::before,
+.mb-ui.vgp-oly-1924 .vgp-oly-sheet .mb-btn::before {
+  display: none;
+}
+/* the boards before and between the jumps: black, white rules, serif */
+.mb-ui.vgp-oly-1924 .mb-sheet.vgp-oly-sheet {
+  color: #f1ece0;
+  background: #0b0b0b;
+  border: 3px double #e8e2d4;
+  border-radius: 0;
+  box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.6);
+  font-family: 'Playfair Display', Georgia, serif;
+}
+.mb-ui.vgp-oly-1924 .mb-sheet.vgp-oly-sheet h2 {
+  font-family: 'Limelight', 'Playfair Display', Georgia, serif;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.mb-ui.vgp-oly-1924 .mb-sheet.vgp-oly-sheet .vgp-sub {
+  font-style: italic;
+  opacity: 0.8;
+}
+.mb-ui.vgp-oly-1924 .vgp-oly-table th,
+.mb-ui.vgp-oly-1924 .vgp-oly-table td {
+  font-family: 'Playfair Display', Georgia, serif;
+  border-color: rgba(232, 226, 212, 0.25);
+}
+.mb-ui.vgp-oly-1924 .vgp-oly-table tr.me td {
+  background: rgba(232, 226, 212, 0.16);
+}
+.vgp-oly-1924 .mb-btn {
+  border-radius: 0;
+}
+html.vgp-film24-on .mb-ui.vgp-oly-1924 .vgp-oly-table canvas,
+html.vgp-film24-on .vgp-card24 canvas {
+  filter: grayscale(1) contrast(1.15);
+}
+.mb-ui.vgp-oly-1924 .vgp-live-now,
+.mb-ui.vgp-oly-1924 .vgp-live-chair,
+.mb-ui.vgp-oly-1924 .vgp-oly-note {
+  font-family: 'Playfair Display', Georgia, serif;
+  color: #f1ece0;
+  background: #0b0b0b !important;
+  border-color: rgba(232, 226, 212, 0.4) !important;
+  border-radius: 0;
+}
+.mb-ui.vgp-oly-1924 .vgp-oly-table tr td {
+  background: transparent;
+}
+/* the ceremony's captions in the same manner */
+.mb-ui.vgp-oly-1924 .vgp-cer-title,
+.mb-ui.vgp-oly-1924 .vgp-cer-caption {
+  font-family: 'Playfair Display', Georgia, serif;
+  background: #0b0b0b;
+  border: 3px double #e8e2d4;
+  border-radius: 0;
+}
+.mb-ui.vgp-oly-1924 .vgp-cer-title b {
+  font-family: 'Limelight', Georgia, serif;
+  font-weight: 400;
+}
+
+/* the edition on the Olympic page: a poster's manner (an orange frame, a cream band, a jumper over white peaks) */
+.vgp-edition.era1924 .art {
+  background:
+    linear-gradient(115deg, rgba(240, 35, 63, 0.9) 0 calc(0.5 * var(--u)), transparent calc(0.5 * var(--u))),
+    linear-gradient(160deg, transparent 0 62%, rgba(255, 255, 255, 0.92) 62% 64%, transparent 64%),
+    conic-gradient(from 200deg at 70% 120%, #f7f3ea 0 18deg, transparent 18deg),
+    conic-gradient(from 150deg at 40% 115%, #f3efe6 0 26deg, transparent 26deg),
+    linear-gradient(180deg, #1f4a7a, #e08a2c 92%);
+  box-shadow: inset 0 0 0 calc(0.35 * var(--u)) #e07a1f, inset 0 calc(-1.2 * var(--u)) 0 calc(0.35 * var(--u)) #efe4c8;
+}
+.vgp-edition.era1924 .ttl b {
+  font-family: 'Limelight', Georgia, serif;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+/* the start of 1924: a small white-on-black card in place of the start light */
+.vgp-signal24 {
+  position: fixed;
+  left: 50%;
+  top: calc(16vh + env(safe-area-inset-top, 0px)); /* under the range, over the valley */
+  transform: translateX(-50%);
+  padding: 0.45em 1.4em 0.5em;
+  background: #0c0b0a;
+  color: #f3efe4;
+  border: 2px solid #f3efe4;
+  outline: 1px solid #0c0b0a;
+  font-family: 'Limelight', 'Playfair Display', Georgia, serif;
+  font-size: clamp(15px, 2.4vw, 22px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  pointer-events: none;
+  z-index: 30;
+  white-space: nowrap;
+}
+.vgp-signal24.wait {
+  opacity: 0.85;
+  font-size: clamp(12px, 1.8vw, 16px);
+}
+.vgp-signal24.go {
+  animation: vgp-signal24-in 0.25s ease-out;
+}
+@keyframes vgp-signal24-in {
+  from { opacity: 0; transform: translateX(-50%) scale(1.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vgp-signal24.go { animation: none; }
 }

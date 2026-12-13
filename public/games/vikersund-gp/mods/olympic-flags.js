@@ -3,11 +3,16 @@
 // Each nation has a flag for 1994 and, where it differed, one for 1952: the Canadian Red Ensign, 48 stars for the
 // United States, the People's Republic of Bulgaria's emblem, Czechoslovakia for Czechia and Slovakia, the Soviet
 // republics' flags for Estonia, Ukraine and Kazakhstan, and Slovenia as a Yugoslav republic. The name follows the era
-// too (West Germany in 1952). Everyone can jump in both Games.
+// too (West Germany in 1952). Everyone can jump in all three Games.
+//
+// Chamonix 1924 (vikersund-gp/CHAMONIX.md, section 9.2) is a third era: the 48 stars and the Red Ensign as in 1952,
+// Czechoslovakia for Czechia and Slovakia, Italy's tricolour with the crowned Savoy shield, the Kingdom of Serbs, Croats
+// and Slovenes for Slovenia, the five colours of the Republic of China; Estonia, Bulgaria and Germany as today.
+// Ukraine and Kazakhstan keep the flag and name of today until the open question of section 12 is answered.
 //
 //   vgp.nations.list            every nation, in the order of the grid: { code, strength, name: { en, nb }, name52? }
 //   vgp.nations.get(code)
-//   vgp.nations.name(code, era) the name in the current language; era is 1952 or 1994
+//   vgp.nations.name(code, era) the name in the current language; era is 1924, 1952 or 1994
 //   vgp.nations.flag(code, era, width) a new <canvas> with the flag, 3:2
 (() => {
   'use strict';
@@ -21,16 +26,16 @@
     { code: 'GER', strength: 0.88, name: { en: 'Germany', nb: 'Tyskland' }, name52: { en: 'West Germany', nb: 'Vest-Tyskland' } },
     { code: 'JPN', strength: 0.88, name: { en: 'Japan', nb: 'Japan' } },
     { code: 'FIN', strength: 0.88, name: { en: 'Finland', nb: 'Finland' } },
-    { code: 'SLO', strength: 0.84, name: { en: 'Slovenia', nb: 'Slovenia' }, name52: { en: 'Slovenia (Yugoslavia)', nb: 'Slovenia (Jugoslavia)' } },
+    { code: 'SLO', strength: 0.84, name: { en: 'Slovenia', nb: 'Slovenia' }, name52: { en: 'Slovenia (Yugoslavia)', nb: 'Slovenia (Jugoslavia)' }, name24: { en: 'Slovenia (Kingdom of Serbs, Croats and Slovenes)', nb: 'Slovenia (Kongeriket SKS)' } },
     { code: 'POL', strength: 0.82, name: { en: 'Poland', nb: 'Polen' } },
-    { code: 'CZE', strength: 0.8, name: { en: 'Czechia', nb: 'Tsjekkia' }, name52: { en: 'Czechia (Czechoslovakia)', nb: 'Tsjekkia (Tsjekkoslovakia)' } },
+    { code: 'CZE', strength: 0.8, name: { en: 'Czechia', nb: 'Tsjekkia' }, name52: { en: 'Czechia (Czechoslovakia)', nb: 'Tsjekkia (Tsjekkoslovakia)' }, name24: { en: 'Czechoslovakia', nb: 'Tsjekkoslovakia' } },
     { code: 'SUI', strength: 0.78, name: { en: 'Switzerland', nb: 'Sveits' } },
     { code: 'FRA', strength: 0.72, name: { en: 'France', nb: 'Frankrike' } },
     { code: 'ITA', strength: 0.72, name: { en: 'Italy', nb: 'Italia' } },
     { code: 'USA', strength: 0.7, name: { en: 'United States', nb: 'USA' } },
     { code: 'SWE', strength: 0.7, name: { en: 'Sweden', nb: 'Sverige' } },
     { code: 'CAN', strength: 0.62, name: { en: 'Canada', nb: 'Canada' } },
-    { code: 'SVK', strength: 0.62, name: { en: 'Slovakia', nb: 'Slovakia' }, name52: { en: 'Slovakia (Czechoslovakia)', nb: 'Slovakia (Tsjekkoslovakia)' } },
+    { code: 'SVK', strength: 0.62, name: { en: 'Slovakia', nb: 'Slovakia' }, name52: { en: 'Slovakia (Czechoslovakia)', nb: 'Slovakia (Tsjekkoslovakia)' }, name24: { en: 'Slovakia (Czechoslovakia)', nb: 'Slovakia (Tsjekkoslovakia)' } },
     { code: 'KAZ', strength: 0.62, name: { en: 'Kazakhstan', nb: 'Kasakhstan' }, name52: { en: 'Kazakh SSR', nb: 'Kasakhiske SSR' } },
     { code: 'EST', strength: 0.6, name: { en: 'Estonia', nb: 'Estland' }, name52: { en: 'Estonian SSR', nb: 'Estiske SSR' } },
     { code: 'UKR', strength: 0.58, name: { en: 'Ukraine', nb: 'Ukraina' }, name52: { en: 'Ukrainian SSR', nb: 'Ukrainske SSR' } },
@@ -38,6 +43,9 @@
     { code: 'CHN', strength: 0.5, name: { en: 'China', nb: 'Kina' } },
     // shown in the grid, but cannot be chosen: see the statement in olympics.js
     { code: 'RUS', strength: 0, barred: true, name: { en: 'Russia', nb: 'Russland' } },
+    // in the field of the downhill of 1952 only (Antonios Miliordos, DOWNHILL.md 7.1): never picked, never in a field of
+    // the jumping or the other alpine events
+    { code: 'GRE', strength: 0, barred: true, fieldOnly: true, name: { en: 'Greece', nb: 'Hellas' } },
   ];
 
   // ---------- drawing ----------
@@ -182,7 +190,7 @@
     c.fillRect(0, 0, w, h);
   };
 
-  /** One painter per nation: (ctx, w, h, old) where `old` is true for 1952. */
+  /** One painter per nation: (ctx, w, h, old) where `old` is true for 1952 (and for 1924 where OLD24 says so). */
   const PAINT = {
     NOR(c, w, h) {
       c.fillStyle = '#ba0c2f';
@@ -354,6 +362,20 @@
       star(c, w * 0.17, h * 0.25, h * 0.15, '#ffde00');
       for (const [x, y] of [[0.33, 0.1], [0.4, 0.2], [0.4, 0.35], [0.33, 0.45]]) star(c, w * x, h * y, h * 0.05, '#ffde00', 0.4);
     },
+    GRE(c, w, h) {
+      // the flag of 1952 (as today): nine stripes, blue and white, a white cross in the blue canton
+      const blue = '#0d5eaf';
+      for (let i = 0; i < 9; i++) {
+        c.fillStyle = i % 2 ? '#fff' : blue;
+        c.fillRect(0, Math.floor((i * h) / 9), w, Math.ceil(h / 9) + 1);
+      }
+      const s = (5 * h) / 9;
+      c.fillStyle = blue;
+      c.fillRect(0, 0, s, s);
+      c.fillStyle = '#fff';
+      c.fillRect(0, (2 * h) / 9, s, h / 9);
+      c.fillRect((2 * h) / 9, 0, h / 9, s);
+    },
     RUS(c, w, h, old) {
       if (old) {
         sovietRed(c, w, h);
@@ -364,12 +386,38 @@
     },
   };
 
+  // 1924: these nations fly the flag they had in 1952; PAINT24 has the ones that were different again; the rest as today
+  const OLD24 = new Set(['USA', 'CAN', 'CZE', 'SVK']);
+  const PAINT24 = {
+    ITA(c, w, h) {
+      // the Kingdom of Italy: the tricolour with the Savoy shield (a white cross on red, a blue border) and its crown
+      bandsV(c, w, h, ['#009246', '#fff', '#ce2b37']);
+      const cx = w / 2;
+      const s = h * 0.17;
+      const cy = h * 0.5;
+      shield(c, cx, cy - s * 0.25, s, '#1d4fa0');
+      shield(c, cx, cy - s * 0.25, s * 0.82, '#ce2b37');
+      c.fillStyle = '#fff';
+      c.fillRect(cx - s * 0.16, cy - s * 1.05, s * 0.32, s * 2.05);
+      c.fillRect(cx - s * 0.82, cy - s * 0.5, s * 1.64, s * 0.32);
+      c.fillStyle = GOLD; // the crown over it
+      c.fillRect(cx - s * 0.7, cy - s * 1.62, s * 1.4, s * 0.32);
+      for (const k of [-0.6, 0, 0.6]) c.fillRect(cx + k * s - s * 0.12, cy - s * 1.95, s * 0.24, s * 0.4);
+    },
+    // the Kingdom of Serbs, Croats and Slovenes: blue, white, red
+    SLO: (c, w, h) => bandsH(c, w, h, ['#0c4076', '#fff', '#c6363c']),
+    // the Republic of China's five colours
+    CHN: (c, w, h) => bandsH(c, w, h, ['#de2910', '#ffde00', '#1f5fb4', '#fff', '#111']),
+  };
+
   vgp.nations = {
     list,
     get: (code) => list.find((n) => n.code === code) || null,
     name(code, era) {
       const n = vgp.nations.get(code);
-      return n ? vgp.t(era === 1952 && n.name52 ? n.name52 : n.name) : code;
+      if (!n) return code;
+      if (era === 1924) return vgp.t(n.name24 || n.name);
+      return vgp.t(era === 1952 && n.name52 ? n.name52 : n.name);
     },
     flag(code, era, width = 120) {
       const canvas = document.createElement('canvas');
@@ -377,7 +425,8 @@
       canvas.height = Math.round((width * 2) / 3);
       canvas.className = 'vgp-flag';
       const ctx = canvas.getContext('2d');
-      (PAINT[code] || PAINT.POL)(ctx, canvas.width, canvas.height, era === 1952);
+      if (era === 1924 && PAINT24[code]) PAINT24[code](ctx, canvas.width, canvas.height);
+      else (PAINT[code] || PAINT.POL)(ctx, canvas.width, canvas.height, era === 1952 || (era === 1924 && OLD24.has(code)));
       return canvas;
     },
   };

@@ -111,6 +111,17 @@
   }
   const firstLoad = load(); // starts at once, while the game itself is still loading
 
+  // Chamonix 1924 (vikersund-gp/CHAMONIX.md 4.5): the jumper of 1924 on the same rig, read when the event first asks
+  const FILE_1924 = './assets/models/jumper-1924.vgm';
+  const loaded24 = {};
+  let loading24 = null;
+  const load24 = () =>
+    (loading24 ||= loadFile(FILE_1924)
+      .then((file) => Object.assign(loaded24, file.parts))
+      .catch((err) => {
+        if (!/not a model file|404/.test(String(err?.message))) console.warn(`[vgp] ${FILE_1924} did not load: the 1924 jumper wears the modern shapes`, err);
+      }));
+
   // ---------- putting the parts on the jumper ----------
 
   vgp.ready(async (game) => {
@@ -246,12 +257,13 @@
     let flutter = [];
     const gameFlutter = rig.flutterables;
 
+    let source = loaded; // the modern parts, or those of 1924
     function build() {
       swaps = [];
       skis = [];
       flutter = [];
       for (const [name, meshes] of Object.entries(slots)) {
-        const part = loaded[name];
+        const part = source[name];
         if (!part) continue;
         meshes.forEach((mesh, side) => {
           // side 0 is the jumper's left (-z), 1 his right; single parts and the skis are the same either way
@@ -312,7 +324,26 @@
       /** Models on or off while the game runs (off: the shapes the game built). */
       set,
       /** A fresh, unbent geometry of a part ('ski', 'boot', ...), or null if that part is not loaded or models are off. */
-      geometry: (name) => (on && loaded[name] ? geometryOf(loaded[name]) : null),
+      geometry: (name) => (on && source[name] ? geometryOf(source[name]) : null),
+      /** The 1924 jumper's shapes on (Chamonix) or the modern ones back; resolves when done. */
+      async era1924(want) {
+        if (want) await load24();
+        const next = want && Object.keys(loaded24).length ? loaded24 : loaded;
+        if (next === source) return source === loaded24;
+        const was = on;
+        set(false);
+        source = next;
+        try {
+          build();
+          if (was) set(true);
+        } catch (err) {
+          console.warn('[vgp] the 1924 shapes could not be put on', err);
+          source = loaded;
+          build();
+          if (was) set(true);
+        }
+        return source === loaded24;
+      },
       /** Read the files again and put the parts on again: for trying out a new export without loading the page again. */
       async reload() {
         set(false);

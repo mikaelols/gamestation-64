@@ -3,7 +3,8 @@
 #   "C:\Program Files\Blender Foundation\Blender 4.2\blender.exe" --background --factory-startup ^
 #       --python vikersund-gp/models/build.py -- [--only <name>] [--render <folder>]
 #
-# `--only` takes skis, jumper, room, alpine-gates, alpine-gear, alpine-skier, alpine-venue or alpine-1952.
+# `--only` takes skis, jumper, room, alpine-gates, alpine-gear, alpine-skier, alpine-venue, alpine-1952, alpine-dh52,
+# jumper-1924 or chamonix-1924.
 #
 # Writes public/games/vikersund-gp/assets/models/skis.vgm, jumper.vgm and room.vgm (the format is described in
 # vgpm.py, the reader is public/games/vikersund-gp/mods/jumper-models.js). `--render` also saves check pictures of
@@ -21,6 +22,13 @@
 #   alpine_body.py    the alpine skier, and `meta.rig`: where his joints are
 #   alpine_venue.py   start house, finish, nets, the people and trees beside the course
 #   alpine_1952.py    Oslo 1952: the skier's clothes, wooden skis, bamboo poles, flag gates, a timber hut
+#   alpine_dh52.py    the 1952 downhill (vikersund-gp/DOWNHILL.md, section 9): control gates, straw bales, snow fence,
+#                     rock, birch, the finish and its timekeepers
+#
+# Chamonix 1924 (vikersund-gp/CHAMONIX.md, section 10):
+#   jumper_1924.py    the jumper of 1924 on the game's rig, part for part: jumper-1924.vgm
+#   chamonix_1924.py  Le Mont and the medal ceremony: tower, crowd, Coubertin, the band, the Mont Blanc range:
+#                     chamonix-1924.vgm
 
 import os
 import sys
@@ -71,9 +79,10 @@ def main():
         if shots:
             room.check_pictures(parts, shots)
 
-    # the alpine files: (name, module, has it parts that are drawn unlit?)
+    # the alpine files, and Chamonix 1924's two: (name, module)
     for name, module in (('alpine-gates', 'alpine_gates'), ('alpine-gear', 'alpine_gear'), ('alpine-skier', 'alpine_body'),
-                         ('alpine-venue', 'alpine_venue'), ('alpine-1952', 'alpine_1952')):
+                         ('alpine-venue', 'alpine_venue'), ('alpine-1952', 'alpine_1952'), ('alpine-dh52', 'alpine_dh52'),
+                         ('jumper-1924', 'jumper_1924'), ('chamonix-1924', 'chamonix_1924')):
         if only not in (None, name):
             continue
         if not os.path.exists(os.path.join(HERE, module + '.py')):

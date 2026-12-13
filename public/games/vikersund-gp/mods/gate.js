@@ -96,8 +96,11 @@
       paint();
     }
 
+    // Chamonix 1924 had no gates to choose (CHAMONIX.md 6.2): the panel and its keys stand aside there
+    const aside = () => vgp.olympics?.state?.ev?.rules === 1924;
+
     function change(by) {
-      if (phase !== 'gate' || vgp.inputLocked) return;
+      if (phase !== 'gate' || vgp.inputLocked || aside()) return;
       const next = Math.min(MAX_DOWN, Math.max(0, steps + by));
       if (next === steps) return;
       steps = next;
@@ -110,7 +113,7 @@
     for (const b of [down, up]) for (const type of ['pointerdown', 'mousedown', 'touchstart']) b.addEventListener(type, (ev) => ev.stopPropagation());
 
     vgp.onKey((ev) => {
-      if (phase !== 'gate' || vgp.inputLocked) return false;
+      if (phase !== 'gate' || vgp.inputLocked || aside()) return false;
       const lower = ev.code === 'ArrowDown' || ev.code === 'KeyS';
       const raise = ev.code === 'ArrowUp' || ev.code === 'KeyW';
       if (!lower && !raise) return false;
@@ -120,7 +123,11 @@
 
     vgp.on('phase', (p) => {
       phase = p.phase;
-      panel.classList.toggle('mb-hidden', phase !== 'gate');
+      if (phase === 'gate' && aside() && steps) {
+        steps = 0;
+        apply();
+      }
+      panel.classList.toggle('mb-hidden', phase !== 'gate' || aside());
       if (phase === 'gate') paint();
     });
     vgp.on('lang', paint);

@@ -1,10 +1,12 @@
-// The Olympic mode: Oslo 1952 and Lillehammer 1994.
+// The Olympic mode: Chamonix 1924, Oslo 1952 and Lillehammer 1994.
 //
 // A button in the main menu opens the Games. The player picks a nation and skis and jumps the Games as one run: the
 // events one after the other, each a whole competition against a field of invented athletes from twenty nations.
 // The run is kept between visits (an event that was under way starts again). Any event can also be jumped alone;
 // the cinematics (the opening shots, the medal ceremony, the closing ceremonies) belong to the run only.
 //
+//   Chamonix 1924, Le Mont        ski jumping K-71.5: the real field of 27, two jumps each, marks out of 20, the
+//                                 upright flight with circling arms (olympic-1924.js, olympic-windmill.js)
 //   Oslo 1952, Holmenkollen       individual K-72: qualification, then two rounds
 //   Oslo 1952, Norefjell and      giant slalom in one run, slalom in two (alpine-event.js, alpine.js), timed in tenths
 //   Rødkleiva
@@ -36,6 +38,14 @@
   const HEAVY_WIND = 1.5; // m/s, average over a flight: from here on it counts as bad weather
 
   const GAMES = [
+    // the first Winter Games, first in the run (vikersund-gp/CHAMONIX.md): one event, run by olympic-1924.js
+    {
+      id: 'cham24',
+      era: 1924,
+      city: 'Chamonix',
+      hill: { en: 'Le Tremplin Olympique du Mont', nb: 'Le Tremplin Olympique du Mont' },
+      events: [{ id: 'cham24-k71', kind: 'ind', sport: 'jump', hill: 'mont', K: 71.5, rules: 1924, name: { en: 'Ski jumping · K-71.5', nb: 'Skihopp · K-71,5' } }],
+    },
     {
       id: 'oslo52',
       era: 1952,
@@ -43,8 +53,11 @@
       hill: { en: 'Holmenkollen', nb: 'Holmenkollbakken' },
       events: [
         { id: 'oslo52-k72', kind: 'ind', sport: 'jump', hill: 'k72', K: 72, ppm: 2, name: { en: 'Individual · K-72', nb: 'Individuelt · K-72' } },
-        // the alpine events of 1952 (alpine-event.js): giant slalom at Norefjell in one run, slalom at Rødkleiva
+        // the alpine events of 1952 (alpine-event.js), in the order they were raced: giant slalom at Norefjell in one run,
+        // the downhill there (vikersund-gp/DOWNHILL.md), slalom at Rødkleiva. A run saved before the downhill was added
+        // goes back for it: the next event of a run is the first in ORDER without a medal
         { id: 'oslo52-gs', kind: 'alp', sport: 'alpine', disc: 'gs', venue: 'norefjell', kit: 'gs1952', runs: 1, name: { en: 'Giant slalom', nb: 'Storslalåm' } },
+        { id: 'oslo52-dh', kind: 'alp', sport: 'alpine', disc: 'dh', venue: 'norefjell', kit: 'dh1952', runs: 1, name: { en: 'Downhill', nb: 'Utfor' } },
         { id: 'oslo52-sl', kind: 'alp', sport: 'alpine', disc: 'sl', venue: 'rodkleiva', kit: 'sl1952', runs: 2, name: { en: 'Slalom', nb: 'Slalåm' } },
       ],
     },
@@ -87,6 +100,7 @@
     BUL: ['Boris Snezhanov', 'Dimitar Planinski', 'Georgi Vetrev', 'Ivan Skokov'],
     CHN: ['Li Xuefeng', 'Wang Binghe', 'Zhang Yunshan', 'Chen Fengyi'],
   };
+  const byId = (id) => GAMES.find((g) => g.id === id);
   const SKILL_STEP = [0.02, -0.05, -0.11, -0.2]; // how far each of a nation's four is from the nation's strength
 
   const T = {
@@ -281,13 +295,14 @@
     btwNoResult: { en: 'No result', nb: 'Uten resultat' },
     fmtInd: { en: 'Qualification + 2 rounds', nb: 'Kvalifisering + 2 omganger' },
     fmtTeam: { en: '4 jumpers · 2 rounds', nb: '4 hoppere · 2 omganger' },
+    fmt1924: { en: '28 starters · 2 jumps each', nb: '28 startende · 2 hopp hver' },
     fmtRuns: { en: (n) => (n === 1 ? 'One run' : `${n} runs`), nb: (n) => (n === 1 ? 'Én omgang' : `${n} omganger`) },
     singles: { en: 'Single events', nb: 'Enkeltøvelser' },
     noMedalShort: { en: 'no medal', nb: 'ingen medalje' },
     // the closing ceremony for a jumper with every gold
     grand: {
-      en: (n, k) => [`${n} enters the stadium. Its flag bearer has won every gold there was to win.`, `Oslo 1952 and Lillehammer 1994: ${k} events, ${k} golds.`],
-      nb: (n, k) => [`${n} kommer inn på stadion. Flaggbæreren har vunnet alle gullene som var å vinne.`, `Oslo 1952 og Lillehammer 1994: ${k} øvelser, ${k} gull.`],
+      en: (n, k) => [`${n} enters the stadium. Its flag bearer has won every gold there was to win.`, `Chamonix 1924, Oslo 1952 and Lillehammer 1994: ${k} events, ${k} golds.`],
+      nb: (n, k) => [`${n} kommer inn på stadion. Flaggbæreren har vunnet alle gullene som var å vinne.`, `Chamonix 1924, Oslo 1952 og Lillehammer 1994: ${k} øvelser, ${k} gull.`],
     },
     grandOut: { en: 'The Olympic flame is put out. Thank you for the Games.', nb: 'Den olympiske ilden slukkes. Takk for lekene.' },
     closing: {
@@ -295,7 +310,7 @@
       nb: (city, era) => `Lekene i ${city} ${era} er over. Takk for lekene.`,
     },
   };
-  const WORDS = { en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'], nb: ['null', 'én', 'to', 'tre', 'fire', 'fem', 'seks', 'sju', 'åtte'] };
+  const WORDS = { en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], nb: ['null', 'én', 'to', 'tre', 'fire', 'fem', 'seks', 'sju', 'åtte', 'ni', 'ti'] };
   /** a small count in words: 'six', 'seks' */
   const words = (n) => (vgp.lang() === 'nb' ? WORDS.nb : WORDS.en)[n] ?? String(n);
   const t = (x, ...args) => {
@@ -588,6 +603,13 @@
       }
       vgp.hills?.set(ev.hill);
       vgp.venue?.enter({ id: games.id, era: games.era, city: games.city, hill: ev.hill });
+      if (ev.rules === 1924) {
+        // Chamonix 1924: its own field, rounds, marks, cards and opening (olympic-1924.js)
+        ui()?.classList.add('vgp-oly');
+        if (vgp.cham24) vgp.cham24.start(state);
+        else abandon(false);
+        return;
+      }
       if (scoringCfg) {
         savedCfg = { kPoint: scoringCfg.kPoint, pointsAtK: scoringCfg.pointsAtK };
         scoringCfg.kPoint = ev.K;
@@ -626,6 +648,7 @@
 
     function restoreGame() {
       vgp.alpine?.leave();
+      vgp.cham24?.leave();
       if (scoringCfg && savedCfg) Object.assign(scoringCfg, savedCfg);
       savedCfg = null;
       ui()?.classList.remove('vgp-oly');
@@ -678,7 +701,7 @@
     }
     function showTarget() {
       hideTarget();
-      if (!state || state.ev.kind !== 'ind') return;
+      if (!state || state.ev.kind !== 'ind' || state.ev.rules === 1924) return;
       const stage = STAGES[state.stage];
       const at = state.order.findIndex((j) => j.me);
       const done = state.order.slice(0, at).filter((j) => j.res[stage]);
@@ -701,7 +724,8 @@
       expectMenu = true;
       game.game.toMenu();
       expectMenu = false;
-      if (state.ev.kind === 'team') teamAfter();
+      if (state.ev.rules === 1924) vgp.cham24?.after();
+      else if (state.ev.kind === 'team') teamAfter();
       else stageAfter();
     }
 
@@ -943,7 +967,7 @@
       const newGold = medal === 0 && had?.medal !== 0;
       if (medal >= 0 && (!had || medal < had.medal || (medal === had.medal && medal === 0))) saved.medals[ev.id] = { medal, nation, points, ...(time != null ? { time } : {}), at: Date.now() };
       // all three golds at Lillehammer
-      const lh = GAMES[1].events.filter((e) => e.sport === 'jump').map((e) => saved.medals[e.id]); // a ski-jumping prize
+      const lh = byId('lh94').events.filter((e) => e.sport === 'jump').map((e) => saved.medals[e.id]); // a ski-jumping prize
       const sweep = games.id === 'lh94' && ev.sport === 'jump' && medal === 0 && lh.every((m) => m?.medal === 0) && (newGold || !saved.sweep);
       if (sweep) saved.sweep = true;
       // a run moves on to its next event
@@ -952,7 +976,7 @@
       if (run) {
         run.medals[ev.id] = medal;
         ukraineSweep = run.nation === 'UKR' && games.id === 'lh94' && ev.sport === 'jump' && medal === 0 && !run.sweepShown
-          && GAMES[1].events.filter((e) => e.sport === 'jump').every((e) => run.medals[e.id] === 0);
+          && byId('lh94').events.filter((e) => e.sport === 'jump').every((e) => run.medals[e.id] === 0);
         if (ukraineSweep) run.sweepShown = true;
         // the placing and the result, for the programme
         (run.results ||= {})[ev.id] = { place: place >= 1 ? place : 0, points: time == null ? points : null, time: time ?? null };
@@ -968,6 +992,7 @@
       a?.award('olympian');
       if (medal >= 0) a?.award('olympic-medal');
       if (medal === 0) a?.award('olympic-gold');
+      if (medal === 0 && games.id === 'cham24') a?.award('chamonix-gold');
       if (medal === 0 && ev.sport === 'jump' && !state.calm) a?.award('darlig-vaer'); // every one of the event's jumps in heavy wind
       // Oslo's gold and then Lillehammer's first, for Norway, in one run and one sitting: both kings met
       // (Oslo's alpine events, which come between the two, do not break it)
@@ -1016,6 +1041,8 @@
 
     function ceremonyFor({ medal, podium, sweep, lh, ukraineSweep }) {
       const { ev, games, era } = state;
+      // Chamonix 1924: Baron de Coubertin hands out the medals himself, and his words are a card (olympic-1924.js)
+      if (era === 1924) return { title: t(ev.name), podium, presenter: 'coubertin', lines: vgp.cham24?.words(medal) || [], games, medal };
       const king = t(T.king[era]);
       let presenter = 'official';
       let who = t(T.official);
@@ -1073,7 +1100,7 @@
     };
 
     const venueOf = (o) => (o.ev.sport === 'alpine' ? t(globalThis.AlpineCourse?.VENUES?.[o.ev.venue]?.name || '') : t(o.g.hill));
-    const formatOf = (ev) => (ev.kind === 'team' ? t(T.fmtTeam) : ev.kind === 'alp' ? t(T.fmtRuns, ev.runs) : t(T.fmtInd));
+    const formatOf = (ev) => (ev.rules === 1924 ? t(T.fmt1924) : ev.kind === 'team' ? t(T.fmtTeam) : ev.kind === 'alp' ? t(T.fmtRuns, ev.runs) : t(T.fmtInd));
     /** The medal table of a run so far: [{ nation, count: [gold, silver, bronze], rank }], best first. */
     function medalTable(run) {
       const by = new Map();
@@ -1105,7 +1132,7 @@
       if (last) {
         const m = run.medals[last.ev.id];
         const res = run.results?.[last.ev.id];
-        const score = res ? (res.time != null ? vgp.alpine?.fmt(res.time, last.g.era < 1960) : res.points != null ? `${fmt(res.points)} p` : '') : '';
+        const score = res ? (res.time != null ? vgp.alpine?.fmt(res.time, last.g.era < 1960) : res.points != null ? (last.ev.rules === 1924 ? res.points.toFixed(3) : `${fmt(res.points)} p`) : '') : '';
         doneCard = card(`done${m >= 0 ? ` m${m}` : ''}`, t(T.btwDone), [
           el('b', 'name', t(last.ev.name)),
           el('span', 'where', `${last.g.city} ${last.g.era} · ${venueOf(last)}`),
@@ -1214,7 +1241,8 @@
     function pickNation(g, ev, chosen = saved.nation, forRun = false) {
       let code = chosen && !vgp.nations.get(chosen)?.barred ? chosen : null;
       const byName = (a, b) => (a.barred ? 1 : 0) - (b.barred ? 1 : 0) || vgp.nations.name(a.code, g.era).localeCompare(vgp.nations.name(b.code, g.era), vgp.lang?.() === 'nb' ? 'nb' : 'en');
-      const nations = [...vgp.nations.list].sort(byName);
+      // (Greece is in the list for the downhill's field only: not a nation to pick)
+      const nations = [...vgp.nations.list].filter((n) => !n.fieldOnly).sort(byName);
       const pips = (n) => el('span', 'pips', [0, 1, 2, 3, 4].map((i) => el('i', i < Math.round(n.strength * 5) ? 'on' : '')));
       const list = el('div', 'vgp-oly-nations', '', { role: 'listbox', 'aria-label': t(T.nation) });
       const chosenBox = el('div', 'vgp-oly-chosen');
@@ -1295,6 +1323,16 @@
       r.beatsHillRecord = false;
       r.isPersonalBest = false;
       r.isBestTotal = false;
+      if (state.ev.rules === 1924) {
+        // 1924's marks (olympic-1924.js): the game's judges and points are not used, and no judge's 20 comes of them
+        r.judges = [];
+        original?.(r);
+        vgp.cham24?.score(r);
+        r.olympic = true;
+        Object.defineProperty(r, 'rank', { get: () => 0, set() {}, enumerable: true, configurable: true });
+        state.scoredAt = performance.now();
+        return;
+      }
       original?.(r);
       if ((r.judges || []).some((j) => j >= 20)) vgp.achievements?.award('perfectionist');
       if (Math.abs(r.windAvg || 0) < HEAVY_WIND) state.calm = true; // one jump in quiet air: not a bad-weather win
@@ -1409,8 +1447,8 @@
         }
       }
 
-      // the scorecard: our button, the place for now, and no flight bonus line
-      if (phase !== 'result' || !state.last) return;
+      // the scorecard: our button, the place for now, and no flight bonus line (1924 has a card of its own)
+      if (phase !== 'result' || !state.last || ev.rules === 1924) return;
       const card = document.querySelector('.mb-result .res-card');
       if (!card || card.querySelector('.vgp-oly-next')) return;
       const lines = [...card.querySelectorAll('.res-body .res-line:not(.vgp-gate-line)')];
@@ -1427,7 +1465,7 @@
     });
 
     // what an event driver (alpine-event.js) needs to draw boards in the same style and end the same way
-    const kit = { panel, close: () => panelNow?.close(), table, note, live, chairText, between, askQuit, abandon, finish, t, T, words, get state() { return state; } };
+    const kit = { panel, close: () => panelNow?.close(), table, note, live, chairText, between, askQuit, abandon, finish, jump, next: afterJump, t, T, words, get state() { return state; } };
     /** Where the Games stand, for the main menu and the practice screen. */
     const status = () => {
       const run = saved.run && runAt(saved.run) < ORDER.length ? saved.run : null;
@@ -1462,5 +1500,31 @@
       kit,
     };
     vgp.emit('olympics');
+
+    // ?oly=cham24 (an event's id, or a Games' id for its first event) goes straight to it, for testing; &run=1 starts
+    // a new run of the Games there instead of an event alone; &nation=SWE picks the nation
+    const q = new URLSearchParams(location.search);
+    const want = q.get('oly');
+    if (want) {
+      const o = ORDER.find((x) => x.ev.id === want) || ORDER.find((x) => x.g.id === want);
+      const code = (q.get('nation') || saved.nation || 'NOR').toUpperCase();
+      if (o) {
+        const go = () => {
+          if (q.get('run') === '1') {
+            saved.run = { nation: code, medals: {} };
+            for (const x of ORDER) if (x === o) break; else saved.run.medals[x.ev.id] = -1;
+            save();
+          }
+          begin(o.g, o.ev, code, q.get('run') === '1');
+        };
+        let tries = 0;
+        const wait = setInterval(() => {
+          if (document.querySelector('.vgp-home') || ++tries > 60) {
+            clearInterval(wait);
+            go();
+          }
+        }, 250);
+      }
+    }
   });
 })();

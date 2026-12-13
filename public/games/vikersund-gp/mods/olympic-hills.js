@@ -1,4 +1,5 @@
-// The Olympic hills: Holmenkollbakken as it was in 1952 and the two Lysgårdsbakken hills of 1994, as real shapes.
+// The Olympic hills: Le Mont at Chamonix in 1924, Holmenkollbakken as it was in 1952 and the two Lysgårdsbakken hills
+// of 1994, as real shapes.
 //
 // The game builds its hill from a list of numbers (in-run length and angle, take-off table, the knoll, the K-point,
 // the angles of the landing slope, the outrun). Here are such lists for three smaller hills, and a way to swap the
@@ -6,7 +7,7 @@
 // game's own function, and the world (snow, in-run, fences, boards, forest) is torn down and built on the new shape.
 // The jumper then really starts lower, leaves the table at 70 to 90 km/h and lands 60 to 130 m down the hill.
 //
-//   vgp.hills.profiles          { k72, k90, k120 }: the numbers, in real metres and degrees
+//   vgp.hills.profiles          { mont, k72, k90, k120 }: the numbers, in real metres and degrees
 //   vgp.hills.set(id)           build that hill; emits vgp 'hill'
 //   vgp.hills.reset()           back to the game's own flying hill
 //   vgp.hills.make(id)          just the shape (groundY, inrunPoint ...), for drawing a second hill beside the first
@@ -25,6 +26,16 @@
 
   // (the outruns are long and rise at the end: the jumper has stopped well before the stands behind them)
   const profiles = {
+    // Le Tremplin Olympique du Mont, Chamonix 1924 (vikersund-gp/CHAMONIX.md, section 3): only K and the in-run's
+    // length are from the sources; the rest is typical of a hill of that size and year. On the natural hillside, no
+    // tower. The jumps are short because of the snow (olympic-windmill.js raises `mu` for this hill) and the upright body
+    // in the air, not because the hill is small: they land on the upper and middle slope, well above the K-point
+    mont: {
+      inrunLength: 79.4, platformLength: 86, inrunAngleDeg: 30, tableLength: 5, tableAngleDeg: 6, tableHeight: 1.6,
+      transitionRadius: 70, knollStartDeg: 11, knollEndDeg: 36, knollExponent: 2, P: 48, K: 71.5, HS: 78, U: 100,
+      angleKDeg: 36, angleHSDeg: 33, flatEnd: 140, easeEnd: 152, counterSlopeDeg: -5, end: 240, record: 0,
+      halfWidthFoot: 10, halfWidthK: 18, halfWidthU: 26,
+    },
     // Holmenkollbakken, 1952: a short, flat table and a tower on top of the hill; the outrun is the drained lake
     k72: {
       inrunLength: 68, platformLength: 76, inrunAngleDeg: 34, tableLength: 5.5, tableAngleDeg: 8, tableHeight: 2,

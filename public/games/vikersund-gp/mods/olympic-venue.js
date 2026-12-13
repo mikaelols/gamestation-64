@@ -35,6 +35,8 @@
     // President Volodymyr Zelenskyy: olive drab, dark hair and a short beard
     zelensky: { coat: '#5b6236', legs: '#4c5230', hair: '#2b2420', beard: '#2b2420', tall: 0.96 },
     official: { coat: '#6b6f78', long: true, legs: '#2b2e35', hair: '#5a4a3a', cap: '#4b4f58', tall: 1 },
+    // Baron Pierre de Coubertin, 1924 (the Chamonix set builds him: olympic-mont.js)
+    coubertin: { coat: '#1d1d22', long: true, legs: '#26262b', hair: '#e8e8e8', moustache: '#f0f0f0', tall: 0.92 },
   };
 
   // ---------- painted canvases ----------
@@ -480,6 +482,20 @@
       const restore = [];
       venue = { games, group, restore };
 
+      // Chamonix 1924: no rings on boards, no cauldron, no northern lights: Le Mont as it was (olympic-mont.js)
+      if (games.era === 1924) {
+        look('day');
+        timberLook(restore);
+        try {
+          venue.arena = vgp.mont?.dress({ games, group, restore, kit }) || null;
+        } catch (err) {
+          console.error('[vgp] Le Mont was not dressed', err);
+        }
+        restore.push(() => look(game.settings?.lighting || 'day'));
+        scene.add(group);
+        return;
+      }
+
       const picture = () => paintBoard(games);
       const cfg = game.config.hill;
       // on a hill of its own shape (olympic-hills.js), the arena of the time is built round it (olympic-arena.js)
@@ -551,7 +567,7 @@
       venue = null;
     }
     // the game sets its own light again when a setting changes: put the venue's back
-    vgp.on('settings', () => venue && look(venue.games.era === 1952 ? 'day' : 'dusk'));
+    vgp.on('settings', () => venue && !show?.fin && look(venue.games.era === 1994 ? 'dusk' : 'day'));
 
     // ---------- the ceremony ----------
 
@@ -563,15 +579,26 @@
     };
     const ease = (t) => t * t * (3 - 2 * t);
 
-    const STEPS = [
+    const PODIUM = [
       { z: 0, h: 1.0 },
       { z: -1.75, h: 0.7 },
       { z: 1.75, h: 0.45 },
     ];
+    // 1924: no podium; the three stand side by side in the snow, the winner in the middle
+    const ROW = [
+      { z: 0, h: 0 },
+      { z: -1.5, h: 0 },
+      { z: 1.5, h: 0 },
+    ];
+    let STEPS = PODIUM;
     const MEDALS = ['#f2c230', '#cfd6df', '#c57b3c'];
 
     function buildCeremony(o) {
       const games = venue.games;
+      if (games.era === 1924 && vgp.mont) {
+        const sx = venue.arena?.site ?? hill.xAtHillDistance(game.config.hill.U + 22);
+        return vgp.mont.ceremonySet({ o, kit, figure, sx, row: ROW });
+      }
       const g = new Group();
       const sx = venue.arena ? venue.arena.site : hill.xAtHillDistance(352);
       g.position.set(sx, groundAt(sx, 0), 0);
@@ -640,6 +667,7 @@
     const scaleOne = new Vector(1, 1, 1);
 
     function startCeremonyScene(o) {
+      STEPS = venue.games.era === 1924 && vgp.mont ? ROW : PODIUM;
       const set = buildCeremony(o);
       const snow = scene.getObjectByName('snowfall');
       const saved = { skis: feetSkis.map((m) => m.visible), fov: camera.fov };
@@ -666,6 +694,8 @@
           m.material.dispose();
         }
       });
+      s.unhide?.();
+      if (s.fin && venue) look('day');
       feetSkis.forEach((m, i) => (m.visible = s.saved.skis[i] ?? true));
       const J = window.__vgpJumper;
       if (J?.anim) {
@@ -725,6 +755,7 @@
       }
 
       if (show?.grand) return grandFrame(show, dt);
+      if (show?.fin) return finFrame(show, dt);
       if (show?.closing) {
         // the camera looks at the cauldron while the flame goes out
         const top = fl.top;
@@ -758,7 +789,10 @@
       // a simple nod while a speaker has the floor
       for (const pr of [s.presenter, s.guest]) if (pr) pr.group.rotation.x = s.speaker === pr ? Math.sin(clock * 5) * 0.025 : 0;
 
-      s.poles.forEach((p) => p && (p.flag.position.y = p.low + (p.high - p.low) * s.raise));
+      // (1924: hoisted by hand, the cloth rising in steps with each pull)
+      const up = s.stepped ? (Math.floor(s.raise * 12) + Math.min(1, ((s.raise * 12) % 1) * 2.2)) / 12 : s.raise;
+      s.poles.forEach((p) => p && (p.flag.position.y = p.low + (p.high - p.low) * Math.min(1, up)));
+      s.tick?.(dt);
 
       // the player's jumper stands on his step
       if (s.playerStep >= 0) {
@@ -924,6 +958,7 @@
         crane: () => dir?.cut({ from: P(9, 2.4, 4.5), to: P(22, 11, 10), look: P(-3, 5, 0), lookTo: P(-2, 3.5, 0), fov: 44, seconds: 14 }),
       };
       const pr = s.presenter.group;
+      if (era === 1924 && s.cases) return ceremony1924(o, s, st, P, alive);
       shots.wide();
       await st.wait(2.4);
 
@@ -1044,7 +1079,197 @@
       if (alive()) endCeremony();
     }
 
+    // ---------- Chamonix 1924: the stadium's infield, Coubertin, the band, the fireworks (CHAMONIX.md 8.2, 8.3) ----------
+
+    const T24 = {
+      fin: { en: 'The first Winter Games are over.', nb: 'De første vinterlekene er over.' },
+      closing: { en: 'Closing ceremony', nb: 'Avslutningsseremoni' },
+    };
+    /** Walk a figure to (x, z) in the set, facing where it goes; resolves when it is there (or the player presses on). */
+    async function walkTo(st, f, x, z, speed = 1.25) {
+      const p = f.group.position;
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d < 0.05) return;
+      f.group.rotation.y = Math.atan2(-(z - p.z), x - p.x);
+      const secs = d / speed;
+      tween(p, 'x', x, secs);
+      tween(p, 'z', z, secs);
+      await st.wait(secs + 0.05);
+      for (let i = tweens.length - 1; i >= 0; i--) if (tweens[i].obj === p) tweens.splice(i, 1);
+      p.x = x;
+      p.z = z;
+    }
+
+    async function ceremony1924(o, s, st, P, alive) {
+      const dir = vgp.director;
+      const cut = (c) => dir?.cut(c);
+      const era = 1924;
+      const pr = s.presenter;
+      const TX = s.table.x;
+      // the set wide, the range behind the town
+      cut({ from: P(17, 4.5, 8), to: P(12.5, 3.2, 4.5), look: P(-3, 2.4, 0), fov: 42, seconds: 8 });
+      await st.wait(3);
+      if (!alive()) return;
+      // the three in a row
+      cut({ from: P(6.2, 1.8, 1.2), to: P(5.2, 1.7, -0.6), look: P(0, 1.35, 0), fov: 40, seconds: 6.5 });
+      for (const i of [2, 1, 0]) {
+        const p = o.podium[i];
+        if (!p || !alive()) continue;
+        const nation = vgp.nations.name(p.nation, era);
+        st.say(vgp.t(TEXT.medal[i]), p.name === nation ? nation : `${p.name} · ${nation}`, vgp.nations.flag(p.nation, era, 64));
+        await st.wait(2);
+      }
+      if (!alive()) return;
+      // Coubertin takes a case from the table for each in turn, the third first and the winner last
+      for (const i of [2, 1, 0]) {
+        const p = o.podium[i];
+        if (!p || !alive()) continue;
+        st.say(vgp.t(TEXT.medal[i]), '');
+        cut({ from: P(5.5, 1.9, 4.5), to: P(4.6, 1.8, 3.2), look: () => [s.g.position.x + pr.group.position.x, s.g.position.y + 1.3, pr.group.position.z], fov: 38, seconds: 6 });
+        await walkTo(st, pr, TX - 0.8, s.cases[i].position.z);
+        if (!alive()) return;
+        s.cases[i].visible = false;
+        const held = s.caseMesh(pr.armR, ...(s.presenter.hand || [0.1, -0.68, 0]));
+        await walkTo(st, pr, TX - 0.8, 1.15 * (i === 2 ? 1 : -1));
+        if (!alive()) return;
+        await walkTo(st, pr, 1.0, STEPS[i].z + 0.05);
+        if (!alive()) return;
+        pr.group.rotation.y = Math.PI; // facing him
+        const st2 = STEPS[i];
+        cut({ from: P(3.4, 1.75, st2.z + 2.2), to: P(2.9, 1.7, st2.z + 1.7), look: P(0.5, 1.3, st2.z), fov: 30, seconds: 3.5 });
+        s.reach = 0;
+        tween(s, 'reach', -1.3, 0.5);
+        await st.wait(0.7);
+        if (!alive()) return;
+        // the medal is handed over in its case, then a handshake
+        held.parent?.remove(held);
+        if (p.player) {
+          const chest = window.__vgpJumper?.rig?.chest;
+          if (chest) s.medals.push(s.caseMesh(chest, 0.3, -0.36, 0.08));
+        } else if (s.people[i]) {
+          s.medals.push(s.caseMesh(s.people[i].armR, 0.1, -0.68, 0));
+          s.people[i].armR.rotation.z = -0.5;
+        }
+        await st.wait(0.9);
+        tween(s, 'reach', 0, 0.6);
+        await st.wait(0.6);
+      }
+      if (!alive()) return;
+      // his words: a card
+      st.say('', '');
+      await walkTo(st, pr, 1.0, -3.2);
+      if (!alive()) return;
+      pr.group.rotation.y = Math.PI * 0.75;
+      cut({ from: P(4.2, 1.9, -0.4), to: P(3.6, 1.8, -1.6), look: P(0.6, 1.5, -2.4), fov: 34, seconds: 10 });
+      if (o.lines?.length) {
+        if (vgp.film?.card) {
+          st.layer.classList.add('mb-hidden');
+          await vgp.film.card({ lines: o.lines, className: 'coubertin' });
+          st.layer.classList.remove('mb-hidden');
+        } else {
+          for (const line of o.lines) {
+            if (!alive()) break;
+            st.say('Pierre de Coubertin', line);
+            await st.wait(readTime(line));
+          }
+          st.say('', '');
+        }
+      }
+      if (!alive()) return;
+      // the flag goes up hand over hand while the band plays the winner's anthem; caps come off
+      const winner = o.podium[0];
+      const secs = Math.max(6, Math.min(26, vgp.sound24?.band(winner?.nation) || 9));
+      s.playing = true;
+      s.hoist = true;
+      for (const c of s.caps) c.visible = false;
+      tween(s, 'raise', 1, secs * 0.92);
+      const pole = s.pole;
+      cut({ from: P(2.8, 0.7, pole.z + 3.6), to: P(3.6, 0.9, pole.z + 4.6), look: P(pole.x, 3, pole.z + 1), lookTo: P(pole.x, 8.6, pole.z + 1), fov: 50, seconds: secs * 0.55 });
+      await st.wait(secs * 0.55);
+      if (!alive()) return;
+      cut({ from: P(4.2, 1.9, -4.6), to: P(3.4, 1.8, -5.6), look: P(-1.6, 1.4, -7.4), fov: 38, seconds: secs * 0.45 + 1 });
+      await st.wait(secs * 0.45 + 0.4);
+      if (!alive()) return;
+      tweens.length = 0;
+      s.raise = 1;
+      s.hoist = false;
+      s.playing = false;
+      for (const c of s.caps) c.visible = true;
+      cut({ from: P(12, 3.4, 6), to: P(20, 9, 12), look: P(-3, 4, 0), lookTo: P(-3, 6, 0), fov: 44, seconds: 14 });
+      await st.confirm();
+      if (alive()) endCeremony();
+    }
+
+    /** Evening over the valley: fireworks over the range, the band's last chord, and a card. */
+    async function finale1924(text) {
+      endCeremony();
+      if (!venue) return;
+      const set = vgp.mont.stadium({ kit, sx: venue.arena?.site ?? hill.xAtHillDistance(game.config.hill.U + 22) });
+      look('dusk');
+      const starGeo = burstGeometry();
+      const film = !!vgp.film?.on;
+      const bursts = SPARKS.map((colour, i) => {
+        const mat = new Basic({ color: film ? '#ffffff' : colour, transparent: true, depthWrite: false, fog: false, side: 2 });
+        mat.blending = 2;
+        const m = new Mesh(starGeo, mat);
+        m.frustumCulled = false;
+        set.g.add(m);
+        return { m, t: 0, life: 1, size: 20, wait: 0.6 + i * 0.35 };
+      });
+      const st = stage('closing');
+      st.layer.classList.add('night');
+      const s = (show = { fin: true, g: set.g, unhide: set.unhide, bursts, film, saved: { skis: feetSkis.map((m) => m.visible), fov: camera.fov }, ui: st.layer, release: st.release, offKey: st.offKey });
+      st.title.replaceChildren(el('small', '', vgp.t(T24.closing)), el('b', '', `${venue.games.city} ${venue.games.era}`));
+      st.say('', text);
+      vgp.sound24?.fireworks(16);
+      await st.wait(9);
+      if (show !== s) return;
+      vgp.sound24?.chord();
+      await st.wait(2.2);
+      if (show !== s) return;
+      st.layer.classList.add('mb-hidden');
+      if (vgp.film?.card) await vgp.film.card({ lines: ['FIN DES JEUX — Chamonix, 5 février 1924', vgp.t(T24.fin)] });
+      else {
+        st.layer.classList.remove('mb-hidden');
+        st.say('', `FIN DES JEUX — ${vgp.t(T24.fin)}`);
+        await st.confirm();
+      }
+      if (show === s) endCeremony();
+    }
+    function finFrame(s, dt) {
+      const gx = s.g.position.x;
+      const gy = s.g.position.y;
+      root.position.y -= 500; // the jumper is not in this picture
+      camera.position.set(gx + 34, gy + 5, 10 + Math.sin(clock * 0.1) * 3);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(target.set(gx - 600, gy + 210, -40));
+      camera.fov = 50;
+      camera.updateProjectionMatrix();
+      for (const b of s.bursts) {
+        if (b.wait > 0) {
+          b.wait -= dt;
+          b.m.visible = false;
+          if (b.wait <= 0) {
+            b.t = 0;
+            b.life = 1.4 + Math.random() * 1;
+            b.size = 50 + Math.random() * 50;
+            b.m.position.set(gx - 500 - Math.random() * 400, gy + 160 + Math.random() * 200, (Math.random() - 0.5) * 700);
+            if (!s.film) b.m.material.color.set(SPARKS[Math.floor(Math.random() * SPARKS.length)]);
+          }
+          continue;
+        }
+        b.t += dt;
+        const u = Math.min(1, b.t / b.life);
+        b.m.visible = true;
+        b.m.scale.setScalar(b.size * (1 - (1 - u) * (1 - u)));
+        b.m.position.y -= dt * 5 * u;
+        b.m.material.opacity = 1 - u * u;
+        if (u >= 1) b.wait = 0.3 + Math.random() * 1.1;
+      }
+    }
+
     async function closing(text) {
+      if (venue?.games.era === 1924 && vgp.mont) return finale1924(text);
       if (!venue?.flame) return;
       endCeremony();
       const st = stage('closing');
@@ -1269,6 +1494,8 @@
       /** where the flame burns, and where on the outrun the podium goes (for the producer's shots) */
       get flameTop() { return venue?.flame?.top || null; },
       get site() { return venue?.arena?.site ?? null; },
+      /** for the sets of other eras (olympic-mont.js) */
+      tools: { kit, figure },
     };
   });
 })();
