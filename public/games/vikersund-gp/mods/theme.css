@@ -3619,3 +3619,69 @@ button.vgp-card-next:focus-visible {
     animation: none !important;
   }
 }
+
+/* ---------- the home screen, zoomed out ----------
+   On a landscape screen the front end's own furniture (the name, the profile, the rail, the home cards, the bar
+   along the bottom) is drawn at about two thirds of its size, so smaller screens have room. It is done with the
+   unit: those elements take a smaller --u (--z times the screen's own unit, kept as --uf), so every rule that
+   sizes them follows. The pages (Games, Practice, Leaderboard) keep the full unit and start where the narrower
+   rail ends. Upright screens keep --z at 1. */
+.mb-title.vgp-home-on {
+  --uf: var(--u);
+  --z: 1;
+}
+@media (min-aspect-ratio: 1001/1000) {
+  .mb-title.vgp-home-on {
+    --z: 0.65;
+  }
+}
+.mb-title.vgp-home-on .vgp-stripes,
+.mb-title.vgp-home-on .vgp-lockup,
+.mb-title.vgp-home-on .vgp-profile,
+.mb-title.vgp-home-on .vgp-rail,
+.mb-title.vgp-home-on .vgp-bar-bottom,
+.mb-title.vgp-home-on .lang-pill {
+  --u: calc(var(--z) * var(--uf));
+}
+@media (min-aspect-ratio: 1001/1000) {
+  .mb-title.vgp-home-on .vgp-lockup h1 {
+    font-size: calc(2.9 * var(--u));
+  }
+  .mb-title.vgp-home-on .vgp-rail {
+    width: calc(18.3 * var(--u));
+  }
+  .mb-title.vgp-home-on .vgp-nav:not(.primary) {
+    height: calc(3.05 * var(--u));
+  }
+  /* the big button: tighter, and it may reach a little past the rail, so "Continue the Games" and its key fit */
+  .mb-title.vgp-home-on .vgp-nav.primary {
+    gap: calc(0.6 * var(--u));
+    margin-right: calc(-1.8 * var(--u));
+    padding-inline: calc(1.1 * var(--u));
+    font-size: calc(1.65 * var(--u));
+    letter-spacing: 0.01em;
+  }
+  /* the stage starts where the rail ends; its pages keep the full unit */
+  .mb-title.vgp-home-on .vgp-stage {
+    left: calc(23.6 * var(--z) * var(--uf));
+    top: calc(10.6 * var(--z) * var(--uf)); /* level with the top of the rail */
+    right: calc(1.4 * var(--uf));
+    bottom: calc(3 * var(--z) * var(--uf) + 1.2 * var(--uf));
+  }
+  /* the home cards are part of the home screen: a little larger than the rest, along the bottom */
+  .mb-title.vgp-home-on .vgp-home[data-page='home'] .vgp-stage {
+    --u: calc(0.7 * var(--uf));
+    right: calc(1.33 * var(--uf));
+    bottom: calc(2.45 * var(--uf));
+  }
+  .mb-title.vgp-home-on .vgp-card-next .big {
+    font-size: calc(2.05 * var(--u));
+  }
+  .mb-title.vgp-home-on .vgp-home-cards {
+    grid-template-columns: 1.65fr 1fr 1.25fr;
+  }
+  .mb-title.vgp-home-on .vgp-home-cards .vgp-card {
+    gap: calc(0.2 * var(--u));
+    padding-block: calc(0.5 * var(--u));
+  }
+}
