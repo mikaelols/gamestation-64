@@ -1851,6 +1851,30 @@
   position: relative;
   z-index: 1;
 }
+/* the running start: one key, both gates read Space (Tap on touch) in place of L and R; the letters come back as the
+   start ends (shown again, their animation plays) */
+.vgp-skt-stride .gate .k1,
+.vgp-skt-stride.one .gate .k {
+  display: none;
+}
+.vgp-skt-stride.one .gate .k1 {
+  display: block;
+  position: relative;
+  z-index: 1;
+}
+/* the first single marker after the start: taller, so the first foot is plain */
+.vgp-skt-stride .mk.first {
+  top: calc(var(--g) * -0.42);
+  height: calc(var(--g) * 0.84);
+}
+/* the tap pads read Tap on the running start */
+.vgp-skt-tap .p1,
+.vgp-skt-hud.one .vgp-skt-tap .pk {
+  display: none;
+}
+.vgp-skt-hud.one .vgp-skt-tap .p1 {
+  display: inline;
+}
 .vgp-skt-stride .gate .word {
   position: absolute;
   z-index: 2;

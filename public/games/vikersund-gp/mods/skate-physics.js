@@ -7,7 +7,10 @@
 // The skater: speed v (m/s). The strokes come as markers on a beat (L, R, L, … ; 0.42 s on the running start, 0.75 s
 // sprinting, 0.86 s cruising): a press on the marker's side as it is due adds speed by how close it came (Perfect, Good),
 // a press far off, on the wrong side, or no press at all is a Miss and costs speed. The body leans into the turns by
-// itself; Misses in a turn let him drift out towards the snowbank. Fixed step 1/120 s, deterministic.
+// itself; Misses in a turn let him drift out towards the snowbank. The running start's markers (the first C.oneKey) are
+// pressed with one key, Space (stroke 'S'): any press counts as the marker's own foot, his feet alternating by
+// themselves; from the next marker on, the left and the right key, and Space does nothing. Fixed step 1/120 s,
+// deterministic.
 (function () {
   'use strict';
   const LAP = 400;
@@ -29,7 +32,9 @@
     ahead: 3, // beats a marker takes to slide from the centre to its ring (so three are on their way)
     tank: 72, // seconds of full sprint the legs hold
     startBoost: 1.85, // the first strokes off the line (running steps)
-    startRun: 28, // m of running start
+    startRun: 28, // m of running start (the start's push, startBoost)
+    oneKey: 12, // the running start's markers, pressed with one key (Space); the quick beat lasts until the last is due
+    quickTail: 0.2, // at most this many beats of the quick beat past the last one-key marker (a clean start reaches startRun first)
     slip: 0.012, // share of the speed lost by a Miss (the push slips: off the beat, the wrong side, or no press)
     // the turns: he leans by himself; a Miss in a turn loses the edge's grip and he drifts out
     leanRate: 40, // degrees a second the body follows the lean the turn needs
@@ -63,18 +68,20 @@
     return { D, lane, ice, s: 0, v: 0, t: 0, started: false, done: false, finish: null, lastFoot: null, sinceStroke: 9, tank: 1, lean: 0, off: 0, push: 0, laps: [], lapStart: 0, crossedLap: 0, q: 0, beat: 0, next: 1, pushed: false, perfects: 0, goods: 0, misses: 0, slips: 0, stumbles: 0, banks: 0, inBank: false, sprint: false, events: [] };
   }
 
-  /** the marker k: its side and the beat it is due at */
-  const marker = (k) => ({ k, foot: k % 2 ? 'L' : 'R', due: C.ahead + k - 1 });
+  /** the marker k: its side, the beat it is due at, and one: true for the running start's, pressed with any key */
+  const marker = (k) => ({ k, foot: k % 2 ? 'L' : 'R', due: C.ahead + k - 1, one: k <= C.oneKey });
   /** the stroke quality of a press `off` beats from the marker (early is worse than late: a rushed push slips) */
   const quality = (off) => {
     const x = off / C.window;
     return Math.exp(-x * x * (x < 0 ? 1.6 : 0.7));
   };
   const rating = (q) => (q >= C.perfect ? 'perfect' : q >= C.good ? 'good' : 'miss');
-  /** the beat now, s a stroke */
-  const beatOf = (st) => (st.s < C.startRun ? 0.42 : st.sprint ? C.beatSprint : C.beat);
+  /** the beat now, s a stroke: the running start's quick beat for its first startRun metres, but no further than just
+   * past its last one-key marker (C.oneKey), so even after a slow start the first left-and-right marker comes on
+   * (nearly all) the cruise's beat */
+  const beatOf = (st) => (st.s < C.startRun && st.beat < C.ahead + C.oneKey - 1 + C.quickTail ? 0.42 : st.sprint ? C.beatSprint : C.beat);
 
-  /** One step. input: { stroke: 'L' | 'R' | null (a new press this step), sprint } */
+  /** One step. input: { stroke: 'L' | 'R' | 'S' | null (a new press this step; 'S' is Space), sprint } */
   function step(st, input, h = 1 / 120) {
     if (!st.started || st.done) return st;
     const ev = st.events;
@@ -112,12 +119,15 @@
       turnMiss();
       ev.push({ type: 'miss', k: m.k, foot: m.foot, press: null, t: st.t });
     }
-    if (input.stroke) {
+    // Space counts only for the running start's markers; after them it does nothing
+    if (input.stroke && (input.stroke !== 'S' || marker(st.next).one)) {
       const m = marker(st.next);
       const off = st.beat - m.due;
       // a press counts for the marker that is due from half a beat before it; earlier ones (between markers) do nothing
       if (off >= -0.5) {
-        const q = input.stroke === m.foot ? quality(off) : 0;
+        // a running start's marker takes any key as its own foot
+        const right = m.one || input.stroke === m.foot;
+        const q = right ? quality(off) : 0;
         const r = rating(q);
         st.q = q;
         st.next++;
@@ -132,7 +142,7 @@
           else st.goods++;
           if (w.turn) st.push -= C.hold;
         }
-        ev.push({ type: r === 'miss' ? 'miss' : 'stroke', k: m.k, foot: m.foot, press: input.stroke, q, rating: r, wrong: input.stroke !== m.foot, off, t: st.t });
+        ev.push({ type: r === 'miss' ? 'miss' : 'stroke', k: m.k, foot: m.foot, press: input.stroke, q, rating: r, wrong: !right, off, t: st.t });
         st.lastFoot = m.foot;
         st.sinceStroke = 0;
       }
@@ -221,7 +231,8 @@
   const iceTime = (D, frac) => 1 + (0.044 * (iceFactor(D, frac) - 1)) / 0.7;
 
   /** The scripted skater for the check: presses each marker as it is due, sprinting when the tank allows the rest of
-   * the race. opt.skip(marker, st) -> true leaves that marker unpressed; opt.late adds beats to every press. */
+   * the race. opt.skip(marker, st) -> true leaves that marker unpressed; opt.late adds beats to every press; opt.space
+   * presses Space for the running start's markers (and opt.space 'all' for every marker). */
   function driver(st, opt = {}) {
     const left = st.D - st.s;
     // once the finish is within what the tank holds, sprint to the line (kept, so it does not flicker)
@@ -229,7 +240,8 @@
     const sprint = !!st.drvSprint && st.tank > 0.02;
     const m = marker(st.next);
     const press = st.beat >= m.due + (opt.late || 0) && !(opt.skip && opt.skip(m, st));
-    return { stroke: press ? (opt.wrong && opt.wrong(m, st) ? (m.foot === 'L' ? 'R' : 'L') : m.foot) : null, sprint };
+    const key = opt.space === 'all' || (opt.space && m.one) ? 'S' : opt.wrong && opt.wrong(m, st) ? (m.foot === 'L' ? 'R' : 'L') : m.foot;
+    return { stroke: press ? key : null, sprint };
   }
 
   const api = { LAP, TURN_R, C, DIST, where, startPhase, iceFactor, iceTime, needLean, marker, quality, rating, beatOf, create, step, goldAt, paceAt, driver };

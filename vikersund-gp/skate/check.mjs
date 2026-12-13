@@ -89,6 +89,39 @@ for (const D of [500, 1500, 5000, 10000]) {
   if (!ok) bad++;
   console.log(`${ok ? 'ok ' : 'BAD'} ${D} m: ${bells.length} bell${bells.length === 1 ? '' : 's'}${left != null ? `, ${left.toFixed(1)} s before the finish` : ''} (want ${want})`);
 }
+// the running start on one key (Space): its markers take any key as their own foot, so a clean Space start, a clean
+// alternating one and one pressed all on the wrong side give the same time; after the changeover Space does nothing
+// (the marker passes unpressed: a Miss), and the first left-and-right marker comes on the cruise's beat
+for (const D of [500, 1500, 5000, 10000]) {
+  const alt = race(D), sp = race(D, { space: true }), wr = race(D, { wrong: (m) => m.one });
+  const ok = sp.finish === alt.finish && wr.finish === alt.finish && sp.perfects === alt.perfects;
+  if (!ok) bad++;
+  console.log(`${ok ? 'ok ' : 'BAD'} ${D} m, a clean Space start ${fmt(sp.finish)}, alternating ${fmt(alt.finish)}, wrong keys on the start ${fmt(wr.finish)} (want the same)`);
+}
+{
+  const all = race(500, { space: 'all' }), skip = race(500, { skip: (m) => !m.one });
+  const ok = !all.done && all.s === skip.s && all.perfects === P.C.oneKey && !all.events.some((e) => e.type === 'stroke' && !P.marker(e.k).one);
+  if (!ok) bad++;
+  console.log(`${ok ? 'ok ' : 'BAD'} 500 m, Space all race: the ${all.perfects} start markers count, then nothing (stops at ${all.s.toFixed(0)} m, as with no presses after the start)`);
+  // the gap from the last start marker to the first left-and-right one, against the beat after it: at least 80 % of a
+  // full beat, also after a slow start (every third marker missed, late)
+  for (const [name, D, opt] of [['500 m (sprinting)', 500, {}], ['1500 m', 1500, {}], ['1500 m, slow start', 1500, { skip: (m) => m.k % 3 === 0, late: 0.25 }]]) {
+    // when each marker is due: the time the beat's clock reaches it
+    const st = P.create({ D });
+    st.started = true;
+    const due = {};
+    for (let n = 0; n < 120 * 30; n++) {
+      P.step(st, P.driver(st, opt));
+      const k = Math.floor(st.beat - P.C.ahead + 1);
+      if (k >= 1 && due[k] == null) due[k] = st.t;
+    }
+    const at = (k) => due[k];
+    const quick = at(P.C.oneKey) - at(P.C.oneKey - 1), first = at(P.C.oneKey + 1) - at(P.C.oneKey), next = at(P.C.oneKey + 2) - at(P.C.oneKey + 1);
+    const ok2 = first >= 0.8 * next && next > 0.7;
+    if (!ok2) bad++;
+    console.log(`${ok2 ? 'ok ' : 'BAD'} ${name}, the changeover after marker ${P.C.oneKey}: ${quick.toFixed(2)} s a start stroke, ${first.toFixed(2)} s to the first left-and-right marker, then ${next.toFixed(2)} s`);
+  }
+}
 const a = race(1500), b = race(1500);
 if (a.finish !== b.finish) { bad++; console.log('BAD same in, same out'); } else console.log('ok  same in, same out');
 process.exit(bad ? 1 : 0);

@@ -2001,8 +2001,41 @@ button.vgp-card-next:focus-visible {
   color: #fff;
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
 }
+.vgp-skt-stride .gate .k {
+  animation: vgp-skt-key 0.45s ease-out;
+}
+@keyframes vgp-skt-key {
+  0% { opacity: 0; transform: scale(1.8); color: #ffe07a; }
+  60% { opacity: 1; transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+.vgp-skt-stride .gate .k1 {
+  font-size: calc(var(--g) * 0.21);
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+/* the running start: the rail lit gold from gate to gate, one wide key */
+.vgp-skt-stride.one .rail {
+  border-top-color: #f2c230;
+  box-shadow: 0 0 calc(0.8 * var(--u)) rgba(242, 194, 48, 0.45);
+}
+.vgp-skt-stride.one .mid {
+  opacity: 0;
+}
+.vgp-skt-stride .mk.first {
+  box-shadow: 0 0 0 calc(0.12 * var(--u) + 1px) rgba(6, 13, 28, 0.92), 0 0 0 calc(0.32 * var(--u) + 2px) #fff, 0 0 calc(1.2 * var(--u)) rgba(255, 255, 255, 0.8);
+}
+.vgp-skt-hud .vgp-alp-msg.count.lr {
+  color: #ffe07a;
+}
 .vgp-skt-stride .gate.due {
   transform: scale(1.06);
+}
+.vgp-skt-stride .gate.due .k1 {
+  color: #ffe07a;
 }
 .vgp-skt-stride .gate.due::before {
   background: #f2c230;

@@ -4,8 +4,11 @@
 //     D: 500 | 1500 | 5000 | 10000; lane: 'inner' | 'outer' (the player's start lane); me / opp: { name, nation },
 //     opp.time: the opponent's real 1952 time; frac: where the pair skates in the day (0 first, 1 last: soft ice on
 //     the 10,000 m); records: { wr, wrBy, or, orBy } in seconds; title: the event's name; pair: its number, as the bib.
-// Keys: the strokes come as markers sliding out from the middle of the stride bar, left, right, left, … on the beat;
-// ← (or A) as one lands in the left gate, → (or D) in the right (or a tap on that half of the screen). Each press is
+// Keys: the strokes come as markers sliding out from the middle of the stride bar, left, right, left, … on the beat.
+// The running start's markers (the first P.C.oneKey) slide out in pairs to both gates, which read Space: one key (or a
+// tap anywhere; ← and → count too), his feet alternating by themselves. Then the gates turn into L and R, with a cue
+// as the first single marker comes: ← (or A) as one lands in the left gate, → (or D) in the right (or a tap on that
+// half of the screen); Space then does nothing. Each press is
 // rated Perfect, Good or Miss. He leans into the turns by himself. Shift is the sprint with the arms swinging (the
 // markers come faster); Esc pauses. The simulation is skate-physics.js.
 (() => {
@@ -25,9 +28,12 @@
     yield: { en: 'Crossing: the inner lane has right of way', nb: 'Veksling: indre bane har forkjørsrett' },
     gave: { en: 'Crossing: your right of way', nb: 'Veksling: din forkjørsrett' },
     go2: { en: 'Go!', nb: 'Gå!' },
-    helpHead: { en: 'Press as each marker lands in its gate', nb: 'Trykk når hver markør lander i porten sin' },
-    help: { en: '← or A left · → or D right · Shift sprint · Esc pause', nb: '← eller A venstre · → eller D høyre · Shift spurt · Esc pause' },
-    helpTouch: { en: 'Tap the left or right half as a marker lands in its gate', nb: 'Trykk på venstre eller høyre halvdel når en markør lander i porten' },
+    helpHead: { en: 'Space as the markers land in the gates', nb: 'Mellomrom når markørene lander i portene' },
+    help: { en: 'Space, then ← A left · → D right · Shift sprint · Esc pause', nb: 'Mellomrom, så ← A venstre · → D høyre · Shift spurt · Esc pause' },
+    helpTouch: { en: 'Tap as the markers land, then the left or right half', nb: 'Trykk når markørene lander, så venstre eller høyre halvdel' },
+    space: { en: 'Space', nb: 'Mellomrom' },
+    tapKey: { en: 'Tap', nb: 'Trykk' },
+    switchLR: { en: 'Left · Right', nb: 'Venstre · Høyre' },
     sprint: { en: 'Sprint', nb: 'Spurt' },
     lap: { en: 'Lap', nb: 'Runde' },
     toGo: { en: 'to go', nb: 'igjen' },
@@ -50,7 +56,7 @@
     let R = null; // the race under way
 
     // ---------- keys ----------
-    const MAP = { ArrowLeft: 'L', KeyA: 'L', ArrowRight: 'R', KeyD: 'R', ShiftLeft: 'sprint', ShiftRight: 'sprint' };
+    const MAP = { ArrowLeft: 'L', KeyA: 'L', ArrowRight: 'R', KeyD: 'R', Space: 'S', ShiftLeft: 'sprint', ShiftRight: 'sprint' };
     const held = { sprint: false };
     vgp.onKey((ev) => {
       if (!S.active || !R) return false;
@@ -61,14 +67,15 @@
       const k = MAP[ev.code];
       if (!k) return !(ev.target instanceof HTMLElement && ev.target.closest('button'));
       const down = ev.type === 'keydown';
-      if (k === 'L' || k === 'R') {
+      if (k === 'L' || k === 'R' || k === 'S') {
         if (down && !ev.repeat) R.queue.push(k);
       } else held[k] = down;
       return true;
     });
     const letGo = () => Object.keys(held).forEach((k) => (held[k] = false));
     window.addEventListener('blur', letGo);
-    // touch (and the mouse): a tap on the left or the right half of the screen is the left or the right press
+    // touch (and the mouse): a tap on the left or the right half of the screen is the left or the right press (on the
+    // running start's markers either counts)
     window.addEventListener('pointerdown', (ev) => {
       if (!S.active || !R || R.paused || (ev.target instanceof Element && ev.target.closest('button, .vgp-skt-card, .vgp-alp-pause'))) return;
       const foot = ev.clientX < window.innerWidth / 2 ? 'L' : 'R';
@@ -168,9 +175,9 @@
 <div class="vgp-alp-msg"></div>
 <div class="vgp-alp-help vgp-skt-help"><b class="kb-only">${t('helpHead')}</b><b class="touch-only">${t('helpTouch')}</b><span class="kb-only">${t('help')}</span></div>
 <div class="vgp-skt-stride"><div class="rail"><i class="zone zL"></i><i class="zone zR"></i><i class="mid"></i></div><div class="marks"></div>
-<div class="gate gL"><span class="k">L</span></div><div class="gate gR"><span class="k">R</span></div>
+<div class="gate gL"><span class="k">L</span><span class="k1"><span class="kb-only">${t('space')}</span><span class="touch-only">${t('tapKey')}</span></span></div><div class="gate gR"><span class="k">R</span><span class="k1"><span class="kb-only">${t('space')}</span><span class="touch-only">${t('tapKey')}</span></span></div>
 <div class="read"><span class="spd"><b>0</b> km/h</span><span class="legs"><small>${t('legs')}</small><span class="bar"><i></i></span><span class="tag">${t('sprint')}</span></span></div></div>
-<div class="vgp-alp-touch vgp-skt-touch"><div class="vgp-skt-tap tL"><b>‹</b>L</div><div class="vgp-skt-tap tR">R<b>›</b></div></div>`;
+<div class="vgp-alp-touch vgp-skt-touch"><div class="vgp-skt-tap tL"><b>‹</b><span class="pk">L</span><span class="p1">${t('tapKey')}</span></div><div class="vgp-skt-tap tR"><span class="pk">R</span><span class="p1">${t('tapKey')}</span><b>›</b></div></div>`;
       ui().append(node);
       const q = (s) => node.querySelector(s);
       const msgEl = q('.vgp-alp-msg');
@@ -193,7 +200,7 @@
       const measure = () => (half = stride.clientWidth / 2);
       measure();
       window.addEventListener('resize', measure);
-      let msgT = 0, helpT = null, splitT = 0, done = false;
+      let msgT = 0, helpT = null, splitT = 0, done = false, cued = false;
       const fx = { L: null, R: null }; // the rating on each gate: { cls, t }
       const marks = new Map(); // marker k -> its element
       const oppName = String(o.opp?.name || '').split(' ').pop();
@@ -243,9 +250,19 @@
           put(els.lane, 'text', t(st.lane));
           put(els.spd, 'text', (st.v * 3.6).toFixed(0));
           put(els.bar, 'transform', `scaleX(${st.tank.toFixed(3)})`);
-          put(stride, 'className', `vgp-skt-stride${st.sprint ? ' sprint' : ''}${st.tank < 0.2 ? ' low' : ''}${r.started ? '' : ' wait'}`);
+          const due = P.marker(st.next);
+          // the running start (its markers due): one key, both gates read Space; then they turn into L and R
+          const one = due.one && !st.done;
+          if (node._one !== one) node.classList.toggle('one', (node._one = one));
+          put(stride, 'className', `vgp-skt-stride${st.sprint ? ' sprint' : ''}${st.tank < 0.2 ? ' low' : ''}${r.started ? '' : ' wait'}${one ? ' one' : ''}`);
+          // the cue for the change, as the first single marker sets off (a few start markers still to come)
+          const first = P.marker(P.C.oneKey + 1);
+          if (!cued && r.started && st.beat >= first.due - P.C.ahead) {
+            cued = true;
+            this.msg(t('switchLR'), 2, 'count lr');
+          }
           // the markers: k slides from the middle (pos 1) to its gate (pos 0), C.ahead beats; a pressed one is gone, a
-          // missed one slides on past the gate and fades
+          // missed one slides on past the gate and fades. A running start's marker is a pair, one to each gate.
           const fast = P.beatOf(st) < P.C.beat - 0.01;
           const seen = new Set();
           for (let k = Math.max(1, st.next - 2); k <= st.next + P.C.ahead + 1; k++) {
@@ -253,25 +270,28 @@
             const pos = (m.due - st.beat) / P.C.ahead;
             const res = r.res[k];
             if (pos > 1.0001 || res === 'hit' || pos < -0.3) continue;
-            seen.add(k);
-            let e = marks.get(k);
-            if (!e) {
-              e = el('i', 'mk');
-              marksEl.append(e);
-              marks.set(k, e);
+            for (const side of m.one ? [-1, 1] : [m.foot === 'L' ? -1 : 1]) {
+              const id = `${k}${side}`;
+              seen.add(id);
+              let e = marks.get(id);
+              if (!e) {
+                e = el('i', 'mk');
+                marksEl.append(e);
+                marks.set(id, e);
+              }
+              const x = side * (1 - pos) * 0.88 * half;
+              put(e, 'transform', `translate3d(${x.toFixed(1)}px,0,0) skewX(-14deg)`);
+              // past the gate it can still be pressed (late) for half a beat; a Miss turns red; both fade out. The first
+              // single marker after the start is marked out.
+              put(e, 'className', `mk${res === 'miss' ? ' gone' : fast ? ' fast' : ''}${pos < 0.1 && pos > -0.1 && res !== 'miss' ? ' near' : ''}${k === first.k ? ' first' : ''}`);
+              put(e, 'opacity', (pos < 0 ? Math.max(0, 1 + pos / 0.3) * 0.85 : !r.started ? 0.5 : Math.min(1, (1 - pos) / 0.12 + 0.15)).toFixed(2));
             }
-            const x = (m.foot === 'L' ? -1 : 1) * (1 - pos) * 0.88 * half;
-            put(e, 'transform', `translate3d(${x.toFixed(1)}px,0,0) skewX(-14deg)`);
-            // past the gate it can still be pressed (late) for half a beat; a Miss turns red; both fade out
-            put(e, 'className', `mk${res === 'miss' ? ' gone' : fast ? ' fast' : ''}${pos < 0.1 && pos > -0.1 && res !== 'miss' ? ' near' : ''}`);
-            put(e, 'opacity', (pos < 0 ? Math.max(0, 1 + pos / 0.3) * 0.85 : !r.started ? 0.5 : Math.min(1, (1 - pos) / 0.12 + 0.15)).toFixed(2));
           }
           for (const [k, e] of marks) if (!seen.has(k)) (e.remove(), marks.delete(k));
-          const due = P.marker(st.next);
           for (const f of ['L', 'R']) {
             const x = fx[f];
             if (x && (x.t -= dt) <= 0) fx[f] = null;
-            const near = r.started && !st.done && due.foot === f && Math.abs(due.due - st.beat) < 0.2;
+            const near = r.started && !st.done && (one || due.foot === f) && Math.abs(due.due - st.beat) < 0.2;
             put(gate[f], 'className', `gate g${f}${fx[f] ? ` ${fx[f].cls}` : near ? ' due' : ''}`);
           }
         },
@@ -437,11 +457,12 @@
         if (e.type === 'stroke') {
           stroke(e.q);
           r.res[e.k] = 'hit';
-          r.hud.rate(e.foot, e.rating);
+          // a running start's marker is rated on both gates
+          for (const f of P.marker(e.k).one ? ['L', 'R'] : [e.foot]) r.hud.rate(f, e.rating);
         } else if (e.type === 'miss') {
           // pressed off the beat or on the wrong side: gone; passed unpressed: it slides on and fades
           r.res[e.k] = e.press ? 'hit' : 'miss';
-          r.hud.rate(e.foot, 'miss');
+          for (const f of P.marker(e.k).one ? ['L', 'R'] : [e.foot]) r.hud.rate(f, 'miss');
           noise(0.3, 900, 0.8, e.press ? 0.3 : 0.15);
           if (P.where(st.D, st.s).turn && st.off + st.push > 0.5) r.hud.msg(t('wide'), 1.2, 'bad');
         } else if (e.type === 'bank') r.hud.msg(t('bank'), 1.4, 'bad');
