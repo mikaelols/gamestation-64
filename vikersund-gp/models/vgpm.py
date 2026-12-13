@@ -659,3 +659,30 @@ def picture(path, objs, direction, width=1200, margin=1.12, show=None):
         res = (int(round(width * 1400 / res[1])), 1400)
     centre = right * mid[0] + up * mid[1] + d * mid[2]
     return render(path, b2g(centre), direction, max(w, h), res, show or objs)
+
+
+def view(path, eye, look, fov=55.0, res=(1280, 720), objs=None, far=3000.0):
+    """A check picture as the game's camera sees it: from `eye` towards `look` (the game's frame), `fov` degrees
+    from top to bottom."""
+    from mathutils import Vector
+    scene = bpy.context.scene
+    cam = bpy.data.objects.get('viewcam')
+    if not cam:
+        cam = bpy.data.objects.new('viewcam', bpy.data.cameras.new('viewcam'))
+        scene.collection.objects.link(cam)
+        cam.data.type = 'PERSP'
+        cam.data.sensor_fit = 'VERTICAL'
+        cam.data.clip_start = 0.1
+    cam.data.clip_end = far
+    cam.data.angle_y = math.radians(fov)
+    scene.camera = cam
+    e = Vector(g2b(eye))
+    d = (Vector(g2b(look)) - e).normalized()
+    cam.location = e
+    cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+    scene.render.resolution_x, scene.render.resolution_y = res
+    scene.render.filepath = path
+    if objs is not None:
+        show_only(objs)
+    bpy.ops.render.render(write_still=True)
+    return path

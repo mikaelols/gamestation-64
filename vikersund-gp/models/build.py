@@ -4,7 +4,8 @@
 #       --python vikersund-gp/models/build.py -- [--only <name>] [--render <folder>]
 #
 # `--only` takes skis, jumper, room, alpine-gates, alpine-gear, alpine-skier, alpine-venue, alpine-1952, alpine-dh52,
-# jumper-1924, chamonix-1924, drive-cars, drive-town, drive-people or drive-landmarks.
+# jumper-1924, chamonix-1924, skate-skater, skate-people, skate-venue, skate-city, drive-cars, drive-town,
+# drive-people or drive-landmarks.
 #
 # Writes public/games/vikersund-gp/assets/models/skis.vgm, jumper.vgm and room.vgm (the format is described in
 # vgpm.py, the reader is public/games/vikersund-gp/mods/jumper-models.js). `--render` also saves check pictures of
@@ -30,6 +31,11 @@
 #   chamonix_1924.py  Le Mont and the medal ceremony: tower, crowd, Coubertin, the band, the Mont Blanc range:
 #                     chamonix-1924.vgm
 #
+# The speed skating at Bislett, Oslo 1952 (vikersund-gp/models/SKATE-MODELS.md), has its own files, skate-*.vgm:
+#   skate_body.py     the skater of 1952 on long blades, and `meta.skateRig`: where his joints are
+#   skate_people.py   the starter, the lap-board man, the bell man, Princess Ragnhild, podium, flag pole, flame tower
+#   skate_venue.py    Bislett stadion round the ice: terraces, the roofed stand, the corner building, masts, lamps
+#   skate_city.py     the apartment blocks and streets round the stadium
 # The drive to Bislett, Oslo 1952 (vikersund-gp/DRIVE.md, section 10), read by mods/drive-world.js:
 #   drive_cars.py     the court's car and the traffic: drive-cars.vgm
 #   drive_town.py     house fronts, shops, landmarks, street furniture, snow: drive-town.vgm
@@ -87,10 +93,12 @@ def main():
         if shots:
             room.check_pictures(parts, shots)
 
-    # the alpine files, and Chamonix 1924's two: (name, module)
+    # the alpine files, Chamonix 1924's two and the skating files: (name, module)
     for name, module in (('alpine-gates', 'alpine_gates'), ('alpine-gear', 'alpine_gear'), ('alpine-skier', 'alpine_body'),
                          ('alpine-venue', 'alpine_venue'), ('alpine-1952', 'alpine_1952'), ('alpine-dh52', 'alpine_dh52'),
                          ('jumper-1924', 'jumper_1924'), ('chamonix-1924', 'chamonix_1924'),
+                         ('skate-skater', 'skate_body'), ('skate-people', 'skate_people'), ('skate-venue', 'skate_venue'),
+                         ('skate-city', 'skate_city'),
                          ('drive-cars', 'drive_cars'), ('drive-town', 'drive_town'), ('drive-people', 'drive_people'),
                          ('drive-landmarks', 'drive_landmarks')):
         if only not in (None, name):

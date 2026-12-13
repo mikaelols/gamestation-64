@@ -62,6 +62,11 @@
         { id: 'oslo52-gs', kind: 'alp', sport: 'alpine', disc: 'gs', venue: 'norefjell', kit: 'gs1952', runs: 1, name: { en: 'Giant slalom', nb: 'Storslalåm' } },
         { id: 'oslo52-dh', kind: 'alp', sport: 'alpine', disc: 'dh', venue: 'norefjell', kit: 'dh1952', runs: 1, name: { en: 'Downhill', nb: 'Utfor' } },
         { id: 'oslo52-sl', kind: 'alp', sport: 'alpine', disc: 'sl', venue: 'rodkleiva', kit: 'sl1952', runs: 2, name: { en: 'Slalom', nb: 'Slalåm' } },
+        // the men's speed skating at Bislett (skate-event.js, vikersund-gp/SKATING.md), in the order of the race days
+        { id: 'oslo52-500', kind: 'skate', sport: 'skate', D: 500, name: { en: 'Speed skating · 500 m', nb: 'Skøyter · 500 m' } },
+        { id: 'oslo52-5000', kind: 'skate', sport: 'skate', D: 5000, name: { en: 'Speed skating · 5000 m', nb: 'Skøyter · 5000 m' } },
+        { id: 'oslo52-1500', kind: 'skate', sport: 'skate', D: 1500, name: { en: 'Speed skating · 1500 m', nb: 'Skøyter · 1500 m' } },
+        { id: 'oslo52-10000', kind: 'skate', sport: 'skate', D: 10000, name: { en: 'Speed skating · 10,000 m', nb: 'Skøyter · 10 000 m' } },
       ],
     },
     {
@@ -299,6 +304,7 @@
     fmtInd: { en: 'Qualification + 2 rounds', nb: 'Kvalifisering + 2 omganger' },
     fmtTeam: { en: '4 jumpers · 2 rounds', nb: '4 hoppere · 2 omganger' },
     fmt1924: { en: '28 starters · 2 jumps each', nb: '28 startende · 2 hopp hver' },
+    fmtSkate: { en: 'Pairs · one race', nb: 'Par · ett løp' },
     fmtRuns: { en: (n) => (n === 1 ? 'One run' : `${n} runs`), nb: (n) => (n === 1 ? 'Én omgang' : `${n} omganger`) },
     singles: { en: 'Single events', nb: 'Enkeltøvelser' },
     noMedalShort: { en: 'no medal', nb: 'ingen medalje' },
@@ -611,6 +617,13 @@
         else abandon(false);
         return;
       }
+      if (ev.kind === 'skate') {
+        // speed skating at Bislett: skate-event.js runs it, with its own intro (the outside, the weather card, the bowl)
+        ui()?.classList.add('vgp-oly');
+        if (vgp.skateEvent && vgp.skateWorld?.intro) vgp.skateEvent.start(state);
+        else abandon(false);
+        return;
+      }
       vgp.hills?.set(ev.hill);
       vgp.venue?.enter({ id: games.id, era: games.era, city: games.city, hill: ev.hill });
       if (ev.rules === 1924) {
@@ -658,6 +671,7 @@
 
     function restoreGame() {
       vgp.drive?.leave?.();
+      vgp.skateWorld?.leave();
       vgp.alpine?.leave();
       vgp.cham24?.leave();
       if (scoringCfg && savedCfg) Object.assign(scoringCfg, savedCfg);
@@ -1010,7 +1024,7 @@
       // Oslo's gold and then Lillehammer's first, for Norway, in one run and one sitting: both kings met
       // (Oslo's alpine events, which come between the two, do not break it)
       if (ev.id === 'oslo52-k72') osloGoldNow = !!run && nation === 'NOR' && medal === 0;
-      else if (!(games.id === 'oslo52' && (ev.sport === 'alpine' || ev.sport === 'drive'))) {
+      else if (!(games.id === 'oslo52' && ev.sport !== 'jump')) {
         if (ev.id === 'lh94-k90' && run && osloGoldNow && nation === 'NOR' && medal === 0) a?.award('for-vart-fedreland');
         osloGoldNow = false;
       }
@@ -1032,11 +1046,23 @@
         vgp.venue?.enter({ id: games.id, era: games.era, city: games.city, hill: main.hill });
       };
 
+      // Oslo 1952 closes at Bislett (skate-world.js) once all of its events are done: jumping, alpine and skating.
+      // In a run that is after its last event; outside a run, the first time every Oslo event has been played.
+      const skate = ev.kind === 'skate';
+      const oslo = games.id === 'oslo52';
+      const osloClose = oslo && !grand && !!vgp.skateWorld?.closing && (run ? close : !saved.osloClosed && games.events.every((e) => saved.played[e.id]));
+      if (osloClose && !run) {
+        saved.osloClosed = true;
+        save();
+      }
       const end = async () => {
         panelNow?.close();
-        if (run && (medal >= 0 || grand || close)) dressHill();
-        if (run && medal >= 0) await vgp.venue?.ceremony(ceremonyFor({ medal, podium, sweep, lh, ukraineSweep }));
+        if (run && (medal >= 0 || grand || (close && !osloClose)) && !skate) dressHill();
+        // skating has its own ceremony on the Bislett infield (ties share a step), in a run and alone
+        if (skate && medal >= 0) await vgp.skateWorld?.ceremony({ title: `${games.city} ${era} · ${t(ev.name)}`, podium, era });
+        else if (run && medal >= 0) await vgp.venue?.ceremony(ceremonyFor({ medal, podium, sweep, lh, ukraineSweep }));
         if (grand && state) await vgp.venue?.grandClosing({ nation, lines: t(T.grand, vgp.nations.name(nation, era), words(ORDER.filter((o) => o.ev.medal !== false).length)), out: t(T.grandOut) });
+        else if (osloClose && state) await vgp.skateWorld.closing({ lines: [t(T.closing, games.city, era)] });
         else if (close && state) await vgp.venue?.closing(t(T.closing, games.city, era));
         if (!state) return;
         state = null;
@@ -1112,8 +1138,8 @@
       begin(o.g, o.ev, saved.run.nation, true);
     };
 
-    const venueOf = (o) => (o.ev.where ? t(o.ev.where) : o.ev.sport === 'alpine' ? t(globalThis.AlpineCourse?.VENUES?.[o.ev.venue]?.name || '') : t(o.g.hill));
-    const formatOf = (ev) => (ev.format ? t(ev.format) : ev.rules === 1924 ? t(T.fmt1924) : ev.kind === 'team' ? t(T.fmtTeam) : ev.kind === 'alp' ? t(T.fmtRuns, ev.runs) : t(T.fmtInd));
+    const venueOf = (o) => (o.ev.where ? t(o.ev.where) : o.ev.sport === 'skate' ? 'Bislett stadion' : o.ev.sport === 'alpine' ? t(globalThis.AlpineCourse?.VENUES?.[o.ev.venue]?.name || '') : t(o.g.hill));
+    const formatOf = (ev) => (ev.format ? t(ev.format) : ev.rules === 1924 ? t(T.fmt1924) : ev.kind === 'team' ? t(T.fmtTeam) : ev.kind === 'alp' ? t(T.fmtRuns, ev.runs) : ev.kind === 'skate' ? t(T.fmtSkate) : t(T.fmtInd));
     /** The medal table of a run so far: [{ nation, count: [gold, silver, bronze], rank }], best first. */
     function medalTable(run) {
       const by = new Map();

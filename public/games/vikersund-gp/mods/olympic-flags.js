@@ -192,6 +192,13 @@
 
   /** One painter per nation: (ctx, w, h, old) where `old` is true for 1952 (and for 1924 where OLD24 says so). */
   const PAINT = {
+    // the Netherlands: painted for the 1952 skaters only; not in the list, so it cannot be chosen
+    NED(c, w, h) {
+      ['#ae1c28', '#ffffff', '#21468b'].forEach((col, i) => {
+        c.fillStyle = col;
+        c.fillRect(0, (i * h) / 3, w, Math.ceil(h / 3));
+      });
+    },
     NOR(c, w, h) {
       c.fillStyle = '#ba0c2f';
       c.fillRect(0, 0, w, h);
@@ -415,6 +422,7 @@
     get: (code) => list.find((n) => n.code === code) || null,
     name(code, era) {
       const n = vgp.nations.get(code);
+      if (!n && code === 'NED') return vgp.t({ en: 'Netherlands', nb: 'Nederland' }); // the 1952 skaters only
       if (!n) return code;
       if (era === 1924) return vgp.t(n.name24 || n.name);
       return vgp.t(era === 1952 && n.name52 ? n.name52 : n.name);
