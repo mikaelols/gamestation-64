@@ -54,13 +54,15 @@ A rigid body in the road's plane: place (x, z), heading, speed along and across 
 | Weight on the front axle | 53 % |
 | Centre of mass above the road | 0.62 m |
 | Yaw inertia | 4,200 kg m² |
-| Engine | 141 hp, 380 Nm from 1,200 to 2,800 rpm, falling to 300 Nm at 3,800; a heavy flywheel (it revs up slowly, and it brakes on a closed throttle) |
-| Gears | three, 2.39, 1.53 and 1.00, final 4.1; shifted by the game; reverse 2.39 |
-| Wheels | radius 0.37 m, rear drive, an open differential |
-| Brakes | drums, 62 % front; the handbrake holds the rear wheels |
+| Engine | 141 hp, 380 Nm from 1,200 to 2,400 rpm, falling to 300 Nm at 3,400 and 250 at 3,800 (as built: the plan's 300 Nm at 3,800 would be 160 hp); a governor at 3,900; a heavy flywheel (it revs up slowly, and it brakes on a closed throttle) |
+| Gears | three, 2.39, 1.53 and 1.00, final 4.1; shifted by the game by the road's speed (up at 3,750 rpm, down at 1,350), as a chauffeur would, not by a wheel that spins; reverse 2.39, by holding the brake for a moment when standing |
+| Wheels | radius 0.37 m, rear drive, an open differential with the friction of a worn one (it holds back the wheel that spins away with 35 % of the drive): a truly open one gives the light inside wheel all the power in a slide, and no slide can then be held on the throttle |
+| Brakes | drums, 66 % front (62 locked the rears first and spun the car); the handbrake holds the rear wheels and takes the clutch out |
 | Steering | 34° at the wheels; the hand turns them at 110°/s at a walk and 45°/s at 100 km/h |
-| Drag | `CdA` 1.25 m², rolling 0.02 |
-| Top speed | 130 km/h on bare road; the snow's drag holds it near 110 |
+| Drag | `CdA` 1.25 m², rolling 0.016 on packed snow, and the snow's own drag, growing with the square of the speed (1.1·10⁻⁴ of the load per (m/s)²) |
+| Top speed | 133 km/h on bare road (the governor); the snow's drag holds it at 113 |
+
+As built (D1): the roll stiffness is 66 % at the front and a tyre with more load grips a little less (a fifth less grip per unit of its static load added), so the nose-heavy car runs wide at the limit rather than spinning, and the fastest circle is a grip circle.
 
 Load moves between the wheels with acceleration, braking and cornering (the body's pitch and roll in the picture are read from the same numbers: this is a soft, tall car and it should heel).
 
@@ -71,7 +73,7 @@ Narrow cross-ply tyres on snow. For each wheel: a slip angle and a slip ratio, o
 - **The curve** rises to its peak at a slip angle of about 9° (on snow; 5° on sand, 12° on ice), then falls gently to 82 % of the peak at 30° and stays there. That gentle fall is what makes a slide holdable. A cliff there would make the car a spinner.
 - **The rear axle has a spin of its own**: full throttle from a standstill spins the wheels, the revs flare, and the car goes nowhere fast. The front wheels lock when the brake asks for more than the snow gives: locked wheels do not steer.
 - **The character:** nose-heavy and slow to turn in on the brakes; the tail steps out under power in first and second; lifting off mid-corner tucks the nose in; the handbrake swings the tail round for the tight ones; opposite lock and a steady throttle hold a slide.
-- **Steering feel:** the front tyres' self-aligning pull turns the wheel towards the slide when the hands are off it (keys let go), so a slide half-catches itself. The game's own help comes on top of that (3.5).
+- **Steering feel:** the front tyres' self-aligning pull turns the wheel towards the slide when the hands are off it (keys let go), so a slide nearly catches itself (as built: 85 % of the opposite lock it needs; at half the slide grew). The game's own help comes on top of that (3.5).
 
 ### 3.3 Hitting things
 
@@ -504,3 +506,4 @@ Chosen by the plan and kept by the user, but for the tenth, which is new:
 | --- | --- |
 | 2026-12-13 | First plan, from the user's brief (and the user's word that the start is the Royal Palace), olympics.com, olympedia.org and snl.no on the opening, and the Royal Court's page on its cars. Nothing built. |
 | 2026-12-13 | **The route is the user's own**, drawn on an aerial photograph and matched to the street map: Karl Johans gate, Universitetsgata, St. Olavs plass, St. Olavs gate, Pilestredet, Edvard Storms gate, Holbergs plass, Welhavens gate, Parkveien, Pilestredet to Bislett's north-west corner; 2.3 km, drawn at two thirds. Section 4.2 is rewritten (nine sections, the traced points, new shortcuts: across St. Olavs plass and through a yard at the hairpin); the windows of 5.2 follow (length, average, a top speed for Welhavens gate); section 10.2 gains `lmHospital` and `lmGallery`. The user kept the plan's other choices. |
+| 2026-12-13 | **D1 built**: `drive-physics.js` (the car, a fixed step of 1/120 s in two substeps, each wheel's spin stepped implicitly, one tyre curve for both slips) and `vikersund-gp/drive/check.mjs` with every window of 5.1 inside. Changed from the plan, in 3.1: the torque curve to match 141 hp; a worn differential's friction (a truly open one made the held slide impossible); 66 % front brakes; shifting by the road's speed; rolling 0.016 plus the snow's drag. In 3.2: the self-aligning pull turns the wheel 85 % of the way into the slide, not half. In the check: the held slide is set up already sliding and then held (a thrown slide depends on the hand that throws it), and the steady circle is felt for from 30 km/h up. No window moved. |
