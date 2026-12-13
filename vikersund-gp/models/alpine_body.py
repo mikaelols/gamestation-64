@@ -559,6 +559,22 @@ POSES = {
 }
 
 
+# The 1952 downhill's crouch (vikersund-gp/DOWNHILL.md, section 9), for alpine_dh52.py's check pictures on the 1952
+# parts: bent at the waist, the knees together, not a modern tuck. The same numbers are the game's `crouch52`.
+CROUCH52 = {
+    'crouch': dict(  # the arms forward, the hands low in front of the knees
+        pelvis=(-0.17, 0.74, 0), pelvis_r=(0, 0, 40), chest=(32, 0, 0), head=(52, 0),
+        skis={1: ((0, 0, 0.085), 0, 0), -1: ((0, 0, -0.085), 0, 0)},
+        arms={1: (84, 8, -10, 30), -1: (84, 8, -10, 30)},
+    ),
+    'crouch-wide': dict(  # the same body, the arms out to the sides for balance
+        pelvis=(-0.17, 0.74, 0), pelvis_r=(0, 0, 40), chest=(32, 0, 0), head=(52, 0),
+        skis={1: ((0, 0, 0.085), 0, 0), -1: ((0, 0, -0.085), 0, 0)},
+        arms={1: (20, 72, -80, 18), -1: (20, 72, -80, 18)},
+    ),
+}
+
+
 def put(shown, obj, rot, at, mirror=False):
     o = bpy.data.objects.new(f'pose-{obj.name}', obj.data)
     bpy.context.scene.collection.objects.link(o)

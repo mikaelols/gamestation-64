@@ -22,6 +22,57 @@
   }
 
   // ---------------------------------------------------------------------------------------------------------------
+  // The downhill at Norefjell (DOWNHILL.md 4.1). The pieces are map lengths; makeHill scales them to the drop. A crest
+  // is the short join (third number) into a steeper piece.
+  const DH_PIECES = [
+    [110, 20], // the start pitch, off the summit shelf
+    [250, 11], // the open ridge
+    [80, 27, 4], // crest 1 into the first drop
+    [250, 14], // the upper meadow
+    [80, 29, 4], // crest 2
+    [260, 11], // the shelf at the treeline
+    [140, 27, 4], // crest 3, into the forest
+    [230, 15], // the forest bends
+    [120, 30, 4], // crest 4, the steepest drop
+    [260, 13], // the lower forest bends
+    [120, 29, 4], // crest 5
+    [240, 9], // the run out to the finish
+  ];
+  // bends in plan: [share, degrees, length m, bank degrees]. Five above the trees, each after a pitch or on the flat,
+  // with straights between them where the crouch pays; ten tight ones in the forest, mostly in S-pairs, each after a
+  // pitch, so the forest has to be braked for (4.1; the plan's three long and four tight bends gave a run of 95 s)
+  const DH_PLAN = [
+    [0.0244, 25, 120, 4],
+    [0.1845, -40, 60, 4],
+    [0.2413, 30, 100, 4],
+    [0.3387, -40, 60, 4],
+    [0.3915, 30, 80, 4],
+    [0.4976, -60, 40, 7],
+    [0.5301, 60, 40, 7],
+    [0.5626, -55, 40, 7],
+    [0.6705, 60, 40, 7],
+    [0.703, -60, 40, 7],
+    [0.7334, 60, 40, 7],
+    [0.7619, -50, 40, 7],
+    [0.848, 60, 40, 7],
+    [0.8805, -60, 40, 7],
+  ];
+  // soft knolls on the rollers and among the S-bends: [share, height m, half-length m]
+  const DH_KNOLLS = [[0.265, 0.8, 16], [0.3, 0.6, 14], [0.75, 0.9, 16], [0.8, 0.7, 14]];
+  // rough, hand-packed patches: [from, to (shares), zFrom, zTo m], mostly after crests and on the outside of bends
+  const DH_ROUGH = [[0.172, 0.19, -30, 10], [0.27, 0.29, -28, -2], [0.336, 0.352, -18, 20], [0.505, 0.52, -12, 12], [0.58, 0.596, -12, 0], [0.672, 0.688, -12, 8], [0.845, 0.86, -12, 12]];
+  // the 26 control gates: [share of the length, z of the middle, width m]
+  // (the first 60 m from the start, the last 78 m above the finish, one at each bend's apex on its inside, one
+  // at each crest's lip so the line over it is fixed, and four on the long straights above the trees)
+  const DH_GATES = [
+    [0.0244, 0, 12], [0.0487, 10, 12], [0.1067, -5, 12], [0.1646, 0, 12], [0.1967, -10, 12], [0.2292, -5, 12],
+    [0.2617, 10, 12], [0.3188, 0, 12], [0.3509, -10, 12], [0.4077, 10, 12], [0.4427, 5, 12], [0.4777, 0, 9],
+    [0.5057, -4.5, 9], [0.5382, 4.5, 9], [0.5707, -4.5, 9], [0.6106, 0, 9], [0.6505, 0, 9], [0.6786, 4.5, 9],
+    [0.7111, -4.5, 9], [0.7415, 4.5, 9], [0.77, -4.5, 9], [0.8281, 0, 9], [0.8561, 4.5, 9], [0.8886, -4.5, 9],
+    [0.9285, 0, 9], [0.9683, 0, 12],
+  ];
+
+  // ---------------------------------------------------------------------------------------------------------------
   // The venues. pieces: [length along the map m, angle deg], joined smoothly over 30 m; scaled until the drop is
   // `drop`. side: the gentle side slope [most deg, wavelength m, phase]. rolls: [height m, wavelength along, across,
   // phases]. knolls: [where (share of the length), height m, half-length m]. seeds: run 1, run 2. rules: what differs
@@ -97,6 +148,28 @@
         rolls: [[0.3, 37, 57, 0.4, 1.9], [0.16, 23, 41, 1.7, 0.6]],
         knolls: [[0.4, 1.0, 9]],
         seeds: [4],
+      },
+      // The men's downhill of 16 February 1952 (vikersund-gp/DOWNHILL.md, section 4) at its real length: 750 m of drop
+      // over about 2.6 km, five crests, an open ridge above the trees and a corridor through them. curve: the bends
+      // are skied (the physics sees the centre line's curvature). widths: [share of the length, metres] along the
+      // hill. rough: hand-packed patches [from, to (shares), zFrom, zTo]. gates: placed by hand, [share, z of the
+      // middle, width]: the same course every time.
+      dh: {
+        pieces: DH_PIECES,
+        drop: 750,
+        snow: 'pack52',
+        width: 60,
+        widths: [[0, 60], [0.44, 60], [0.5, 24], [0.93, 24], [1, 40]],
+        treeline: 0.47,
+        curve: true,
+        plan: DH_PLAN,
+        bank: 7,
+        side: [2, 520, 1.1],
+        rolls: [[0.35, 90, 70, 0.4, 1.9], [0.2, 55, 47, 1.7, 0.6]], // long rolls: at 90 km/h a short one is a jump
+        knolls: DH_KNOLLS,
+        rough: DH_ROUGH,
+        gates: DH_GATES,
+        seeds: [1],
       },
     },
   };
@@ -181,6 +254,29 @@
     const wi = pieces.findIndex((p) => p[3] === 'wall');
     const wall = wi > 0 ? { x0: xs[wi], x1: xs[wi + 1] } : null;
     const plan = makePlan(spec, finishX, x0, xEnd);
+    // the downhill (DOWNHILL.md 4.1): a width that changes along the hill, rough patches, the treeline
+    const W = spec.widths ? spec.widths.map(([a, w]) => [a * finishX, w]) : null;
+    const widthAt = W
+      ? (x) => {
+          if (x <= W[0][0]) return W[0][1];
+          for (let i = 1; i < W.length; i++) if (x < W[i][0]) return W[i - 1][1] + (W[i][1] - W[i - 1][1]) * sstep(W[i - 1][0], W[i][0], x);
+          return W[W.length - 1][1];
+        }
+      : () => spec.width;
+    const RP = spec.rough ? spec.rough.map(([a, b, z0, z1]) => [a * finishX, b * finishX, z0, z1]) : null;
+    const rough = RP
+      ? (x, z) => {
+          let r = 0;
+          for (const [a, b, z0, z1] of RP) {
+            if (x < a - 6 || x > b + 6 || z < z0 - 3 || z > z1 + 3) continue;
+            r = Math.max(r, Math.min(sstep(a - 6, a + 2, x), 1 - sstep(b - 2, b + 6, x), sstep(z0 - 3, z0 + 1, z), 1 - sstep(z1 - 1, z1 + 3, z)));
+          }
+          return r;
+        }
+      : null;
+    // the crests: where a short join leads into a steeper piece (the lip starts at the join's beginning)
+    const crests = [];
+    for (let j = 1; j < pieces.length; j++) if (pieces[j][2] && pieces[j][1] > pieces[j - 1][1] + 3) crests.push({ x: xs[j] - pieces[j][2], top: xs[j], to: xs[j] + pieces[j][2] });
     const n = Math.ceil((xEnd - x0) / RES) + 1;
     const S = new Float64Array(n); // tan of the angle: the drop per metre
     const H = new Float64Array(n); // how far below x0 the ground lies
@@ -218,7 +314,7 @@
     // the bank of a bend lifts the outside of the piste, and fades out in the forest beyond it, so the hillside
     // there does not climb without end (13.2)
     // (exact on the piste and a little beyond, so the run is not changed by it)
-    const bankA = spec.width / 2 + 4, bankL = 20;
+    const bankA = spec.width / 2 + 4, bankL = 20; // (the widest the piste gets)
     function bankZ(z) {
       const a = Math.abs(z);
       return a <= bankA ? z : Math.sign(z) * (bankA + bankL * Math.tanh((a - bankA) / bankL));
@@ -247,7 +343,18 @@
       out[1] = hz;
       return out;
     };
-    return { h, slope, angle, finishX, x0, xEnd, width: spec.width, scale, drop: h(0, 0) - h(finishX, 0), steepest: Math.max(...main.map((p) => p[1])), wall, theta: plan.theta, kappa: plan.kappa, warp: plan.warp, bends: plan.bends };
+    // the length along the snow of the centre line, start to finish
+    let snowLen = 0;
+    for (let x = 0; x < finishX; x += 1) {
+      const d = h(x, 0) - h(Math.min(finishX, x + 1), 0), l = Math.min(1, finishX - x);
+      snowLen += Math.sqrt(l * l + d * d);
+    }
+    const hill = { h, slope, angle, finishX, x0, xEnd, width: spec.width, scale, drop: h(0, 0) - h(finishX, 0), steepest: Math.max(...main.map((p) => p[1])), wall, theta: plan.theta, kappa: plan.kappa, warp: plan.warp, bends: plan.bends, widthAt, crests, snowLen };
+    if (rough) hill.rough = rough;
+    if (spec.treeline) hill.treeX = spec.treeline * finishX;
+    // bends that are skied (DOWNHILL.md 3.3): the physics reads kplan
+    if (spec.curve) hill.kplan = plan.kappa;
+    return hill;
   }
 
   // The course in plan (13.2): a centre line that bends, as [where (share of the length), degrees (+ turns towards +z),
@@ -255,7 +362,7 @@
   // line, z across it): the physics, the setter, the driver. Only what is drawn goes through warp(x, z), which lays
   // that frame along the bending line. The outside of each bend is banked (spec.bank: degrees at the sharpest bend).
   function makePlan(spec, finishX, x0, xEnd) {
-    const bends = (spec.plan || []).map(([at, deg, len]) => ({ a: at * finishX, d: deg * RAD, L: len }));
+    const bends = (spec.plan || []).map(([at, deg, len, bank]) => ({ a: at * finishX, d: deg * RAD, L: len, bank }));
     if (!bends.length) {
       const zero = () => 0;
       return {
@@ -285,7 +392,19 @@
     };
     const kMax = Math.max(...bends.map((b) => (1.5 * Math.abs(b.d)) / b.L));
     const bankMax = Math.tan((spec.bank || 0) * RAD);
-    const bank = (x) => (bankMax * kappa(x)) / kMax;
+    // a bend may carry its own bank (the downhill: 4° above the trees, 7° in the forest); else the hill's, scaled
+    const own = bends.some((b) => b.bank != null);
+    const bank = own
+      ? (x) => {
+          let t = 0;
+          for (const b of bends) {
+            const u = (x - b.a) / b.L;
+            // (sin²: the bank comes in and goes out without a kink, which at downhill speed would be a jump)
+            if (u > 0 && u < 1) t += Math.tan((b.bank ?? spec.bank ?? 0) * RAD) * Math.sign(b.d) * Math.sin(Math.PI * u) ** 2;
+          }
+          return t;
+        }
+      : (x) => (bankMax * kappa(x)) / kMax;
     const bankD = (x) => (bank(x + 0.5) - bank(x - 0.5));
     // the centre line, integrated once
     const D = 0.5, a0 = x0 - 200, n = Math.ceil((xEnd + 400 - a0) / D) + 1;
@@ -357,6 +476,7 @@
     const venue = VENUES[venueId];
     const spec = venue[disc];
     const hill = makeHill(spec);
+    if (spec.gates && spec.gates.length) return handSet(venueId, disc, run, seed, venue, spec, hill);
     const R = spec.rules ? Object.assign({}, RULES[disc], spec.rules) : RULES[disc];
     // find the spacing that gives the wanted number of gates, the same random draws each time
     let lo = 0, hi = 1, best = null;
@@ -387,6 +507,24 @@
       key: `${venueId}/${disc}/${run}`,
       sections: gates.sections,
     };
+  }
+
+  /**
+   * A course placed by hand (the downhill, DOWNHILL.md 4.2): control gates, each two flags `width` apart. The gate's
+   * `z` is its left flag (as seen coming down) and `side` is +1, so the passing rule of Race is the slalom's: both
+   * feet between z and z + width. `mid` is its middle.
+   */
+  function handSet(venueId, disc, run, seed, venue, spec, hill) {
+    const fx = hill.finishX;
+    const gates = spec.gates.map(([at, mid, w], i) => {
+      const x = at * fx, z = mid - w / 2;
+      return { i, x, z, mid, side: 1, width: w, kind: 'control', y: hill.h(x, mid), section: 0 };
+    });
+    gates.sections = [{ from: 0, to: fx, wall: false }];
+    // the three intermediate times: at the gates nearest 25, 50 and 75 % of the length
+    const near = (a) => gates.reduce((b, g) => (Math.abs(g.x - a * fx) < Math.abs(b.x - a * fx) ? g : b)).i;
+    const splits = [near(0.25), near(0.5), near(0.75)];
+    return { venue: venueId, disc, run, seed, snow: spec.snow || venue.snow, year: venue.year, hill, gates, splits, start: { x: 0, z: 0 }, finishX: fx, width: spec.width, key: `${venueId}/${disc}/${run}`, sections: gates.sections };
   }
 
   function place(hill, R, seed, q) {
@@ -545,7 +683,8 @@
       this.lastPush = 0;
       this.prevAction = false;
       this.events = []; // what happened this step, for the picture and the sound: { type, gate?, ... }
-      this.stats = { path: 0, vmax: 0, gmax: 0, gsum: 0, skid: 0, air: 0, stumbles: 0, minMargin: 9 };
+      this.stats = { path: 0, vmax: 0, gmax: 0, gsum: 0, skid: 0, air: 0, stumbles: 0, minMargin: 9, flights: [], prejumps: 0, deep: 0 };
+      this.dh = course.disc === 'dh';
       this.outT = 0;
     }
 
@@ -589,7 +728,7 @@
           this.events.push({ type: 'push', quality: qual });
         }
       }
-      let input = { steer: inp.steer, tuck: inp.tuck, pivot, weight: inp.weight };
+      let input = { steer: inp.steer, tuck: inp.tuck, pivot, weight: inp.weight, prejump: !!inp.prejump };
       if (this.state !== 'run') {
         input = { steer: 0, tuck: false, pivot: false, upright: true };
         // after the line, or after going out, balance no longer counts
@@ -616,6 +755,13 @@
         st.gmax = Math.max(st.gmax, this.gSmooth);
         st.gsum += p.load * dt;
       } else st.air += dt;
+      // each flight's length (the downhill's crests, DOWNHILL.md 4.4)
+      if (p.event === 'land' && p.airT > 0) st.flights.push(p.airT);
+      if (p.preHit > (this.preSeen ?? -9)) {
+        this.preSeen = p.preHit;
+        st.prejumps++;
+        this.events.push({ type: 'prejump' });
+      }
       if (Math.abs(p.delta) > 8 * RAD && p.speed > 3) st.skid += dt;
       if (p.stumbles > st.stumbles) {
         st.stumbles = p.stumbles;
@@ -623,11 +769,25 @@
       }
       if (p.event === 'land') this.events.push({ type: 'land', speed: p.landed });
       if (p.event === 'fall' || p.fallen) return this.out('fall');
-      if (Math.abs(p.z) > this.course.width / 2 - 0.5) {
+      const hill = this.course.hill;
+      const half = (hill.widthAt ? hill.widthAt(p.x) : this.course.width) / 2;
+      if (this.dh && hill.treeX && p.x < hill.treeX && Math.abs(p.z) > half - 0.5) {
+        // above the trees the piste is marked by branches on open snow: beyond them deep snow brakes him hard, and 15 m
+        // out he is off the course (DOWNHILL.md 6)
+        const k = Math.max(0, 1 - 1.1 * dt);
+        p.vx *= k;
+        p.vy *= k;
+        p.vz *= k;
+        p.speed *= k;
+        st.deep += dt;
+        if (!this.inDeep) this.events.push({ type: 'deep' });
+        this.inDeep = true;
+        if (Math.abs(p.z) > half + 15) return this.out('fall', 'deep');
+      } else if (Math.abs(p.z) > half - 0.5) {
         Phys.knock(p, 0.6);
         p.fallen = true;
-        return this.out('fall', 'net');
-      }
+        return this.out('fall', this.dh ? 'trees' : 'net');
+      } else this.inDeep = false;
       if (this.t > 6 && p.speed < 0.3) return this.out('fall', 'stopped');
 
       // the gates crossed in this step
@@ -649,7 +809,8 @@
           this.passed.push({ gate: g.i, t: tAt, margin: mc });
           this.events.push({ type: 'gate', gate: g.i, margin: mc });
           this.contact(g, mc);
-        } else if ((mA < -fg && mB < -fg) || (mA > g.width && mB > g.width)) {
+        } else if (this.dh || (mA < -fg && mB < -fg) || (mA > g.width && mB > g.width)) {
+          // (a control gate of the downhill has no turning pole to straddle: a foot outside a flag is a missed gate)
           this.next++;
           return this.out('missed', null, g.i);
         } else {
@@ -678,6 +839,16 @@
 
     contact(g, mc) {
       const p = this.phys;
+      if (g.kind === 'control') {
+        // the downhill's rigid gate poles (DOWNHILL.md 4.2): the nearer flag; a pole on the body knocks him back
+        const m = Math.min(mc, g.width - mc);
+        if (m < 1.2) this.events.push({ type: 'panel', gate: g.i, hard: m < 0.3, stiff: true, flag: mc < g.width / 2 ? 0 : 1 });
+        if (m < 0.3) {
+          Phys.knock(p, 0.15, true);
+          if (p.balOn) p.bal -= 0.5 * p.balZ;
+        }
+        return;
+      }
       if (this.course.year === 1952) {
         // stiff wooden poles that do not fold: the body goes round them, and a pole taken on the body stops him short
         if (mc < 1.2) this.events.push({ type: this.course.disc === 'sl' ? 'pole' : 'panel', gate: g.i, hard: mc < 0.3, stiff: true });
@@ -717,6 +888,10 @@
   const DRIVE = {
     sl: { clear: 0.5, lead: 1.4, look: 0.8, hold: 0.2, every: 0.1, wGate: 40, ff: 0.2, kh: 4, kz: 1.5, wSpeed: 1, wOver: 1, gripUse: 1.3, brake: 3, wPivot: 10, foot: 0.25, turnTime: 0.6, balDelay: 0.12, balGain: 4, startLate: 0.45 },
     gs: { clear: 1.1, lead: 3.5, look: 1.0, hold: 0.25, every: 0.1, wGate: 20, ff: 0.25, kh: 3, kz: 0.8, wSpeed: 1, wOver: 1, gripUse: 1.15, brake: 3, wPivot: 6, foot: 0.6, turnTime: 0.9, balDelay: 0.12, balGain: 4, startLate: 0.45 },
+    // the downhill (DOWNHILL.md 4.3): a long look ahead; its line through each gate is the middle third, on the inside
+    // of the bend (`inside`, a share of the gate's width). tuckUse: how much of the crouched edge's grip it trusts
+    // when it decides to crouch. preAt: how long before the snow drops away it pre-jumps (s).
+    dh: { clear: 0, lead: 0, look: 1.6, hold: 0.3, every: 0.1, wGate: 20, ff: 0.3, kh: 2, kz: 0.5, wSpeed: 1, wOver: 1, gripUse: 0.9, brake: 2.5, wPivot: 4, foot: 0.8, turnTime: 1.2, balDelay: 0.12, balGain: 4, startLate: 0.45, inside: 1 / 6, tuckUse: 0.7, tuckLook: 1.6, preAt: 0.3, brakeSkid: 5, tuckTry: 1 },
   };
 
   // The driver under a player's hands (the edge assist, alpine.js): more careful than the driver alone, because a hand
@@ -726,7 +901,78 @@
     sl: { gripUse: 1.0, turnTime: 0.75, brake: 2.4 },
     // mix 0.5: in giant slalom the hand's own edge counts for half (it was skiable by hand before the assist)
     gs: { gripUse: 1.0, turnTime: 1.0, brake: 2.4, mix: 0.5 },
+    // the downhill: long bends held on the edge for seconds, which keys that are on or off cannot do; all assist
+    dh: { gripUse: 0.9, brake: 2.2, mix: 0.97 },
   };
+
+  /**
+   * The downhill's line (DOWNHILL.md 4.3): through the middle third of each control gate, on the inside of the bend
+   * there, joined by a smooth curve (Catmull-Rom in z over x). Same interface as makeLine.
+   */
+  function makeLineDH(course, inside) {
+    const g = course.gates, hill = course.hill;
+    const pts = [{ x: course.start.x - 5, z: course.start.z }];
+    for (let i = 0; i < g.length; i++) {
+      // the inside of the bend in plan near the gate, else the middle
+      let k = 0;
+      for (let d = -25; d <= 25; d += 5) k += hill.kplan ? hill.kplan(g[i].x + d) : 0;
+      const side = Math.abs(k) > 0.004 ? Math.sign(k) : 0;
+      pts.push({ x: g[i].x, z: g[i].mid + side * inside * g[i].width, gate: i });
+    }
+    pts.push({ x: course.finishX + 30, z: g[g.length - 1].mid });
+    const n = pts.length;
+    // the slope at each point
+    const m = pts.map((p, i) => (i === 0 || i === n - 1 ? 0 : (pts[i + 1].z - pts[i - 1].z) / (pts[i + 1].x - pts[i - 1].x)));
+    const xs = pts.map((p) => p.x);
+    const seg = (x) => {
+      let lo = 0, hi = n - 2;
+      if (x <= xs[0]) return 0;
+      if (x >= xs[hi]) return hi;
+      while (lo < hi) {
+        const k = (lo + hi + 1) >> 1;
+        if (xs[k] <= x) lo = k;
+        else hi = k - 1;
+      }
+      return lo;
+    };
+    const at = (x, out) => {
+      const i = seg(x);
+      const a = pts[i], b = pts[i + 1];
+      const L = b.x - a.x;
+      const t = clamp((x - a.x) / L, 0, 1);
+      const t2 = t * t, t3 = t2 * t;
+      const m0 = m[i] * L, m1 = m[i + 1] * L;
+      const z = (2 * t3 - 3 * t2 + 1) * a.z + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * b.z + (t3 - t2) * m1;
+      if (out) {
+        out[0] = z;
+        out[1] = ((6 * t2 - 6 * t) * a.z + (3 * t2 - 4 * t + 1) * m0 + (-6 * t2 + 6 * t) * b.z + (3 * t2 - 2 * t) * m1) / L;
+        out[2] = ((12 * t - 6) * a.z + (6 * t - 4) * m0 + (-12 * t + 6) * b.z + (6 * t - 2) * m1) / (L * L);
+        return out;
+      }
+      return z;
+    };
+    return { pts, at };
+  }
+
+  /**
+   * How long until the snow falls away from under a skier at x (DOWNHILL.md 3.2): the first place ahead where the
+   * load would go to nothing at his speed, in seconds (Infinity if none within `maxT`). The driver pre-jumps by it,
+   * and easy difficulty for the player.
+   */
+  function takeoffIn(hill, x, z, v, maxT = 1) {
+    if (v < 5) return Infinity;
+    const o = [0, 0];
+    for (let d = 0; d <= v * maxT; d += 0.5) {
+      const xa = x + d;
+      const h0 = hill.h(xa, z), hp = hill.h(xa + 0.5, z), hm = hill.h(xa - 0.5, z);
+      const ht = hp - hm, htt = (hp - 2 * h0 + hm) / 0.25;
+      const kap = htt / Math.pow(1 + ht * ht, 1.5);
+      hill.slope(xa, z, o);
+      const ny = 1 / Math.sqrt(o[0] * o[0] + 1 + o[1] * o[1]);
+      if (Phys.G * ny + v * v * kap <= 0) return d / v;
+    }
+    return Infinity;
+  }
 
   function makeLine(course, clear, lead) {
     const g = course.gates;
@@ -799,7 +1045,12 @@
       this.D = D;
       this.ski = ski;
       this.course = course;
-      this.line = makeLine(course, this.clear, this.lead);
+      this.dh = course.disc === 'dh';
+      // the downhill's switches for the check: prejump false never pre-jumps; crouch false never crouches, 'always' always
+      this.prejump = D.prejump !== false;
+      this.crouch = D.crouch ?? true;
+      this.preCrest = -1;
+      this.line = this.dh ? makeLineDH(course, D.inside) : makeLine(course, this.clear, this.lead);
       this.plan = this.speedPlan(Phys.SNOW[D.snow || course.snow]);
       this.cur = { steer: 0, tuck: false, action: false };
       this.nextT = -1;
@@ -824,13 +1075,14 @@
         // the bend over the next metre or so (an edge is set for a stretch, not a point)
         for (let d = -1; d <= 1; d += 0.5) {
           this.line.at(x + d, o);
-          k = Math.max(k, Math.abs(o[2]) / Math.pow(1 + o[1] * o[1], 1.5));
+          // on a hill whose bends are skied (the downhill) the bend in plan is part of the turn
+          k = Math.max(k, Math.abs(o[2] / Math.pow(1 + o[1] * o[1], 1.5) + (hill.kplan ? hill.kplan(x + d) : 0)));
         }
         // on a steep wall (13.3) the edge also holds the skier against the slope across his line, and braking
         // fights gravity: the plan leaves that margin above 24°
         const a = hill.angle(x) * RAD;
         const wallK = sstep(24, 34, a / RAD) * Math.sin(a) * Phys.G;
-        const grip = Math.max(0.2 * Phys.G, this.D.gripUse * snow.muEdge * Phys.G * Math.cos(a) - 0.55 * wallK);
+        const grip = Math.max(0.2 * Phys.G, this.D.gripUse * snow.muEdge * (this.ski.edge || 1) * Phys.G * Math.cos(a) - 0.55 * wallK);
         v[i] = Math.min(45, Math.sqrt(grip / Math.max(k, 1e-4)));
         steepK[i] = wallK;
       }
@@ -841,7 +1093,13 @@
         const cap = d / this.D.turnTime;
         for (let i = Math.max(0, Math.floor((pts[j].x - 4 - x0) / step)); i < n && x0 + i * step < pts[j + 1].x; i++) v[i] = Math.min(v[i], cap);
       }
-      for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * Math.max(0.8, this.D.brake - 0.35 * steepK[i]) * step));
+      // (the downhill: a skid brakes at brakeSkid, less what the slope gives back, so it brakes early on a pitch)
+      const bs = this.D.brakeSkid;
+      const slopeK = (i) => {
+        const a = hill.angle(x0 + i * step) * RAD;
+        return Phys.G * (Math.sin(a) - snow.muK * Math.cos(a));
+      };
+      for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * Math.max(0.8, bs ? bs - slopeK(i) : this.D.brake - 0.35 * steepK[i]) * step));
       return { x0, step, v, at: (x) => v[clamp(Math.round((x - x0) / step), 0, n - 1)] };
     }
 
@@ -861,6 +1119,15 @@
         this.decide(race);
       }
       this.cur.weight = this.balanceFor(p, race.dt);
+      this.cur.prejump = false;
+      if (this.dh && !p.air) {
+        // pre-jump every crest, `preAt` s before the snow drops away (DOWNHILL.md 4.3)
+        const tt = takeoffIn(this.course.hill, p.x, p.z, p.speed, 0.6);
+        if (tt < this.D.preAt && p.x > this.preCrest) {
+          this.preCrest = p.x + p.speed * tt + 25;
+          if (this.prejump) this.cur.prejump = true;
+        }
+      }
       return this.cur;
     }
 
@@ -895,6 +1162,21 @@
         let kmax = 0;
         for (let d = 0; d <= p.speed * 1.0; d += 2) kmax = Math.max(kmax, Math.abs(line.at(p.x + d, ln)[2]));
         tuck = kmax < 0.012;
+      } else if (this.dh) {
+        // the downhill: crouch whenever the bend ahead (with the bend in plan) is under what the crouched edge holds,
+        // and the plan does not ask to slow down (DOWNHILL.md 4.3)
+        // (and whenever the turn it needs is well inside what the stiff, crouched legs can steer)
+        const hill = this.course.hill;
+        const v = Math.max(5, p.speed);
+        let kmax = 0;
+        for (let d = 0; d <= v * this.D.tuckLook; d += 2) {
+          line.at(p.x + d, ln);
+          kmax = Math.max(kmax, Math.abs(ln[2] + (hill.kplan ? hill.kplan(p.x + d) : 0)));
+        }
+        const P = this.ski, S = Phys.SNOW[this.course.snow];
+        const muT = S.muFlat + (S.muEdge * (P.edge || 1) - S.muFlat) * sstep(0, 45, P.phiTuck);
+        const rateT = v / (P.R * Math.cos(P.phiTuck * RAD)) + (P.tuckSteer || 1) * P.omega * 0.5;
+        tuck = this.crouch === 'always' || (this.crouch && Math.abs(err) < 2 && kmax * v * v < this.D.tuckUse * muT * Phys.G && kmax * v < 0.6 * rateT && p.speed < this.plan.at(p.x + v * 1.5) - 0.5);
       }
       const cands = this.cands || (this.cands = []);
       cands.length = 0;
@@ -904,70 +1186,24 @@
       const sideOk = (s) => !hands || (hands.side === 0 ? Math.abs(s) <= 0.12 : s * hands.side >= 0.12);
       if (!hands || !hands.skid) for (const s of STEERS) if (sideOk(s)) cands.push({ steer: s, pivot: false });
       // a skid, to save a late line or to scrub speed before a tight bend (with Space held: nothing but skids)
-      if (!hands) for (const s of [-1, -0.5, 0.5, 1]) cands.push({ steer: s, pivot: true });
-      else for (const s of hands.side ? [0.5 * hands.side, hands.side] : hands.skid ? [-0.25, 0, 0.25] : []) cands.push({ steer: s, pivot: true });
-      const steps = Math.round(D.look / this.rdt);
-      const first = Math.round(D.hold / this.rdt);
+      // (crouched through everything, as the check tries it: never standing up, so no skid either)
+      if (!hands) {
+        if (this.crouch !== 'always') for (const s of [-1, -0.5, 0.5, 1]) cands.push({ steer: s, pivot: true });
+      } else for (const s of hands.side ? [0.5 * hands.side, hands.side] : hands.skid ? [-0.25, 0, 0.25] : []) cands.push({ steer: s, pivot: true });
       let best = null, bestCost = Infinity;
-      const q = this.scratch || (this.scratch = Phys.clone(p));
-      const inp = { steer: 0, tuck, pivot: false };
       for (const c of cands) {
-        Phys.clone(p, q);
-        let cost = 0;
-        let gi = race.next;
-        inp.steer = c.steer;
-        inp.pivot = c.pivot;
-        inp.tuck = tuck && !c.pivot;
-        for (let k = 1; k <= steps; k++) {
-          const xo = q.x, zo = q.z;
-          // after the tried input, a plain follower: it makes the look ahead a fair guess of what comes next
-          if (k > first && (k - first) % 3 === 1) {
-            inp.steer = this.follow(q);
-            inp.pivot = false;
-          }
-          inp.weight = q.balOn ? clamp((-q.balPush - D.balGain * q.bal) / Phys.BAL.rate, -1, 1) : 0;
-          Phys.step(q, inp, this.rdt);
-          if (q.fallen || q.stumbleT > 0) {
-            cost += 1e4;
-            break;
-          }
-          while (gi < gates.length && q.x >= gates[gi].x) {
-            const g = gates[gi];
-            const f = (g.x - xo) / (q.x - xo || 1e-9);
-            // the inner foot: the one that could end up on the wrong side of the pole
-            const m = (zo + (q.z - zo) * f - g.z) * g.side - (STANCE(q.theta) / 2) * Math.abs(Math.cos(q.psi));
-            const want = D.foot;
-            if (m < want) cost += D.wGate * (want - m) * (want - m) + (m < 0.06 ? 60 : 0);
-            if (this.stiff) {
-              // the middle of the body against a pole that does not give (Race.contact: a hit inside 0.3 m)
-              const mc = m + (STANCE(q.theta) / 2) * Math.abs(Math.cos(q.psi));
-              if (mc < 0.45) cost += D.wGate * 4 * (0.45 - mc) + (mc < 0.32 ? 300 : 0);
-            }
-            gi++;
-          }
-          if (k % 3 === 0) {
-            line.at(q.x, ln);
-            const e = q.z - ln[0];
-            cost += e * e * (0.5 + k / steps);
-            const over = q.speed - this.plan.at(q.x);
-            if (over > 0) cost += D.wOver * over * over;
-          }
-        }
-        line.at(q.x, ln);
-        const hv = Math.atan2(q.vz, q.vx) - Math.atan(ln[1]);
-        cost += 4 * hv * hv;
-        // speed kept is time won, up to what the next bends allow
-        cost -= D.wSpeed * Math.min(q.speed, this.plan.at(q.x));
-        // and never come to a stop across the hill (a steep wall, 13.3): slow and turned past the traverse is a dead end
-        if (q.speed < 4) cost += 25 * (4 - q.speed) * (4 - q.speed);
-        const across = Math.abs(Math.atan2(q.vz, q.vx));
-        if (across > 1.2) cost += 60 * (across - 1.2) * (across - 1.2);
-        if (c.pivot) cost += D.wPivot;
-        c.cost = cost;
-        if (cost < bestCost) {
-          bestCost = cost;
+        c.cost = this.tryInput(race, c, tuck && !c.pivot);
+        if (c.cost < bestCost) {
+          bestCost = c.cost;
           best = c;
         }
+      }
+      // the downhill: the crouch is tried both ways for the best input, so the driver crouches where it pays and
+      // stands where the crouch's stiff steering would cost the line (DOWNHILL.md 4.3)
+      const tt = D.tuckTry || 0;
+      if (this.dh && this.crouch === true && !best.pivot && p.speed > 8 && (tt === 2 || (tt === 1 && !tuck))) {
+        const other = this.tryInput(race, best, !tuck);
+        if (other < bestCost - (tuck ? 0 : 0.05)) tuck = !tuck;
       }
       // between the tried inputs: the bottom of a parabola through the best and its neighbours, so a small change
       // in the state makes a small change in the input (and the run hardly depends on the step size)
@@ -983,6 +1219,75 @@
       this.cur = { steer, tuck: tuck && !best.pivot, action: best.pivot };
     }
 
+    /** The cost of one input tried on a copy of the skier for the look ahead (lower is better). */
+    tryInput(race, c, tuck) {
+      const p = race.phys, D = this.D, line = this.line, gates = this.course.gates;
+      const steps = Math.round(D.look / this.rdt);
+      const first = Math.round(D.hold / this.rdt);
+      const q = this.scratch || (this.scratch = Phys.clone(p));
+      const inp = this.tryInp || (this.tryInp = { steer: 0, tuck: false, pivot: false });
+      Phys.clone(p, q);
+      let cost = 0;
+      let gi = race.next;
+      inp.steer = c.steer;
+      inp.pivot = c.pivot;
+      inp.tuck = tuck;
+      for (let k = 1; k <= steps; k++) {
+        const xo = q.x, zo = q.z;
+        // after the tried input, a plain follower: it makes the look ahead a fair guess of what comes next
+        if (k > first && (k - first) % 3 === 1) {
+          inp.steer = this.follow(q);
+          inp.pivot = false;
+        }
+        inp.weight = q.balOn ? clamp((-q.balPush - D.balGain * q.bal) / Phys.BAL.rate, -1, 1) : 0;
+        Phys.step(q, inp, this.rdt);
+        if (q.fallen || q.stumbleT > 0) {
+          cost += 1e4;
+          break;
+        }
+        while (gi < gates.length && q.x >= gates[gi].x) {
+          const g = gates[gi];
+          const f = (g.x - xo) / (q.x - xo || 1e-9);
+          if (g.kind === 'control') {
+            // both feet well inside the two flags, and the body clear of either pole
+            const zc = zo + (q.z - zo) * f - g.z, half = (STANCE(q.theta) / 2) * Math.abs(Math.cos(q.psi));
+            const m = Math.min(zc - half, g.width - zc - half);
+            if (m < D.foot) cost += D.wGate * (D.foot - m) * (D.foot - m) + (m < 0.06 ? 300 : 0);
+            gi++;
+            continue;
+          }
+          // the inner foot: the one that could end up on the wrong side of the pole
+          const m = (zo + (q.z - zo) * f - g.z) * g.side - (STANCE(q.theta) / 2) * Math.abs(Math.cos(q.psi));
+          const want = D.foot;
+          if (m < want) cost += D.wGate * (want - m) * (want - m) + (m < 0.06 ? 60 : 0);
+          if (this.stiff) {
+            // the middle of the body against a pole that does not give (Race.contact: a hit inside 0.3 m)
+            const mc = m + (STANCE(q.theta) / 2) * Math.abs(Math.cos(q.psi));
+            if (mc < 0.45) cost += D.wGate * 4 * (0.45 - mc) + (mc < 0.32 ? 300 : 0);
+          }
+          gi++;
+        }
+        if (k % 3 === 0) {
+          line.at(q.x, ln);
+          const e = q.z - ln[0];
+          cost += e * e * (0.5 + k / steps);
+          const over = q.speed - this.plan.at(q.x);
+          if (over > 0) cost += D.wOver * over * over;
+        }
+      }
+      line.at(q.x, ln);
+      const hv = Math.atan2(q.vz, q.vx) - Math.atan(ln[1]);
+      cost += 4 * hv * hv;
+      // speed kept is time won, up to what the next bends allow
+      cost -= D.wSpeed * Math.min(q.speed, this.plan.at(q.x));
+      // and never come to a stop across the hill (a steep wall, 13.3): slow and turned past the traverse is a dead end
+      if (q.speed < 4) cost += 25 * (4 - q.speed) * (4 - q.speed);
+      const across = Math.abs(Math.atan2(q.vz, q.vx));
+      if (across > 1.2) cost += 60 * (across - 1.2) * (across - 1.2);
+      if (c.pivot) cost += D.wPivot;
+      return cost;
+    }
+
     /** Follow the line: its curvature a little ahead (the edge needs time to build), plus heading and side errors. */
     follow(q) {
       const D = this.D;
@@ -993,7 +1298,8 @@
       const eh = Math.atan(l[1]) - Math.atan2(q.vz, q.vx);
       const ez = l[0] - q.z;
       // the turn rate wanted, then the edge input that gives it (section 4.4 inverted)
-      const rate = v * kap + D.kh * eh + D.kz * ez;
+      const kp = this.course.hill.kplan ? this.course.hill.kplan(q.x + v * D.ff) : 0;
+      const rate = v * (kap + kp) + D.kh * eh + D.kz * ez;
       return this.steerFor(q, rate);
     }
 
@@ -1002,10 +1308,11 @@
       const P = q.ski;
       const c = clamp(q.N / (0.5 * Phys.G), 0, 1);
       const lim = Math.min(P.phiMax, Math.abs(q.theta) + Phys.BODY.angulation + 8);
+      const legs = P.omega * (P.tuckSteer ? 1 - (1 - P.tuckSteer) * q.stance : 1);
       const w = Math.abs(rate);
       const turn = (u) => {
         const phi = u * lim;
-        return (Phys.sstep(3, 14, phi) * c * q.speed) / (P.R * Math.cos(phi * RAD)) + u * P.omega * c * (1 - P.fade * Phys.sstep(20, 60, phi));
+        return (Phys.sstep(3, 14, phi) * c * q.speed) / (P.R * Math.cos(phi * RAD)) + u * legs * c * (1 - P.fade * Phys.sstep(20, 60, phi));
       };
       let lo = 0, hi = 1;
       if (turn(1) < w) return Math.sign(rate);
@@ -1042,6 +1349,7 @@
     'rodkleiva/sl/1/sl1952': 60.465,
     'rodkleiva/sl/2/sl1952': 61.721,
     'norefjell/gs/1/gs1952': 72.265,
+    'norefjell/dh/1/dh1952': 149.032,
   };
   const refCache = new Map();
   /** The scripted driver's time on a course (seconds): from the table, else worked out once. `fresh`: always drive. */
@@ -1055,7 +1363,7 @@
     return refCache.get(key);
   }
 
-  const api = { VENUES, RULES, DRIVE, ASSIST, REFERENCE, rng, makeHill, course, setCourse, Race, Driver, drive, reference, makeLine, STANCE };
+  const api = { VENUES, RULES, DRIVE, ASSIST, REFERENCE, rng, makeHill, course, setCourse, Race, Driver, drive, reference, makeLine, makeLineDH, takeoffIn, STANCE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.AlpineCourse = api;
 })();

@@ -14,6 +14,9 @@ export function person(course, kit, P = {}, opts = {}) {
   const q = [];
   let hands = { side: 0, skid: false }, k = 0, key = 0;
   const mix = (P.driver || {}).mix ?? 1;
+  // the downhill's pre-jump: P.prejumps says at which crests he does it (1) and where he forgets (0); all, if not given
+  const crests = course.hill.crests || [];
+  const preAt = (x) => { const i = crests.findIndex((c) => x < c.to + 2); return i < 0 || !P.prejumps ? 1 : P.prejumps[i] ?? 1; };
   while ((race.state === 'start' || race.state === 'run') && k++ < 400 / race.dt) {
     const p = race.phys;
     const f = free.input(race);
@@ -28,14 +31,14 @@ export function person(course, kit, P = {}, opts = {}) {
     const up = hands.side !== 0 && Math.sign(hands.side) === Math.sign(key || hands.side), rate = (up ? 4 : 1 / 0.15) * race.dt;
     key += Math.max(-rate, Math.min(rate, hands.side - key));
     h.steer = key + (h.steer - key) * mix;
-    race.step({ steer: h.steer, tuck: f.tuck && hands.side === 0, action: h.action, weight: P.ownWeight ? 0 : h.weight });
+    race.step({ steer: h.steer, tuck: f.tuck && hands.side === 0, action: h.action, weight: P.ownWeight ? 0 : h.weight, prejump: !!f.prejump && !!preAt(p.x) });
   }
   return race;
 }
 if (process.argv[1].endsWith('assist.mjs')) {
   // every course of the Games, with the game's own assist settings: a quick hand (0.1 s late) and a slower one (0.2 s)
   const only = process.argv[2];
-  for (const [v, d, kit, runs] of [['hafjell', 'sl', 'sl1994', 2], ['rodkleiva', 'sl', 'sl1952', 2], ['hafjell', 'gs', 'gs1994', 2], ['norefjell', 'gs', 'gs1952', 1]]) {
+  for (const [v, d, kit, runs] of [['hafjell', 'sl', 'sl1994', 2], ['rodkleiva', 'sl', 'sl1952', 2], ['hafjell', 'gs', 'gs1994', 2], ['norefjell', 'gs', 'gs1952', 1], ['norefjell', 'dh', 'dh1952', 1]]) {
     if (only && only !== v + d) continue;
     for (let run = 1; run <= runs; run++) {
       const c = Course.course(v, d, run), ref = Course.reference(v, d, run, kit);

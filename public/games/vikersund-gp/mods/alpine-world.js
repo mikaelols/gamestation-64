@@ -21,7 +21,7 @@
   const vgp = window.__vgp;
   if (!vgp) return;
   const useModels = new URLSearchParams(location.search).get('models') !== '0';
-  const FILES = ['alpine-gates', 'alpine-gear', 'alpine-skier', 'alpine-venue', 'alpine-1952'];
+  const FILES = ['alpine-gates', 'alpine-gear', 'alpine-skier', 'alpine-venue', 'alpine-1952', 'alpine-dh52'];
   const RAD = Math.PI / 180;
   const Course = globalThis.AlpineCourse;
 
@@ -199,6 +199,54 @@
     keeper52Pole: (s) => s.box([-0.1, 0, -0.16], [0.1, 0.8, 0.16], WHITE, 2).box([-0.16, 0.78, -0.22], [0.16, 1.5, 0.22], WHITE, 0).box([0.2, 1.05, -1.0], [0.24, 1.09, 1.0], WOOD, 1),
     keeperHead52: (s) => s.box([-0.09, 0, -0.09], [0.11, 0.21, 0.09], SKIN, 1).box([-0.11, 0.17, -0.11], [0.17, 0.27, 0.11], DARK, 1),
     spectator52: (s) => s.box([-0.14, 0, -0.2], [0.14, 1.45, 0.2], WHITE, 0).box([-0.1, 1.45, -0.1], [0.1, 1.68, 0.1], SKIN, 1).box([-0.13, 1.66, -0.13], [0.13, 1.75, 0.13], DARK, 1),
+    // the downhill of 1952 (DOWNHILL.md, section 9): every part's size, origin and direction as alpine-dh52.vgm has it
+    dhPole52: (s) => s.tube(-0.25, 2.6, 0.022, 0.018, WOOD, 1, 0, 0, 6),
+    // the cloth between two poles 1.0 m apart: z −0.5 to +0.5, its top at y 2.5, facing up the hill; u from pole to pole
+    dhBanner52: (s) => s.grid([0, 1.8, -0.5], [0, 1.8, 0.5], [0, 2.5, -0.5], 5, 4, WHITE, 0),
+    strawBale52: (s) => s.box([-0.45, 0, -0.225], [0.45, 0.35, 0.225], lin('#c8a24e'), 1),
+    strawStack52: (s) => {
+      const straw = lin('#c8a24e'), snow = lin('#f2f5f8');
+      for (let i = 0; i < 3; i++) s.box([-1.35 + i * 0.9, 0, -0.225], [-0.45 + i * 0.9, 0.35, 0.225], straw, 1);
+      for (let i = 0; i < 2; i++) s.box([-0.9 + i * 0.9, 0.35, -0.21], [i * 0.9, 0.7, 0.21], straw, 1);
+      s.box([-0.45, 0.7, -0.2], [0.45, 1.05, 0.2], straw, 1);
+      return s.box([-0.4, 1.05, -0.18], [0.4, 1.1, 0.18], snow, 1);
+    },
+    // 3 m of wooden snow fence, 1.2 m high, leaning back 8° with its top towards +z; posts and props behind (+z)
+    snowFence52: (s) => {
+      const wood = lin('#6b4a2c'), lean = Math.tan(8 * RAD);
+      for (let i = 0; i < 22; i++) {
+        const x0 = -1.48 + i * (2.96 / 22), x1 = x0 + 0.07;
+        s.sheet([x0, 0, 0], [x1, 0, 0], [x1, 1.2, 1.2 * lean], [x0, 1.2, 1.2 * lean], wood, 1);
+        s.sheet([x1, 0, 0.02], [x0, 0, 0.02], [x0, 1.2, 1.2 * lean + 0.02], [x1, 1.2, 1.2 * lean + 0.02], wood, 1);
+      }
+      for (const y of [0.3, 0.95]) s.box([-1.5, y, y * lean + 0.02], [1.5, y + 0.08, y * lean + 0.06], wood, 1);
+      for (const x of [-1.45, 1.45]) s.box([x - 0.04, 0, 0.03], [x + 0.04, 1.25, 0.11], wood, 1).box([x - 0.03, 0, 0.11], [x + 0.03, 0.9, 0.65], wood, 1);
+      return s;
+    },
+    firBranch52: (s) => s.box([-0.4, 0, -0.12], [0.4, 0.05, 0.12], lin('#2c4a30'), 1).box([-0.1, 0, -0.26], [0.3, 0.1, 0.26], lin('#2f5234'), 1),
+    rock52a: (s) => s.tube(-0.3, 0.75, 1.25, 0.75, lin('#4d4a47'), 1, 0, 0, 6).tube(0.75, 1.0, 0.75, 0.3, lin('#eef2f6'), 1, 0, 0, 6).tube(-0.3, 0.5, 0.6, 0.4, lin('#45423f'), 1, 1.0, 0.5, 5),
+    rock52b: (s) => s.tube(-0.4, 1.3, 2.1, 1.2, lin('#4a4744'), 1, 0, 0, 7).tube(1.3, 1.7, 1.2, 0.4, lin('#eef2f6'), 1, 0, 0, 7).tube(-0.4, 0.8, 0.9, 0.6, lin('#43403d'), 1, 1.6, -0.9, 5),
+    birch52: (s) =>
+      s
+        .tube(-0.2, 1.1, 0.07, 0.05, lin('#d8d3c6'), 1, 0, 0, 5)
+        .tube(1.0, 2.0, 0.05, 0.015, lin('#cfc9ba'), 1, 0.25, 0, 5)
+        .tube(0.9, 1.9, 0.62, 0.05, lin('#6e5a4b'), 1, 0.35, 0, 6),
+    finishBanner52: (s) => s.tube(-0.4, 3.5, 0.06, 0.05, WOOD, 1, 0, -4.5, 6).tube(-0.4, 3.5, 0.06, 0.05, WOOD, 1, 0, 4.5, 6).box([-0.01, 3.2, -4.5], [0.01, 3.24, -4.2], lin('#3a3026'), 1).box([-0.01, 3.2, 4.2], [0.01, 3.24, 4.5], lin('#3a3026'), 1),
+    finishCloth52: (s) => s.grid([0, 2.85, 4.2], [0, 2.85, -4.2], [0, 3.55, 4.2], 8, 1, WHITE, 0),
+    timerTable52: (s) =>
+      s
+        .box([-0.3, 0.7, -0.8], [0.3, 0.74, 0.8], WOOD, 1)
+        .box([-0.28, 0, -0.75], [-0.24, 0.7, -0.71], WOOD, 1)
+        .box([-0.28, 0, 0.71], [-0.24, 0.7, 0.75], WOOD, 1)
+        .box([0.24, 0, -0.75], [0.28, 0.7, -0.71], WOOD, 1)
+        .box([0.24, 0, 0.71], [0.28, 0.7, 0.75], WOOD, 1)
+        .box([-0.1, 0.74, 0.2], [0.1, 0.9, 0.4], DARK, 1)
+        .box([-0.76, 0, -0.85], [-0.5, 0.45, 0.85], WOOD, 1)
+        .box([-0.7, 0.45, -0.6], [-0.4, 1.1, -0.2], WHITE, 0)
+        .box([-0.62, 1.1, -0.5], [-0.42, 1.32, -0.3], SKIN, 1)
+        .box([-0.7, 0.45, 0.2], [-0.4, 1.1, 0.6], WHITE, 0)
+        .box([-0.62, 1.1, 0.3], [-0.42, 1.32, 0.5], SKIN, 1)
+        .box([-0.66, 1.28, -0.54], [-0.38, 1.34, -0.26], WHITE, 2),
   };
 
   function standIn(name) {
@@ -697,6 +745,7 @@
      * Build everything for a course. opts: { disc, era (1994 | 1952), title (text on the start board) }.
      */
     function build(course, opts = {}) {
+      if (course.disc === 'dh') return buildDH(course, opts);
       const disc = course.disc;
       const era = opts.era || course.year || 1994;
       const old = era < 1960;
@@ -1260,6 +1309,487 @@
     }
     W.build = build;
 
+    // ---------- the downhill of 1952 (vikersund-gp/DOWNHILL.md, section 6) ----------
+    // Its own builder: 2.6 km of hill in two halves (the open mountain above the treeline, a corridor through the forest
+    // below it), a width that changes along the hill, control gates, fir branches along the edges, bales on the outside
+    // of the forest bends, snow fences, rocks and dwarf birches, the lake below, a crowd that thickens towards the
+    // finish. Things are built in blocks along the hill, and a block far ahead or behind is not drawn (the frame rate).
+    function buildDH(course, opts = {}) {
+      const era = 1952;
+      const hill = course.hill;
+      const fx = course.finishX;
+      const treeX = hill.treeX || fx * 0.47;
+      const halfW = (x) => (hill.widthAt ? hill.widthAt(x) : course.width) / 2;
+      const group = new Group();
+      group.name = 'alpineWorld';
+      const owned = [];
+      const add = (geometry, material, { shadow = false, cast = false, order, warp = false } = {}) => {
+        if (warp) warpGeometry(geometry, hill);
+        const m = new Mesh(geometry, material);
+        if (warp) m.userData.bent = true;
+        m.receiveShadow = shadow;
+        m.castShadow = cast;
+        if (order != null) m.renderOrder = order;
+        owned.push(geometry, material);
+        if (material.map) owned.push(material.map);
+        group.add(m);
+        return m;
+      };
+      let rs = 52 * 977 + 13;
+      const r = () => ((rs = (Math.imul(rs, 1664525) + 1013904223) >>> 0) / 4294967296);
+      // what is drawn along the hill, in blocks of 60 m: { x, meshes, near } (near: only drawn within 250 m)
+      const blocks = [];
+      const BLOCK = 60;
+      const blockOf = new Map();
+      const addBlocked = (list, opts2 = {}) => {
+        // split a list of placed items by their x into the blocks, one mesh each
+        const by = new Map();
+        for (const it of list) {
+          const k = Math.floor(it.m.elements[12] / BLOCK);
+          if (!by.has(k)) by.set(k, []);
+          by.get(k).push(it);
+        }
+        for (const [k, items] of by) {
+          const m = add(merged(items, !!opts2.uv).geometry, opts2.material ? opts2.material() : lambert(), { cast: !!opts2.cast, shadow: !!opts2.shadow });
+          if (!blockOf.has(k)) {
+            const b = { x: (k + 0.5) * BLOCK, meshes: [], near: [] };
+            blockOf.set(k, b);
+            blocks.push(b);
+          }
+          (opts2.near ? blockOf.get(k).near : blockOf.get(k).meshes).push(m);
+        }
+      };
+
+      // the ground: the piste is the course's own height; beside it the side slope carries on, rising gently on the open
+      // mountain and more steeply into the forest
+      const sideOf = (x, z) => {
+        const o = [0, 0];
+        hill.slope(x, z, o);
+        return o[1];
+      };
+      const heightAt = (x, z) => {
+        const e = halfW(x) + 1.5;
+        const zc = Math.max(-e, Math.min(e, z));
+        const d = Math.abs(z) - e;
+        let y = hill.h(x, zc);
+        if (d > 0) {
+          const k = x < treeX - 40 ? 0.1 : x < treeX + 40 ? 0.1 + 0.1 * ((x - treeX + 40) / 80) : 0.2;
+          // (gently: far out on the inside of a bend the frame is squeezed, and a steep rise there would stand as a wall)
+          y += sideOf(x, zc) * (z - zc) + k * Math.min(d, 60) + 0.04 * Math.max(0, Math.min(d, 160) - 60);
+        }
+        return y;
+      };
+      W.heightAt = heightAt;
+
+      // --- terrain: columns that follow the width, rows every 3 m ---
+      let snowMap = null;
+      {
+        const x0 = -60, x1 = fx + 160, dx = 3;
+        const rows = Math.ceil((x1 - x0) / dx) + 1;
+        const inner = 10;
+        const outs = [2, 5, 9, 14, 21, 30, 42, 58, 80, 110, 150];
+        const cols = 2 * outs.length + 2 * inner + 1;
+        const pos = new Float32Array(rows * cols * 3), nrm = new Float32Array(rows * cols * 3), col = new Float32Array(rows * cols * 3), uv = new Float32Array(rows * cols * 2);
+        const piste = lin('#f4f7fa'), rough = lin('#d9dee6'), open = lin('#eef2f8'), floor = lin('#b9c1c8'), deep = lin('#7d8a86');
+        const zsAt = (x) => {
+          const e = halfW(x) + 1.5, zs = [];
+          for (let i = outs.length - 1; i >= 0; i--) zs.push(-(e + outs[i]));
+          for (let i = -inner; i <= inner; i++) zs.push((i / inner) * e);
+          for (const o of outs) zs.push(e + o);
+          return zs;
+        };
+        for (let rr = 0; rr < rows; rr++) {
+          const x = x0 + rr * dx;
+          const zs = zsAt(x), e = halfW(x);
+          const forest = Math.max(0, Math.min(1, (x - treeX + 30) / 60));
+          for (let c = 0; c < cols; c++) {
+            const z = zs[c], i = rr * cols + c;
+            let y = heightAt(x, z);
+            if (x >= -4 && x <= 0 && Math.abs(z) <= 2.6) y = Math.min(y, hill.h(0, 0) - 0.03);
+            pos[i * 3] = x;
+            pos[i * 3 + 1] = y;
+            pos[i * 3 + 2] = z;
+            const h = 0.3, hx = (heightAt(x + h, z) - heightAt(x - h, z)) / (2 * h), hz = (heightAt(x, z + h) - heightAt(x, z - h)) / (2 * h);
+            const l = Math.hypot(hx, 1, hz);
+            nrm[i * 3] = -hx / l;
+            nrm[i * 3 + 1] = 1 / l;
+            nrm[i * 3 + 2] = -hz / l;
+            const d = Math.abs(z) - e;
+            const rk = hill.rough ? Math.min(1, hill.rough(x, z)) : 0;
+            // off the piste: wind-packed snow above the trees; under them the darker floor, and dark far back, so from
+            // the top the forest reads as a forest even where its far trees are not drawn
+            const k = Math.max(0, Math.min(1, (d - 0.5) / 4)), k2 = Math.max(0, Math.min(1, (d - 14) / 40)) * forest;
+            for (let a = 0; a < 3; a++) {
+              const on = piste[a] + (rough[a] - piste[a]) * rk;
+              const offc = open[a] + (floor[a] - open[a]) * forest;
+              col[i * 3 + a] = on + (offc - on) * k + (deep[a] - offc) * k2;
+            }
+            uv[i * 2] = z / 6;
+            uv[i * 2 + 1] = x / 6;
+          }
+        }
+        const idx = new Uint32Array((rows - 1) * (cols - 1) * 6);
+        let k = 0;
+        for (let rr = 0; rr < rows - 1; rr++)
+          for (let c = 0; c < cols - 1; c++) {
+            const a = rr * cols + c, b = a + 1, d = a + cols, e = d + 1;
+            idx[k++] = a;
+            idx[k++] = b;
+            idx[k++] = e;
+            idx[k++] = a;
+            idx[k++] = e;
+            idx[k++] = d;
+          }
+        const g = new Geometry();
+        g.setAttribute('position', new Attribute(pos, 3));
+        g.setAttribute('normal', new Attribute(nrm, 3));
+        g.setAttribute('color', new Attribute(col, 3));
+        g.setAttribute('uv', new Attribute(uv, 2));
+        g.setIndex(new Attribute(idx, 1));
+        g.computeBoundingSphere();
+        snowMap = snowTexture(true);
+        add(g, lambert({ map: snowMap }), { shadow: true });
+      }
+
+      // --- the gates ---
+      const gates = buildGates(course, era, add);
+
+      // --- fir branches laid along both edges every 6 to 8 m (no ropes on the mountain) ---
+      {
+        const items = [];
+        const br = W.part('firBranch52');
+        for (const side of [-1, 1]) {
+          for (let x = 6; x < fx - 2; x += 6 + r() * 2) {
+            const z = side * (halfW(x) - 0.2 + r() * 0.5);
+            items.push({ part: br, m: place(x, heightAt(x, z) + 0.01, z, (r() - 0.5) * 1.2 + (side < 0 ? Math.PI : 0), 0.9 + r() * 0.3) });
+          }
+        }
+        addBlocked(items, { cast: false, shadow: true });
+      }
+
+      // --- straw: stacks on the outside of every forest bend, and round the trees nearest the line ---
+      {
+        const items = [];
+        const stack = W.part('strawStack52'), bale = W.part('strawBale52');
+        for (const b of hill.bends || []) {
+          if (b.a < treeX - 20) continue;
+          const out = -Math.sign(b.d) || 1;
+          for (let x = b.a - 8; x < b.a + b.L + 18; x += 2.8) {
+            const z = out * (halfW(x) + 0.6);
+            items.push({ part: stack, m: place(x, heightAt(x, z) - 0.02, z, (r() - 0.5) * 0.08) });
+          }
+        }
+        // single bales round the trunks at the edge, here and there along the corridor
+        for (let x = treeX + 20; x < fx - 60; x += 35 + r() * 30) {
+          const side = r() < 0.5 ? -1 : 1, z = side * (halfW(x) + 1.6);
+          for (let k = 0; k < 4; k++) {
+            const a = (k / 4) * Math.PI * 2;
+            items.push({ part: bale, m: place(x + Math.cos(a) * 0.6, heightAt(x, z), z + Math.sin(a) * 0.6, a + Math.PI / 2) });
+          }
+        }
+        addBlocked(items, { cast: true, shadow: true });
+      }
+
+      // --- snow fences: along the outside of the crests and the last 300 m ---
+      const fenceAt = [];
+      {
+        const items = [];
+        const fence = W.part('snowFence52');
+        const run = (xa, xb, sides, off = 2.2) => {
+          for (const side of sides) {
+            for (let x = xa; x < xb; x += 3) {
+              const z = side * (halfW(x) + off);
+              // the course is on the part's −z side: turned half round on the left
+              items.push({ part: fence, m: sheared3(x, heightAt(x, z), z, side) });
+              fenceAt.push([x, z]);
+            }
+          }
+        };
+        for (const c of hill.crests || []) run(c.x - 25, c.to + 45, [-1, 1]);
+        run(fx - 300, fx + 30, [-1, 1], 3.0);
+        addBlocked(items, { cast: true, shadow: true });
+      }
+      function sheared3(x, y, z, side) {
+        // a fence section along +x, standing on the snow at both ends
+        const ya = heightAt(x - 1.5, z), yb = heightAt(x + 1.5, z);
+        const m = new Matrix4();
+        m.makeBasis(new Vector3(1, (yb - ya) / 3, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1));
+        if (side < 0) m.premultiply(new Matrix4().makeRotationY(Math.PI)).setPosition(x, Math.min(ya, yb) - 0.05, z);
+        else m.setPosition(x, Math.min(ya, yb) - 0.05, z);
+        return m;
+      }
+
+      // --- the open mountain: rocks beside the course and far off, dwarf birches near the treeline ---
+      {
+        const items = [];
+        const ra = W.part('rock52a'), rb = W.part('rock52b'), birch = W.part('birch52');
+        for (let x = 30; x < treeX + 40; x += 18 + r() * 30) {
+          const side = r() < 0.5 ? -1 : 1;
+          const d = 4 + Math.pow(r(), 1.5) * 60, z = side * (halfW(x) + d);
+          const sc = 0.7 + r() * (d > 30 ? 2.2 : 0.8);
+          items.push({ part: r() < 0.5 ? ra : rb, m: place(x, heightAt(x, z) - 0.1, z, r() * 6.28, sc, sc * (0.8 + r() * 0.4), sc) });
+        }
+        for (let i = 0; i < 26; i++) {
+          // big outcrops far up the sides, seen across the ridge
+          const x = r() * (treeX + 100), side = r() < 0.5 ? -1 : 1, z = side * (halfW(x) + 70 + r() * 130);
+          const sc = 2.5 + r() * 3.5;
+          items.push({ part: rb, m: place(x, heightAt(x, z) - 0.6 * sc, z, r() * 6.28, sc, sc * 0.6, sc) });
+        }
+        for (let x = treeX - 170; x < treeX + 40; x += 6 + r() * 9) {
+          const side = r() < 0.5 ? -1 : 1, z = side * (halfW(x) + 3 + r() * 35);
+          const sc = 0.8 + r() * 0.6;
+          items.push({ part: birch, m: place(x, heightAt(x, z) - 0.15, z, r() * 0.6 - 0.3, sc) });
+        }
+        addBlocked(items, { cast: true, shadow: true });
+      }
+
+      // --- the forest: from the treeline down, dense from the rope back, the cheap tree further back ---
+      {
+        const near = [], far = [];
+        const dark = W.has('spruce52');
+        const tNear = dark ? W.part('spruce52') : W.part('spruce'), tFar = dark && W.has('spruce52Wall') ? W.part('spruce52Wall') : W.part('spruceSmall');
+        for (const side of [-1, 1]) {
+          for (let x = treeX - 25; x < fx + 120; x += 0.9 + r() * 0.9) {
+            if (x > fx - 40 && x < fx + 60) continue; // the finish area is open
+            const fade = Math.max(0, Math.min(1, (x - treeX + 25) / 50));
+            if (r() > fade) continue;
+            const d = 3 + Math.pow(r(), 1.4) * 14;
+            const z = side * (halfW(x) + d);
+            const sc = (dark ? 0.75 : 1.0) * (0.85 + r() * 0.45);
+            near.push({ part: tNear, m: place(x, heightAt(x, z) - 0.1, z, r() * 6.28, sc, sc * (0.9 + r() * 0.25), sc) });
+          }
+          for (let x = treeX - 10; x < fx + 160; x += 2.2 + r() * 2.5) {
+            if (x > fx - 30 && x < fx + 70) continue;
+            const d = 17 + Math.pow(r(), 1.2) * 55;
+            const z = side * (halfW(x) + d);
+            const sc = (dark ? 0.8 : 1.1) * (0.85 + r() * 0.5);
+            far.push({ part: tFar, m: place(x, heightAt(x, z) - 0.15, z, r() * 6.28, sc, sc * (0.9 + r() * 0.3), sc) });
+          }
+        }
+        addBlocked(near, { cast: true, shadow: false });
+        addBlocked(far, { cast: false, shadow: false, near: false });
+      }
+
+      // --- people: small groups at the crests above the trees, a line along one side of the corridor, and from 80 % of
+      // the length a crowd behind the fences on both sides, eight deep at the finish. In blocks of 24 m that lift their
+      // arms as the skier passes ---
+      const crowdBlocks = [];
+      {
+        const kinds = ['crowd52a', 'crowd52b', 'crowd52c'].concat(W.has('crowd52d') ? ['crowd52d'] : []);
+        const down = kinds.map((k) => W.part(k)), up = kinds.map((k) => W.part(`${k}Up`));
+        const pick = () => (kinds.length > 3 && r() < 0.125 ? 3 : (r() * 3) | 0);
+        const coats = ['#2b2a2e', '#3a3328', '#24303f', '#3d2b26', '#4a4a48', '#2f3a2c', '#1d1d22', '#c9c2b2', '#8a1f1f', '#5b4a3a'].map(lin);
+        const legs = ['#1c1c20', '#2b2620', '#3a3a3e', '#202836', '#1c1c20', '#2b2620', '#a3241f', '#c23a2a', '#e6e1d6', '#2a4a7a'].map(lin);
+        const CB = 24;
+        const block = (xa, xb, side, rows, off) => {
+          const a = [], b = [];
+          for (let j = 0; j < rows.length; j++) {
+            for (let x = xa + r() * 0.5; x < xb; x += 0.65 + r() * 0.3) {
+              if (r() > rows[j]) continue;
+              const z = side * (halfW(x) + off + j * 0.6 + r() * 0.25);
+              const k = pick(), sc = 0.92 + r() * 0.16;
+              const m = place(x, heightAt(x, z) - 0.02, z, (side < 0 ? -Math.PI / 2 : Math.PI / 2) + (r() - 0.5) * 0.7, sc);
+              const paint = coats[(r() * coats.length) | 0], second = legs[(r() * legs.length) | 0];
+              a.push({ part: down[k], m, paint, second });
+              b.push({ part: up[k], m, paint, second });
+            }
+          }
+          if (!a.length) return;
+          const meshDown = add(merged(a).geometry, lambert(), { cast: true, shadow: false });
+          const meshUp = add(merged(b).geometry, lambert(), { cast: true, shadow: false });
+          meshUp.visible = false;
+          const meshFar = add(merged(a.filter((it, i) => i % 3 === 0)).geometry, lambert(), { cast: false, shadow: false });
+          meshFar.visible = false;
+          meshDown.visible = false;
+          crowdBlocks.push({ x: (xa + xb) / 2, down: meshDown, up: meshUp, far: meshFar, side, state: 'off' });
+        };
+        // at the crests above the trees: a few at the rope's place, behind the fence
+        for (const c of hill.crests || []) {
+          if (c.x > treeX) continue;
+          block(c.to + 2, c.to + 14, r() < 0.5 ? -1 : 1, [0.8, 0.5], 3.4);
+        }
+        // the corridor: one line along the left, a thinner one on the right
+        const dense = fx * 0.8;
+        for (let bx = treeX + 10; bx < dense; bx += CB) {
+          block(bx, bx + CB, -1, [0.75, 0.35], 1.4);
+          if (r() < 0.4) block(bx, bx + CB, 1, [0.5], 1.4);
+        }
+        // the last fifth: deep behind the fences, deepest at the finish
+        for (let bx = dense; bx < fx - 4; bx += CB) {
+          const k = (bx - dense) / (fx - dense);
+          const ROW = [1, 0.95, 0.9, 0.8, 0.7, 0.55, 0.45, 0.35].map((v, j) => (j < 3 + 5 * k ? v : 0));
+          for (const side of [-1, 1]) block(bx, Math.min(bx + CB, fx - 4), side, ROW, bx > fx - 300 ? 3.6 : 1.4);
+        }
+        // the finish area: along its ropes
+        for (const side of [-1, 1]) block(fx + 2, fx + 30, side, [1, 0.9, 0.8, 0.6, 0.4], 5);
+      }
+
+      // --- officials in dark coats, beside a few gates ---
+      {
+        const bodies = [];
+        const keeper = W.part('keeper52Pole'), keeper2 = W.part('keeper52'), head = W.part('keeperHead52');
+        const neck = W.meta.keeper52?.neck || [0, 1.5, 0];
+        course.gates.forEach((g, i) => {
+          if (i % 4 !== 2) return;
+          const side = g.mid >= 0 ? -1 : 1;
+          const z = side * (halfW(g.x) - 2.5);
+          const x = g.x + 3 + r() * 3, y = heightAt(x, z);
+          const yaw = Math.atan2(z, -4);
+          const coat = lin(['#1d1d22', '#2b2a2e', '#24303f'][i % 3]);
+          bodies.push({ part: r() < 0.5 ? keeper : keeper2, m: place(x, y, z, yaw), paint: coat, second: lin('#1c1c20') });
+          bodies.push({ part: head, m: place(x + neck[0], y + neck[1], z + neck[2], yaw) });
+        });
+        if (bodies.length) addBlocked(bodies, { cast: true, shadow: true });
+      }
+
+      const spray = makeSpray(group, owned, true);
+      const tracks = makeTracks(group, owned, heightAt, snowMap, bentHill(hill) ? hill : null);
+      if (bentHill(hill)) {
+        const emit0 = spray.emit;
+        spray.emit = (n, x, y, z, vx, vy, vz, ...rest) => {
+          const t = hill.theta(x), c = Math.cos(t), sn = Math.sin(t);
+          hill.warp(x, z, wv);
+          emit0(n, wv[0], y, wv[1], vx * c - vz * sn, vy, vx * sn + vz * c, ...rest);
+        };
+      }
+
+      // --- the start hut on the summit, and its wand ---
+      const start = {};
+      {
+        const y0 = hill.h(0, 0);
+        add(partGeometry(W.part('startHut52')), lambert(), { shadow: true, cast: true }).position.set(0, y0, 0);
+        const wand = add(partGeometry(W.part('startWand')), lambert(), { cast: true });
+        wand.position.set(0.05, y0 + 0.42, -0.375);
+        start.wand = wand;
+        start.y = y0;
+      }
+
+      // --- the finish: poles and the cloth, a boarded hut, the timekeepers at their table, ropes ---
+      const finish = {};
+      {
+        const y = heightAt(fx, 0);
+        add(partGeometry(W.part('finishBanner52')), lambert(), { cast: true, shadow: true }).position.set(fx, y, 0);
+        const cloth = add(partGeometry(W.part('finishCloth52')), lambert({ map: bannerTexture(true), side: 2 }), { cast: true });
+        cloth.position.set(fx, y, 0);
+        const hut = shapes()
+          .box([-2, 0, -1.6], [2, 2.3, 1.6], lin('#6e4c2e'), 1)
+          .box([-2.2, 2.3, -1.8], [2.2, 2.5, 1.8], lin('#4f3620'), 1)
+          .box([-2.25, 2.5, -1.5], [2.25, 2.65, 1.5], lin('#f2f5f8'), 1)
+          .box([2.0, 0.9, -0.6], [2.03, 1.6, 0.6], lin('#2a2420'), 1)
+          .part('hut52');
+        const hx = fx + 14, hz = 13;
+        add(partGeometry(hut), lambert(), { cast: true, shadow: true }).position.set(hx, heightAt(hx, hz) - 0.1, hz);
+        const tx = fx + 4, tz = -9;
+        const table = add(partGeometry(W.part('timerTable52'), lin('#2b2a2e'), lin('#c9c2b2')), lambert(), { cast: true, shadow: true });
+        table.position.set(tx, heightAt(tx, tz), tz);
+        table.rotation.y = -Math.PI / 2; // the timekeepers face the course
+        const rope = W.part('rope52'), items = [];
+        for (const side of [-1, 1]) for (let x = fx - 4; x < fx + 40; x += 4) items.push({ part: rope, m: sheared(x, heightAt(x, side * 7), side * 7, x + 4, heightAt(x + 4, side * 7), side * 7, 2) });
+        add(merged(items).geometry, lambert(), { cast: true, shadow: true });
+        finish.board = [fx + 30, heightAt(fx + 30, 10) + 3, 10];
+      }
+      function sheared(xa, ya, za, xb, yb, zb, partLen) {
+        const m = new Matrix4();
+        m.makeBasis(new Vector3((xb - xa) / partLen, (yb - ya) / partLen, (zb - za) / partLen), new Vector3(0, 1, 0), new Vector3(0, 0, 1));
+        m.setPosition(xa, ya, za);
+        return m;
+      }
+
+      // --- far off: the frozen lake below the finish and the dark forested hills beyond it (in the world's frame) ---
+      {
+        const end = W.bend(hill, fx + 120, 0, [0, 0]);
+        const th = bentHill(hill) ? hill.theta(fx) : 0;
+        const ly = hill.h(fx, 0) - 14;
+        const lake = shapes();
+        const L = 2600, Wl = 2200;
+        lake.sheet([0, 0, Wl], [L, 0, Wl], [L, 0, -Wl], [0, 0, -Wl], lin('#dfe6ec'), 1);
+        const lm = add(partGeometry(lake.part('lake')), lambert(), { shadow: false });
+        lm.position.set(end[0] + Math.cos(th) * 60, ly, end[1] + Math.sin(th) * 60);
+        lm.rotation.y = -th;
+        lm.userData.noBend = true;
+        const hills = shapes();
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14 - 0.5) * 2.2, dist = 2200 + r() * 900;
+          const cx = Math.cos(a) * dist, cz = Math.sin(a) * dist;
+          const rad = 500 + r() * 500, hh = 90 + r() * 140;
+          hills.tube(-20, hh * 0.6, rad, rad * 0.55, lin('#33413a'), 1, cx, cz, 10).tube(hh * 0.6, hh, rad * 0.55, rad * 0.12, lin('#2f3d36'), 1, cx, cz, 10);
+        }
+        const hm = add(partGeometry(hills.part('hills')), lambert(), {});
+        hm.position.set(end[0], ly - 5, end[1]);
+        hm.rotation.y = -th;
+        hm.userData.noBend = true;
+      }
+
+      const slope = {
+        course,
+        group,
+        gates,
+        start,
+        finish,
+        heightAt,
+        spray,
+        tracks,
+        blocks,
+        fences: fenceAt,
+        update(dt, skier) {
+          gates.update(dt, skier);
+          spray.update(dt);
+          clock.value += dt;
+          const sx = skier ? skier.x : slope.viewX ?? fx;
+          // only what is within sight: 520 m ahead (the fog takes the rest), 80 m behind; small things nearer
+          for (const b of blocks) {
+            const ahead = b.x - sx;
+            const on = ahead < 520 && ahead > -80, onNear = ahead < 260 && ahead > -60;
+            if (b.on !== on) {
+              b.on = on;
+              for (const m of b.meshes) m.visible = on;
+            }
+            if (b.onNear !== onNear) {
+              b.onNear = onNear;
+              for (const m of b.near) m.visible = onNear;
+            }
+          }
+          for (const c of crowdBlocks) {
+            const ahead = c.x - sx;
+            const state = skier && ahead < 20 && ahead > -26 ? 'up' : ahead > 140 && ahead < 520 ? 'far' : ahead >= -80 && ahead <= 140 ? 'down' : 'off';
+            if (state !== c.state) {
+              c.state = state;
+              c.up.visible = state === 'up';
+              c.down.visible = state === 'down';
+              c.far.visible = state === 'far';
+            }
+          }
+        },
+        crowd: crowdBlocks,
+        keepers: [],
+        // thinner air than the slalom's: from the summit the lake and the forest far below must show (6)
+        fog: 0.00032,
+        // 13:00 in February at 60° north: the sun 17° up, from the side and a little ahead; crisp and cold, long blue
+        // shadows, a pale clear sky (6, Light)
+        light: { dir: [0.32, 0.3, -0.9], sunColor: '#fff0dc', sunInt: 5.8, hemiSky: '#9fb9e0', hemiGround: '#cfd8e6', hemiInt: 1.25, top: '#6f9bd2', mid: '#a9c4e4', horizon: '#e6edf3', fog: '#dde5ec', bg: '#dde5ec' },
+        setScore() {},
+        dispose() {
+          for (const o of owned) o.dispose?.();
+          gates.dispose();
+          group.removeFromParent();
+        },
+      };
+      if (bentHill(hill)) {
+        for (const o of group.children) {
+          if (o.userData.bent || o.userData.noBend) continue;
+          const placed = o.position.lengthSq() > 0 || o.rotation.x || o.rotation.y || o.rotation.z || o.isGroup || o.children.length;
+          if (placed) warpRigid(o, hill);
+          else if (o.geometry && !o.isPoints && o.geometry.attributes.position) {
+            if (o.frustumCulled === false && o.geometry.drawRange.count === 0) continue;
+            warpGeometry(o.geometry, hill);
+          }
+          o.userData.bent = true;
+        }
+      }
+      slope.update(0, null);
+      return slope;
+    }
+
     // ---------- the gates ----------
     function buildGates(course, era, add) {
       const old = era < 1960;
@@ -1268,10 +1798,25 @@
       const items = [];
       const units = []; // each pole (slalom) or half-gate (giant slalom) that can be knocked
       const unitParts = [];
-      const colourOf = (i) => (old ? [GATE.red, GATE.blue, GATE.yellow][i % 3] : i % 2 ? GATE.blue : GATE.red);
+      const dh = disc === 'dh';
+      // the downhill: each gate red or blue in turn (DOWNHILL.md 4.2)
+      const colourOf = (i) => (dh ? (i % 2 ? GATE.blue : GATE.red) : old ? [GATE.red, GATE.blue, GATE.yellow][i % 3] : i % 2 ? GATE.blue : GATE.red);
       const pole52 = old ? (W.has('flagCloth52') ? W.part('flagPole52') : standIn('flagPole52')) : null;
       course.gates.forEach((g, i) => {
         const paint = colourOf(i);
+        if (g.kind === 'control') {
+          // a control gate: two flags, each a banner between two rigid poles 1 m apart, outside the gap g.z .. g.z + width
+          for (const [k, zc] of [[0, g.z - 0.5], [1, g.z + g.width + 0.5]]) {
+            const y = hill.h(g.x, zc);
+            const unit = { gate: i, kind: k ? 'out' : 'turn', x: g.x, y, z: zc, first: items.length, n: 0, tilt: 0, vel: 0, ax: 0, az: 0, side: k ? 1 : -1 };
+            items.push({ part: W.part('dhPole52'), m: place(g.x, hill.h(g.x, zc - 0.5), zc - 0.5), paint: lin('#6b4a2c') });
+            items.push({ part: W.part('dhPole52'), m: place(g.x, hill.h(g.x, zc + 0.5), zc + 0.5), paint: lin('#6b4a2c') });
+            items.push({ part: W.part('dhBanner52'), m: place(g.x, y, zc), paint, uv: true });
+            unit.n = items.length - unit.first;
+            units.push(unit);
+          }
+          return;
+        }
         const halves = [
           { kind: 'turn', z: g.z, away: -g.side },
           { kind: 'out', z: g.z + g.side * g.width, away: g.side },
@@ -1308,7 +1853,7 @@
       let meshB = null, b = null;
       if (cloth.length) {
         b = merged(cloth, true);
-        meshB = add(b.geometry, glowing(old ? waving(lambert({ map: plainTexture(), side: 2 })) : lambert({ map: clothTexture(), side: 2 }), 0.5), { cast: true, warp: true });
+        meshB = add(b.geometry, glowing(old ? waving(lambert({ map: plainTexture(), side: 2 }), dh) : lambert({ map: clothTexture(), side: 2 }), 0.5), { cast: true, warp: true });
       }
       // where each unit's corners are, and where they stand when upright
       let ia = 0, ib = 0;
@@ -1339,7 +1884,7 @@
       const SL = disc === 'sl' && !old;
       // a small marker over the next gate's turning pole and a smaller one over the gate after: a point hanging in
       // the air in the gate's colour, so the eye finds the gate without the gate itself being made bigger or brighter
-      const markTop = old ? 3.2 : disc === 'sl' ? 2.6 : 3.0;
+      const markTop = dh ? 3.3 : old ? 3.2 : disc === 'sl' ? 2.6 : 3.0;
       const marks = [2.4, 1.5].map((size, k) => {
         const geo = partGeometry(shapes().tube(0, 0.3, 0, 0.13, WHITE, 1, 0, 0, 4).tube(0.3, 0.34, 0.13, 0, WHITE, 1, 0, 0, 4).part('gateMark'));
         const m = add(geo, lambert({ transparent: true, opacity: k ? 0.25 : 0.42, depthWrite: false }), {});
@@ -1360,8 +1905,12 @@
             const c = colourOf(next + k);
             m.material.color.setRGB(c[0], c[1], c[2]);
             m.material.emissive.setRGB(c[0] * 0.7, c[1] * 0.7, c[2] * 0.7);
-            // floating: a slow rise and fall, a slow turn
-            m.position.set(u.x, u.y + markTop + 0.18 * Math.sin(markT * 1.8 + k * 1.7), u.z);
+            // floating: a slow rise and fall, a slow turn; over the middle of a control gate
+            const g = dh ? course.gates[next + k] : null;
+            if (g) {
+              W.bend(hill, g.x, g.mid, wv);
+              m.position.set(wv[0], hill.h(g.x, g.mid) + markTop + 0.18 * Math.sin(markT * 1.8 + k * 1.7), wv[1]);
+            } else m.position.set(u.x, u.y + markTop + 0.18 * Math.sin(markT * 1.8 + k * 1.7), u.z);
             m.rotation.y = markT * 0.7;
           });
         },
@@ -1442,13 +1991,16 @@
       return mat;
     }
 
-    function waving(mat) {
+    /** `held`: the cloth is held at both edges (the downhill's banners), so it waves most in its middle. */
+    function waving(mat, held = false) {
+      // (its own program: the shader text differs from the flags' that wave from the pole)
+      if (held) mat.customProgramCacheKey = () => 'vgp-wave-held';
       mat.onBeforeCompile = (sh) => {
         sh.uniforms.uTime = clock;
         sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform float uTime;' + String.fromCharCode(10) + 'void main() {').replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
-          float wu = uv.x;
+          float wu = ${held ? 'sin(uv.x * 3.14159) * 0.55' : 'uv.x'};
           float wph = uTime * 7.0 + wu * 4.0 + position.x * 0.37 + position.z * 0.53;
           transformed.x += sin(wph) * 0.07 * wu;
           transformed.y += sin(wph * 1.3 + 1.0) * 0.03 * wu;`,
@@ -1570,13 +2122,14 @@
       scene.add(slope.group);
       current = slope;
       W.active = true;
-      W.setFog();
+      W.setFog(slope.fog);
       setLight(slope.light);
       camera.near = 0.1;
       camera.updateProjectionMatrix();
       vgp.ui()?.classList.add('vgp-alp');
     };
-    W.setFog = (density = 0.0009) => {
+    W.setFog = (density) => {
+      if (density == null) density = 0.0009;
       if (scene.fog && 'density' in scene.fog) scene.fog.density = density;
     };
     /** Another slope in place of the one up (a new course while the alpine world stays). */
@@ -1584,6 +2137,7 @@
       if (!current) return;
       if (slope.group.parent !== scene) scene.add(slope.group);
       current = slope;
+      W.setFog(slope.fog);
       setLight(slope.light);
     };
     // the game's own light, kept on the way in and given back on the way out

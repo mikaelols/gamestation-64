@@ -89,6 +89,10 @@
     run52: { hipH: 0.87, back: -0.04, pitch: 12, chest: 14, hand: [0.22, -0.08, 0.56], pole: [-1, -0.5, 0.3] },
     tuck52: { hipH: 0.74, back: -0.08, pitch: 30, chest: 30, hand: [0.4, 0.0, 0.3], pole: [-1, -0.12, 0.1] },
     air52: { hipH: 0.8, back: -0.06, pitch: 16, chest: 10, hand: [0.12, 0.3, 0.78], pole: [-0.5, -0.35, 0.8] },
+    // the downhill's crouch of 1952 (DOWNHILL.md 5.2 and 9): bent at the waist, knees pressed together, the fists low in
+    // front of the knees and the poles trailing back and down; and the same with the arms out for balance
+    crouch52: { hipH: 0.74, back: -0.17, pitch: 40, chest: 32, hand: [0.5, -0.22, 0.14], pole: [-1, -0.3, 0.08] },
+    crouch52wide: { hipH: 0.74, back: -0.17, pitch: 40, chest: 32, hand: [0.18, 0.34, 0.72], pole: [-1, -0.45, 0.35] },
   };
   const KEYS = ['hipH', 'back', 'pitch', 'chest'];
   function blendPose(out, a, b, k) {
@@ -190,7 +194,8 @@
     let twist = 0, hopT = 0, peakLean = 0, lastPhi = 0, airK = 0, balS = 0, outK = 0;
     const HOP = 0.3;
     const slope = [0, 0];
-    const tmp = {};
+    const tmp = {}, tmp2 = {};
+    let wideK = 0;
 
     /**
      * Put the figure where the simulation says. info: { phase: 'gate' | 'run' | 'finished' | 'out', ground (the
@@ -213,7 +218,13 @@
       else if (s.stumbleT > 0) target = POSES.stumble;
       else if (info.phase === 'finished' || (info.phase === 'out' && s.speed < 6)) target = POSES.finish;
       else if (s.pivot) target = POSES.pivot;
-      else if (old) target = blendPose(tmp, POSES.run52, POSES.tuck52, Math.max(0, Math.min(1, s.stance || 0)));
+      else if (old && disc === 'dh') {
+        // the downhill: the crouch, the arms out when the balance is near the zone's edge or the snow is rough
+        const wide = Math.max(0, Math.min(1, Math.abs(s.bal || 0) / (s.balZ || 1) - 0.4)) + Math.min(1, (s.rough || 0) * 0.6);
+        wideK += (Math.min(1, wide) - wideK) * Math.min(1, dt * 6);
+        const crouchPose = wideK > 0.02 ? blendPose(tmp2, POSES.crouch52, POSES.crouch52wide, wideK) : POSES.crouch52;
+        target = blendPose(tmp, POSES.run52, crouchPose, Math.max(0, Math.min(1, s.stance || 0)));
+      } else if (old) target = blendPose(tmp, POSES.run52, POSES.tuck52, Math.max(0, Math.min(1, s.stance || 0)));
       else target = blendPose(tmp, POSES.run, POSES.tuck, Math.max(0, Math.min(1, s.stance || 0)));
       // 1952: the arms go out the moment he leaves the snow, and come back a moment after he lands
       airK += ((old && s.air && !s.fallen ? 1 : 0) - airK) * Math.min(1, dt * (s.air ? 18 : 5));

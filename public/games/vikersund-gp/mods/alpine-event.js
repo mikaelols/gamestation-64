@@ -46,6 +46,32 @@
   const K_DIFF = { easy: 0.06, normal: 0, hard: -0.04 };
   const SECOND = 30; // the best 30 of the first run start the second, in reverse order
 
+  // The downhill of 1952 (vikersund-gp/DOWNHILL.md, section 7): the one event whose names are real. The 18 racers of 16
+  // February 1952 with their bibs and real times (s); `out` is how the three who went out went, with an invented time
+  // for when they finish (the only invented figures). Oreiller's bib is not known: a dash, and he starts between 24 and 25.
+  const DH_FIELD = [
+    { bib: 5, name: 'Zeno Colò', nation: 'ITA', time: 150.8 },
+    { bib: 8, name: 'Othmar Schneider', nation: 'AUT', time: 152.0 },
+    { bib: 12, name: 'Christian Pravda', nation: 'AUT', time: 152.4 },
+    { bib: 6, name: 'Fred Rubi', nation: 'SUI', time: 152.5 },
+    { bib: 41, name: 'Bill Beck', nation: 'USA', time: 153.3 },
+    { bib: 16, name: 'Stein Eriksen', nation: 'NOR', time: 153.8 },
+    { bib: 3, name: 'Gunnar Hjeltnes', nation: 'NOR', time: 155.9 },
+    { bib: 1, name: 'Carlo Gartner', nation: 'ITA', time: 156.5 },
+    { bib: 25, name: 'Georges Schneider', nation: 'SUI', time: 157.0 },
+    { bib: 10, name: 'Gottlieb Perren', nation: 'SUI', time: 157.1 },
+    { bib: 2, name: 'James Couttet', nation: 'FRA', time: 158.7 },
+    { bib: 24, name: 'Jack Reddish', nation: 'USA', time: 161.5 },
+    { bib: null, order: 24.5, name: 'Henri Oreiller', nation: 'FRA', time: 161.5 },
+    { bib: 37, name: 'Johnny Lunde', nation: 'NOR', time: 163.6 },
+    { bib: 23, name: 'Chiharu Igaya', nation: 'JPN', time: 165.0 },
+    { bib: 14, name: 'Stig Sollander', nation: 'SWE', time: 159.5, out: 'dsq' },
+    { bib: 4, name: 'Egon Schöpf', nation: 'AUT', time: 155.5, out: 'dnf' },
+    { bib: 86, name: 'Antonios Miliordos', nation: 'GRE', time: 205.0, out: 'dsq' },
+  ];
+  const DH_BIB = 17; // the player: a 19th starter, with a bib free in this field
+  const DH_DIFF = { easy: 1.035, normal: 1, hard: 0.985 };
+
   const TX = {
     run: [{ en: 'First run', nb: '1. omgang' }, { en: 'Second run', nb: '2. omgang' }],
     toStart: { en: 'To the start', nb: 'Til start' },
@@ -105,6 +131,7 @@
     async function start(state) {
       const ev = state.ev;
       const era = state.era;
+      if (ev.disc === 'dh') return startDH(state);
       const strong = new Set(Object.entries(STRENGTH).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([c]) => c));
       const field = [];
       for (const n of vgp.nations.list) {
@@ -135,6 +162,38 @@
       before();
     }
 
+    /** The downhill: the real field, started by bib, the player as bib 17 (DOWNHILL.md 7.1 and 7.2). */
+    async function startDH(state) {
+      const ev = state.ev, era = state.era;
+      const k = DH_DIFF[game.settings?.difficulty] || 1;
+      const field = DH_FIELD.map((r) => ({ ...r, real: true, res: [null, null] }));
+      // two or three go out every time: the three who did, each with probability 0.7; if fewer than two, others drawn,
+      // the slower more likely, until two have; never more than three
+      for (const a of field) a.goes = !!a.out && Math.random() < 0.7;
+      let outs = field.filter((a) => a.goes).length;
+      while (outs < 2) {
+        const pool = field.filter((a) => !a.goes);
+        const w = pool.map((a) => Math.max(0.2, a.time - 148));
+        let x = Math.random() * w.reduce((s2, v) => s2 + v, 0), pick = pool[pool.length - 1];
+        for (let i = 0; i < pool.length; i++) if ((x -= w[i]) <= 0) (pick = pool[i]), (i = pool.length);
+        pick.goes = true;
+        pick.out = pick.out || (Math.random() < 0.6 ? 'dnf' : 'dsq');
+        outs++;
+      }
+      for (const a of field) a.pre = a.goes ? { out: a.out } : { t: hund(a.time * (1 + 0.004 * gauss()) * k) };
+      const me = { name: t(kit().T.you), nation: state.nation, me: true, bib: DH_BIB, res: [null, null] };
+      field.push(me);
+      for (const a of field) a.bibText = a.bib == null ? '–' : String(a.bib);
+      const order = [...field].sort((a, b) => (a.bib ?? a.order) - (b.bib ?? b.order));
+      E = { state, ev, era, field, me, run: 0, order, dh: true };
+      const mineE = E;
+      await vgp.alpine.show({ venue: ev.venue, disc: ev.disc, run: 1, era, title: t(ev.name) });
+      if (E !== mineE) return;
+      if (state.inRun) await opening();
+      if (E !== mineE) return;
+      before();
+    }
+
     function shuffle(list) {
       for (let i = list.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -146,6 +205,7 @@
     /** An opponent's time on run `r` (0 or 1), or null: he did not finish. */
     function simulate(a, r) {
       const ev = E.ev;
+      if (E.dh) return a.pre;
       const ref = vgp.alpine.reference({ venue: ev.venue, disc: ev.disc, run: r + 1, kit: ev.kit });
       const k = (K[ev.disc] || 1.1) + (K_DIFF[game.settings?.difficulty] || 0);
       const outP = (ev.disc === 'sl' ? 0.14 : 0.08) * Math.max(0.2, 1.4 - a.skill);
@@ -173,11 +233,13 @@
     const cell = (res) => (!res ? '' : res.t != null ? fmt(res.t) : t(res.out === 'dsq' ? TX.dsq : TX.dnf));
     function board(list, { cutAfter, cutText, faded = () => false } = {}) {
       const k = kit();
-      const rows = list.map((a) => ({ place: a.place ?? '–', nation: a.nation, name: a.name, me: !!a.me, faded: faded(a), cells: oneRun() || (E.run === 0 && !a.res[1] && E.stage !== 'final') ? [cell(a.res[0])] : [cell(a.res[0]), cell(a.res[1]), total(a) != null ? fmt(total(a)) : ''] }));
+      const rows = list.map((a) => ({ place: a.place ?? '–', nation: a.nation, name: nameOf(a), me: !!a.me, faded: faded(a), cells: oneRun() || (E.run === 0 && !a.res[1] && E.stage !== 'final') ? [cell(a.res[0])] : [cell(a.res[0]), cell(a.res[1]), total(a) != null ? fmt(total(a)) : ''] }));
       const heads = rows[0]?.cells.length === 1 ? [t(TX.time)] : [t(TX.r1), t(TX.r2), t(TX.combined)];
       return k.table(heads, rows, E.era, cutAfter, cutText);
     }
-    const title = () => `${t(E.ev.name)} · ${t(oneRun() ? TX.oneRun : TX.run[E.run])}`;
+    /** the board's name: in the downhill the bib before it (7.2) */
+    const nameOf = (a) => (E?.dh ? `${a.bibText}  ${a.name}` : a.name);
+    const title = () => (E.dh ? t(E.ev.name) : `${t(E.ev.name)} · ${t(oneRun() ? TX.oneRun : TX.run[E.run])}`);
     const sub = () => `${E.state.games.city} ${E.era} · ${venueName()}`;
 
     /** The board before the player's run: who has skied, and the time to beat. */
@@ -244,7 +306,7 @@
         nation: E.state.nation,
         name: E.me.name,
         paint: game.settings?.suitColor || '#c8102e',
-        title: `${t(E.ev.name)} · ${t(oneRun() ? TX.oneRun : TX.run[r])}`,
+        title: E.dh ? t(E.ev.name) : `${t(E.ev.name)} · ${t(oneRun() ? TX.oneRun : TX.run[r])}`,
         note: E.beat || '',
       });
       if (E !== mine) return;
@@ -290,9 +352,9 @@
           const a = pending[i];
           a.res[r] = simulate(a, r);
           const v = value(a);
-          return { ref: a, nation: a.nation, name: a.name, result: v < Infinity ? fmt(v) : t(a.res[r].out === 'dsq' ? TX.dsq : TX.dnf) };
+          return { ref: a, nation: a.nation, name: nameOf(a), result: v < Infinity ? fmt(v) : t(a.res[r].out === 'dsq' ? TX.dsq : TX.dnf) };
         },
-        rows: () => standing().map((a) => ({ ref: a, place: a.place ?? '–', nation: a.nation, name: a.name, me: !!a.me, faded: value(a) === Infinity, cells: cells(a) })),
+        rows: () => standing().map((a) => ({ ref: a, place: a.place ?? '–', nation: a.nation, name: nameOf(a), me: !!a.me, faded: value(a) === Infinity, cells: cells(a) })),
         status(left) {
           standing();
           if (value(me) === Infinity) return { text: t(TX[E.lastWhy] || TX.dnf), cls: 'bad' };
@@ -366,6 +428,7 @@
       const podium = both.filter((a) => a.place <= 3).slice(0, 3).map((a) => ({ name: a.name, nation: a.nation, player: !!a.me }));
       const myTotal = total(me);
       const ev = E.ev;
+      const wasDH = E.dh;
       const headline = meOut ? `${t(TX[E.lastWhy] || TX.dnf)} · ${k.t(k.T.unplaced)}` : null;
       const b = board([...both, ...firstOnly, ...outs], { cutAfter: both.length, cutText: '', faded: (a) => total(a) == null });
       E = null;
@@ -374,7 +437,8 @@
       const a = vgp.achievements;
       if (!meOut && me.place === 1) {
         // (the double is Lillehammer's: its achievement says so)
-        a?.award('alpine-gold');
+        // (alpine-gold says the slalom or the giant slalom; the downhill has a prize of its own)
+        a?.award(wasDH ? 'downhill-gold' : 'alpine-gold');
         const medals = vgp.store.get('olympics.v1', { medals: {} }).medals || {};
         const games = vgp.olympics.games.find((g) => g.events.includes(ev));
         const alp = (games?.events || []).filter((e) => e.sport === 'alpine');
@@ -445,11 +509,32 @@
         return [w[0], y(x, z) + up, w[1]];
       };
       const cut = (s) => d.cut({ ...s, ground: null, clear: 0 });
+      if (E.dh) {
+        // the downhill (DOWNHILL.md 5.2): the start on the summit with the lake below, the plunge into the forest from the
+        // bank, the finish from the lake side
+        const cr = h.crests?.[2] || { x: fx * 0.47, to: fx * 0.47 };
+        const hw = (x) => h.widthAt(x) / 2;
+        cut({ from: P(-14, 4.5, 9), to: P(-6, 3.6, 6), look: P(420, -40), lookTo: P(520, -60), fov: 48, fovTo: 42, seconds: 5.5 });
+        await wait(5);
+        if (!over) {
+          titleEl.classList.add('mb-hidden');
+          bottom.classList.remove('mb-hidden');
+          lineText.textContent = `${venueName()} · ${t(TX.drop, Math.round(h.drop), course.gates.length)}`;
+          cut({ from: P(cr.to + 32, 4, hw(cr.to + 32) + 8), to: P(cr.to + 26, 3.4, hw(cr.to + 26) + 7), look: P(cr.x - 30, 1), lookTo: P(cr.x - 10, 1), fov: 46, seconds: 4.5 });
+          await wait(4);
+        }
+        if (!over) {
+          lineFlag.replaceChildren(vgp.nations.flag(E.state.nation, E.era, 64));
+          lineText.textContent = `${t(E.ev.name)} · ${t(TX.youFor, vgp.nations.name(E.state.nation, E.era))}`;
+          cut({ from: P(fx + 80, 6, -22), to: P(fx + 70, 5, -18), look: P(fx - 150, 4), fov: 44, fovTo: 40, seconds: 4.5 });
+          await wait(4);
+        }
+      }
       // 1. the whole piste, from beyond the finish
-      cut({ from: P(fx + 60, 30, -30), to: P(fx + 30, 14, -12), look: P(fx * 0.5, 6), lookTo: P(fx * 0.6, 4), fov: 50, fovTo: 44, seconds: 5.5 });
-      await wait(5);
+      if (!E.dh) cut({ from: P(fx + 60, 30, -30), to: P(fx + 30, 14, -12), look: P(fx * 0.5, 6), lookTo: P(fx * 0.6, 4), fov: 50, fovTo: 44, seconds: 5.5 });
+      if (!E.dh) await wait(5);
       // 2. the start house, from below
-      if (!over) {
+      if (!over && !E.dh) {
         titleEl.classList.add('mb-hidden');
         bottom.classList.remove('mb-hidden');
         lineText.textContent = `${venueName()} · ${t(TX.drop, Math.round(h.drop), course.gates.length)}`;
@@ -457,7 +542,7 @@
         await wait(4);
       }
       // 3. the first gates, from the start
-      if (!over) {
+      if (!over && !E.dh) {
         const g = course.gates[2] || course.gates[0];
         lineFlag.replaceChildren(vgp.nations.flag(E.state.nation, E.era, 64));
         lineText.textContent = `${t(E.ev.name)} · ${t(TX.youFor, vgp.nations.name(E.state.nation, E.era))}`;

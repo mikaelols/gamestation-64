@@ -13,7 +13,7 @@
 //   vgp.alpine.reloadModels()                        read the model files again and rebuild what is on screen
 //
 // For testing: ?alpine=gs or ?alpine=sl (add &kit=sl2020, &run=2, &venue=rodkleiva or norefjell for 1952) goes straight
-// into a single run, at Hafjell unless &venue says otherwise; &auto=1
+// into a single run, at Hafjell unless &venue says otherwise; ?alpine=dh is the downhill at Norefjell (1952); &auto=1
 // lets the scripted driver ski it. `vgp.alpine.current` is the run on screen; `vgp.alpine.testNoHiddenPause = true` keeps a
 // hidden tab from pausing (for a preview pane that is not on screen); `vgp.alpine.testAuto = true` lets the driver ski
 // every run, also in the Olympic event.
@@ -67,6 +67,13 @@
     skip: { en: 'Space or tap to skip', nb: 'Mellomrom eller trykk for å hoppe over' },
     filmOn: { en: 'Old film look: on', nb: 'Gammel film: på' },
     filmOff: { en: 'Old film look: off', nb: 'Gammel film: av' },
+    // the downhill (vikersund-gp/DOWNHILL.md, 3.2 and 7.3)
+    dh: { en: 'Downhill', nb: 'Utfor' },
+    crouch: { en: 'Crouch', nb: 'Hockey' },
+    prejump: { en: 'Pre-jump', nb: 'Forhopp' },
+    deep: { en: 'Deep snow', nb: 'Løssnø' },
+    keysDH: { en: 'Hold A D or ← → to turn · W S or ↑ ↓ weight · Shift crouch · Space brake · Let go of the crouch just before a crest', nb: 'Hold A D eller ← → for å svinge · W S eller ↑ ↓ vekt · Shift hockey · Mellomrom brems · Slipp hockeyen rett før en kul' },
+    touchHelpDH: { en: 'Left thumb: sideways for edge, up and down for weight · upper: pivot · lower: crouch · Let go of the crouch just before a crest', nb: 'Venstre tommel: til siden for kant, opp og ned for vekt · øverst: skrens · nederst: hockey · Slipp hockeyen rett før en kul' },
   };
   const t = (k) => vgp.t(TXT[k]);
 
@@ -324,8 +331,10 @@
           const v = p.air || r.phase === 'gate' ? 0 : p.speed;
           const skid = Math.min(1, Math.abs(Math.sin(p.delta || 0)) * 4) * Math.min(1, v / 6);
           const edge = Math.min(1, Math.abs(p.phi) / 50);
-          set(loops.wind.g.gain, Math.min(0.5, (v / 25) ** 2 * 0.45));
-          set(loops.wind.b.frequency, 300 + v * 30);
+          // the downhill: the wind roars louder in the crouch (5.2)
+          const roar = r.dh ? 1 + 0.35 * Math.max(0, Math.min(1, p.stance || 0)) : 1;
+          set(loops.wind.g.gain, Math.min(0.6, (v / 25) ** 2 * 0.45 * roar));
+          set(loops.wind.b.frequency, 300 + v * 30 * (r.dh ? 0.85 + 0.15 * roar : 1));
           set(loops.hiss.g.gain, p.fallen ? 0 : Math.min(0.35, (v / 20) * (0.12 + 0.25 * edge * Math.min(2, p.load || 1)) * (1 - skid * 0.6)));
           set(loops.hiss.b.frequency, 2200 + 1600 * edge + 400 * Math.min(2, p.load || 1));
           set(loops.scrape.g.gain, Math.min(0.55, skid * 0.55 + (p.fallen ? Math.min(0.4, v / 20) : 0)));
@@ -337,7 +346,8 @@
             set(loops.crowd.g.gain, (0.1 + 0.17 * near + 0.12 * Math.max(0, 1 - toFinish / 60)) * (r.phase === 'finished' ? 1.3 : 1), 0.3);
             set(loops.crowd.b.frequency, 500 + 500 * near, 0.3);
             const chatter = 0.55 + 0.45 * Math.sin(ctx.currentTime * 47) * Math.sin(ctx.currentTime * 13.3);
-            set(loops.rattle.g.gain, p.fallen || p.air ? 0 : Math.min(0.42, (v / 12) * (0.25 + skid * 0.75) * chatter), 0.03);
+            const rough = r.dh ? 0.35 * (p.rough || 0) + 0.15 * Math.max(0, Math.min(1, p.stance || 0)) : 0;
+            set(loops.rattle.g.gain, p.fallen || p.air ? 0 : Math.min(0.5, (v / (r.dh ? 25 : 12)) * (0.25 + skid * 0.75 + rough) * chatter), 0.03);
             set(loops.rattle.b.frequency, 220 + v * 9, 0.1);
             if (dt > 0 && v > 3 && r.phase === 'run') {
               r.shoutT = (r.shoutT ?? 0.8) - dt;
@@ -433,6 +443,11 @@
           blip(90, 0.4, 0.6, 'sine');
           burst(400, 0.6, 0.5, 0.6);
         },
+        /** the downhill: skis coming down off a crest, k 0..1 how hard */
+        land(k) {
+          blip(70 + 30 * k, 0.25, 0.25 + 0.4 * k, 'sine');
+          burst(500, 0.8, 0.22, 0.25 + 0.4 * k);
+        },
       };
     }
     // the browser lets sound start only after a key or a touch
@@ -449,8 +464,8 @@
       const gate = el('div', 'vgp-alp-gate', '');
       const split = el('div', 'vgp-alp-split', '');
       const msg = el('div', 'vgp-alp-msg', '');
-      const help = el('div', 'vgp-alp-help', [el('b', 'kb-only', t(r.tenths ? 'ready52' : 'ready')), el('b', 'touch-only', t(r.tenths ? 'readyTouch52' : 'readyTouch')), el('span', 'kb-only', t('keys')), el('span', 'touch-only', t('touchHelp'))]);
-      const title = el('div', 'vgp-alp-title', [el('span', 'vgp-alp-bib', `${r.o.bib ?? ''}`), el('span', '', `${r.o.nation || ''}  ${t(r.course.disc)} · ${t(r.course.run === 2 ? 'run2' : 'run1')}`), r.o.note ? el('span', 'vgp-alp-beat', r.o.note) : null]);
+      const help = el('div', 'vgp-alp-help', [el('b', 'kb-only', t(r.tenths ? 'ready52' : 'ready')), el('b', 'touch-only', t(r.tenths ? 'readyTouch52' : 'readyTouch')), el('span', 'kb-only', t(r.dh ? 'keysDH' : 'keys')), el('span', 'touch-only', t(r.dh ? 'touchHelpDH' : 'touchHelp'))]);
+      const title = el('div', 'vgp-alp-title', [el('span', 'vgp-alp-bib', `${r.o.bib ?? ''}`), el('span', '', `${r.o.nation || ''}  ${t(r.course.disc)}${r.dh ? '' : ` · ${t(r.course.run === 2 ? 'run2' : 'run1')}`}`), r.o.note ? el('span', 'vgp-alp-beat', r.o.note) : null]);
       const bar = el('i');
       const edge = el('div', 'vgp-alp-edge', [bar]);
       const lens = el('div', 'vgp-alp-lens');
@@ -465,7 +480,7 @@
       const thumb = el('div', 'vgp-alp-thumb');
       zone.append(thumb);
       const bUp = el('button', 'vgp-alp-tb up', t('start'), { type: 'button' });
-      const bDown = el('button', 'vgp-alp-tb down', t('tuck'), { type: 'button' });
+      const bDown = el('button', 'vgp-alp-tb down', t(r.dh ? 'crouch' : 'tuck'), { type: 'button' });
       const bPause = el('button', 'vgp-alp-tp', '❚❚', { type: 'button', 'aria-label': t('pause'), onclick: () => !r.panel && togglePause() });
       // 1952: the spectator's view, beside pause
       const bView = r.tenths ? el('button', 'vgp-alp-tp view', '◎', { type: 'button', 'aria-label': t('view'), title: `${t('view')} (C)`, onclick: () => !r.panel && !r.paused && toggleView(r) }) : null;
@@ -532,19 +547,23 @@
       return { node, time, speed, gate, split, msg, help, bar, edge, lens, bUp, bal, balMark, balZone, danger };
     }
 
+    // the disciplines: slalom, giant slalom and (Oslo 1952) the downhill; anything else is a giant slalom, as before
+    const DISCS = ['sl', 'gs', 'dh'];
+    const runTitle = (disc, runNo) => (disc === 'dh' ? t('dh') : `${t(disc)} · ${t(runNo === 2 ? 'run2' : 'run1')}`);
+
     // ---------- the slope with no run on it (the event's boards and opening shots) ----------
     /** Put up the slope of a course, with nobody on it. Resolves when it is up. */
     A.show = async (o = {}) => {
       const venue = o.venue || 'hafjell';
-      const disc = o.disc === 'sl' ? 'sl' : 'gs';
-      const runNo = o.run === 2 ? 2 : 1;
+      const disc = DISCS.includes(o.disc) ? o.disc : 'gs';
+      const runNo = o.run === 2 && disc !== 'dh' ? 2 : 1;
       await W.models();
       if (R) finishRun();
       const course = Course.course(venue, disc, runNo);
       const era = o.era || course.year || 1994;
       const easy = (o.difficulty || vgp.game?.settings?.difficulty) === 'easy';
       if (A.active && R0.slope && R0.slope.course === course && R0.slope.era === era && !!R0.slope.easy === easy) return R0.slope;
-      const slope = W.build(course, { era, line: easy, title: o.title || `${t(disc)} · ${t(runNo === 2 ? 'run2' : 'run1')}` });
+      const slope = W.build(course, { era, line: easy, title: o.title || runTitle(disc, runNo) });
       slope.era = era;
       slope.easy = easy;
       if (R0.slope) R0.slope.dispose();
@@ -563,8 +582,8 @@
     /** Start a run on the slope. Resolves with the result when the skier has stopped. */
     A.run = async (o = {}) => {
       const venue = o.venue || 'hafjell';
-      const disc = o.disc === 'sl' ? 'sl' : 'gs';
-      const runNo = o.run === 2 ? 2 : 1;
+      const disc = DISCS.includes(o.disc) ? o.disc : 'gs';
+      const runNo = o.run === 2 && disc !== 'dh' ? 2 : 1;
       const kit = o.kit || `${disc}${Course.VENUES[venue]?.year || 1994}`; // the skis of the venue's Games
       await W.models();
       if (R) finishRun();
@@ -572,7 +591,7 @@
       const era = o.era || (Phys.SKIS[kit]?.era === 1952 ? 1952 : course.year || 1994);
       const easy = (o.difficulty || vgp.game?.settings?.difficulty) === 'easy';
       const reuse = A.active && R0.slope && R0.slope.course === course && R0.slope.era === era && !!R0.slope.easy === easy;
-      const slope = reuse ? R0.slope : W.build(course, { era, line: easy, title: o.title || `${t(disc)} · ${t(runNo === 2 ? 'run2' : 'run1')}` });
+      const slope = reuse ? R0.slope : W.build(course, { era, line: easy, title: o.title || runTitle(disc, runNo) });
       slope.era = era;
       slope.easy = easy;
       if (!reuse) {
@@ -603,6 +622,8 @@
           race,
           kit,
           tenths: era === 1952, // hand timing in 1952
+          dh: disc === 'dh', // the downhill: the crouch, the pre-jump, the control gates (DOWNHILL.md)
+          diff,
           resolve,
           acc: 0,
           steer: 0,
@@ -683,7 +704,7 @@
       if (!R) return;
       // rebuild what is on screen with the new parts, and carry on where the run was
       const r = R;
-      const slope = W.build(r.course, { era: r.slope.era, title: r.o.title || `${t(r.course.disc)} · ${t(r.course.run === 2 ? 'run2' : 'run1')}` });
+      const slope = W.build(r.course, { era: r.slope.era, title: r.o.title || runTitle(r.course.disc, r.course.run) });
       slope.era = r.slope.era;
       r.slope.dispose();
       W.swap(slope);
@@ -789,6 +810,8 @@
           // for testing: `vgp.alpine.ownWeight = true` lets the driver steer while the weight comes from the keys
           const di = r.driver ? r.driver.input(race) : null;
           let inp = di ? (A.ownWeight ? Object.assign({}, di, { weight }) : di) : { steer: r.steer, tuck: held.tuck || !!tapped.tuck, action: held.action || !!tapped.action, weight };
+          // the downhill's pre-jump (3.2): letting go of the crouch, or pressing the weight back, just before a crest
+          if (r.dh && !di) inp.prejump = prejumpFor(r, inp, weight);
           // past the start and its pole pushes, the assist turns the held side into an edge
           if (!di && r.assist && race.state === 'run' && !(race.pushes < 3 && p.x < 15)) {
             const side = touch.on ? (Math.abs(touch.steer) < 0.2 ? 0 : Math.sign(touch.steer)) : (held.right || tapped.right ? 1 : 0) - (held.left || tapped.left ? 1 : 0);
@@ -796,7 +819,7 @@
             const a = r.assist.input(race);
             // `mix`: how much of the edge is the assist's (1 in slalom; half in giant slalom, where a hand keeps up)
             r.steer = r.key + (a.steer - r.key) * r.mix;
-            inp = { steer: r.steer, tuck: inp.tuck && !a.action, action: a.action, weight };
+            inp = { steer: r.steer, tuck: inp.tuck && !a.action, action: a.action, weight, prejump: inp.prejump };
           }
           race.step(inp);
           for (const k of Object.keys(tapped)) tapped[k] = false;
@@ -856,13 +879,31 @@
         endRun(r, res);
       }
     }
+    /** The downhill's pre-jump from the hands: the crouch let go, or the weight pressed back (a new press). On easy the
+     * game does it for a player who is in the crouch 0.3 s before a crest. */
+    function prejumpFor(r, inp, weight) {
+      const p = r.race.phys;
+      const tuck = !!inp.tuck, back = weight < -0.5;
+      let go = (r.wasTuck && !tuck) || (back && !r.wasBack);
+      r.wasTuck = tuck;
+      r.wasBack = back;
+      if (r.diff === 'easy' && !p.air && p.stance > 0.5 && r.race.state === 'run') {
+        const crests = r.course.hill.crests || [];
+        const c = crests.find((q) => q.x > p.x - 1 && q.x < p.x + 40);
+        if (c && r.easyCrest !== c && Course.takeoffIn(r.course.hill, p.x, p.z, p.speed, 0.5) < 0.3) {
+          r.easyCrest = c;
+          go = true;
+        }
+      }
+      return go;
+    }
     function endRun(r, res) {
       if (r.o.test) showTestPanel(r, res);
       r.resolve(res);
     }
 
     // ---------- the replay (1952) ----------
-    const SNAP = ['x', 'y', 'z', 'psi', 'phi', 'theta', 'delta', 'speed', 'air', 'fallen', 'stance', 'load', 'pivot', 'stumbleT', 'vx', 'vz', 'use', 'bal', 'balZ', 'balOn'];
+    const SNAP = ['x', 'y', 'z', 'psi', 'phi', 'theta', 'delta', 'speed', 'air', 'fallen', 'stance', 'load', 'pivot', 'stumbleT', 'vx', 'vz', 'use', 'bal', 'balZ', 'balOn', 'rough'];
     function snap(p) {
       const o = {};
       for (const k of SNAP) o[k] = p[k];
@@ -870,6 +911,23 @@
     }
     function startReplay(r, res) {
       r.replay = { i: 0, acc: 0, res, rate: 1.5 };
+      if (r.dh) {
+        // not the whole run (it would take 100 s): the five crests and the finish, about 25 s (5.2)
+        const ranges = [];
+        const spans = (r.course.hill.crests || []).map((q) => [q.x - 70, q.to + 45]).concat([[r.course.finishX - 90, Infinity]]);
+        for (const [a, b] of spans) {
+          const i0 = r.rec.findIndex((f) => f.s.x >= a);
+          if (i0 < 0) continue;
+          let i1 = r.rec.findIndex((f, i) => i > i0 && f.s.x > b);
+          if (i1 < 0) i1 = r.rec.length - 1;
+          if (i1 > i0) ranges.push([i0, i1]);
+        }
+        if (ranges.length) {
+          // played a little fast, so the six stretches come to about 25 s
+          const span = ranges.reduce((a, [i0, i1]) => a + r.rec.slice(i0, i1).reduce((b, f) => b + f.dt, 0), 0);
+          Object.assign(r.replay, { ranges, k: 0, i: ranges[0][0], rate: Math.max(1, span / 25) });
+        }
+      }
       r.view = 'spec';
       r.spec = null;
       r.slope.tracks.clear();
@@ -895,6 +953,16 @@
         while (R_.i < r.rec.length - 1 && R_.acc >= r.rec[R_.i].dt) {
           R_.acc -= r.rec[R_.i].dt;
           R_.i++;
+          // the downhill: from the end of one stretch to the start of the next
+          if (R_.ranges && R_.i > R_.ranges[R_.k][1]) {
+            R_.k++;
+            if (R_.k >= R_.ranges.length) {
+              R_.i = r.rec.length - 1;
+              break;
+            }
+            R_.i = R_.ranges[R_.k][0];
+            r.slope.tracks.clear();
+          }
         }
       }
       const f = r.rec[R_.i];
@@ -931,7 +999,7 @@
     }
 
     /** What the board says when a run ends early. A skier who comes to a stop has not fallen: he did not finish. */
-    const outText = (why, detail) => t(why === 'missed' ? 'missed' : why === 'straddle' ? 'straddle' : why === 'left' ? 'left' : detail === 'stopped' ? 'dnf' : 'fall');
+    const outText = (why, detail) => t(why === 'missed' ? 'missed' : why === 'straddle' ? 'straddle' : why === 'left' ? 'left' : detail === 'stopped' || detail === 'trees' || detail === 'deep' ? 'dnf' : 'fall');
 
     function onEvent(r, ev) {
       const p = r.race.phys;
@@ -969,10 +1037,41 @@
         case 'land':
           r.kick = Math.max(r.kick || 0, Math.min(0.12, (ev.speed || 2) * 0.025));
           snowBurst(r, Math.min(1.5, 0.5 + (ev.speed || 2) * 0.2));
+          // the downhill: a thud and a jolt as he comes down off a crest
+          if (r.dh && (ev.speed || 0) > 1) {
+            snd.land(Math.min(1, (ev.speed || 0) / 4));
+            buzz(Math.round(20 + 15 * (ev.speed || 0)));
+          }
+          break;
+        case 'prejump':
+          // timed: the word for a second (3.2); nothing when it was not
+          r.hud.msg.textContent = t('prejump');
+          r.hud.msg.className = 'vgp-alp-msg show ok start';
+          r.msgHide = 1;
+          break;
+        case 'deep':
+          r.hud.msg.textContent = t('deep');
+          r.hud.msg.className = 'vgp-alp-msg show bad start';
+          r.msgHide = 1.2;
+          snowBurst(r, 1.4);
           break;
         case 'pole':
         case 'panel': {
           const g = r.course.gates[ev.gate];
+          if (g.kind === 'control') {
+            // a control gate's flag: rigid poles that barely give; the body against one is a knock (3.4)
+            const zf = ev.flag ? g.z + g.width : g.z;
+            if (Math.abs(p.z - zf) < 1.2) {
+              slope.gates.hit(ev.gate * 2 + (ev.flag ? 1 : 0), p.vx, p.vz, ev.hard ? 1 : 0.4);
+              snd.flap();
+              if (ev.hard) {
+                snd.clack(true);
+                buzz(80);
+              }
+              r.kick = Math.max(r.kick || 0, ev.hard ? 0.1 : 0.02);
+            }
+            break;
+          }
           const margin = ev.type === 'pole' ? 0.9 : 0.8;
           const gm = (p.z - g.z) * g.side;
           if (gm < margin) {
@@ -1136,6 +1235,18 @@
       if (slope.specSpots) return slope.specSpots;
       const c = slope.course, h = c.hill, edge = c.width / 2;
       const spots = [];
+      if (c.disc === 'dh') {
+        // the downhill: behind the fence below each crest, and beside the finish (DOWNHILL.md 5.2, the replay)
+        (h.crests || []).forEach((q, i) => {
+          // on the bank behind the fence, far enough below the lip to see him come over it and land
+          const x = q.to + 40, side = i % 2 ? 1 : -1, z = side * (h.widthAt(x) / 2 + 4);
+          spots.push({ x, z, side, y: slope.heightAt(x, z) + 2.8, wide: true });
+        });
+        const x = c.finishX - 25, z = -(h.widthAt(x) / 2 + 4.5);
+        spots.push({ x, z, side: -1, y: slope.heightAt(x, z) + 1.62 });
+        slope.specSpots = spots;
+        return spots;
+      }
       const xs = [0, 1, 2, 3, 4].map((i) => c.finishX * (0.09 + 0.2 * i));
       // one place in the hollow below the wall, looking straight up it (13.3)
       if (h.wall) {
@@ -1184,7 +1295,7 @@
       aim(r.course.hill, s.x, s.y + sway, s.z, S.lx, S.ly + sway * 4, S.lz);
       // a long lens: the skier fills about a third of the picture's height wherever he is, as in the film
       const d = Math.hypot(p.x - s.x, p.z - s.z, p.y + 0.9 - s.y);
-      const fov = Math.max(9, Math.min(52, (2 * Math.atan(2.7 / Math.max(1, d)) * 180) / Math.PI)) * (camera.aspect < 1 ? 1.5 : 1);
+      const fov = Math.max(s.wide ? 20 : 9, Math.min(52, (2 * Math.atan((s.wide ? 6 : 2.7) / Math.max(1, d)) * 180) / Math.PI)) * (camera.aspect < 1 ? 1.5 : 1);
       if (Math.abs(camera.fov - fov) > 0.01) {
         camera.fov = fov;
         camera.updateProjectionMatrix();
@@ -1208,7 +1319,40 @@
       W.sunOn(s.x, s.y, s.z);
     }
     /** With no run on the slope: from the finish area, up the whole piste, drifting slowly. */
+    /** The downhill's opening: three shots, the start on the summit with the lake below, the plunge into the forest from
+     * the bank, the finish from the lake side (DOWNHILL.md 5.2). */
+    function openingDH(slope, dt) {
+      const c = slope.course, h = c.hill, fx = c.finishX, I = R0.idle;
+      const n = Math.floor(I.t / 4.5) % 3, u = (I.t % 4.5) / 4.5;
+      const crest = (h.crests || [])[2] || { x: fx * 0.47, to: fx * 0.47 };
+      let p, l;
+      if (n === 0) {
+        p = [-10 + u * 4, h.h(0, 0) + 3.2, 7];
+        l = [260, h.h(260, 0) - 20, -10 + u * 10];
+      } else if (n === 1) {
+        const x = crest.to + 28, z = h.widthAt(x) / 2 + 7;
+        p = [x, slope.heightAt(x, z) + 3.5, z];
+        l = [crest.x - 30 + u * 20, h.h(crest.x - 20, 0) + 1, 0];
+      } else {
+        const x = fx + 70, z = -22;
+        p = [x - u * 6, slope.heightAt(x, z) + 3, z];
+        l = [fx - 120, h.h(fx - 120, 0) + 4, 0];
+      }
+      slope.viewX = n === 0 ? 0 : n === 1 ? crest.x - 60 : fx - 200;
+      aim(h, p[0], p[1], p[2], l[0], l[1], l[2]);
+      const fov = 44 + (camera.aspect < 1 ? 12 : 0);
+      if (Math.abs(camera.fov - fov) > 0.01) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
+      W.sunOn(p[0], p[1], p[2]);
+    }
     function idleCamera(slope, dt) {
+      if (slope.course.disc === 'dh') {
+        if (!R0.idle) R0.idle = { t: 0 };
+        R0.idle.t += dt;
+        return openingDH(slope, dt);
+      }
       if (slope.era === 1952 && slope.course.disc === 'sl') {
         if (!R0.idle) R0.idle = { t: 0 };
         R0.idle.t += dt;
@@ -1263,9 +1407,20 @@
       // the gates and the keepers pass beside the lens
       const film = r.tenths && sl;
       let back = film ? 3.5 : sl ? 4.5 : 8, up = film ? 1.4 : sl ? 1.9 : 3.2, ahead = film ? 9 : sl ? 12 : 25;
-      const vmax = sl ? 16 : 23;
+      const vmax = sl ? 16 : disc === 'dh' ? 27 : 23;
       const sp = Math.min(1, p.speed / vmax);
       back += film ? sp * 0.5 : sp; // drops back as the speed builds
+      if (disc === 'dh') {
+        // the downhill (DOWNHILL.md 5.2): further back above the trees (the open mountain needs the horizon), nearer in the
+        // forest, where trunks, bales and people pass the lens; the crouch closes in 15 % and drops 0.3 m; a flight lifts it
+        const inForest = hill.treeX && p.x > hill.treeX - 30 ? 1 : 0;
+        r.forestK = (r.forestK ?? inForest) + (inForest - (r.forestK ?? inForest)) * Math.min(1, dt * 0.8);
+        const fk = r.forestK, ck = Math.max(0, Math.min(1, p.stance || 0));
+        r.airCam = (r.airCam || 0) + ((p.air ? 1 : 0) - (r.airCam || 0)) * Math.min(1, dt * (p.air ? 3 : 2));
+        back = (9.5 - 3 * fk + sp) * (1 - 0.15 * ck);
+        up = 3.4 - 1.0 * fk - 0.3 * ck + 0.6 * r.airCam;
+        ahead = 30 - 9 * fk;
+      }
       if (phone) back *= 1.3;
       // on a steep pitch (the wall, 13.3) the lens rises and looks nearer, so it looks down the slope and the drop reads
       const steepDeg = Math.atan(Math.abs(hill.slope(p.x, 0, [0, 0])[0])) / RAD;
@@ -1323,14 +1478,15 @@
         c.tz = p.z - back * ddz;
         // sinks a little as the load builds
         const sink = Math.min(0.35, Math.max(0, (p.load || 1) - 1) * 0.2);
-        const wz = (z) => Math.max(-r.course.width / 2, Math.min(r.course.width / 2, z));
+        const hw = (hill.widthAt ? hill.widthAt(p.x) : r.course.width) / 2;
+        const wz = (z) => Math.max(-hw, Math.min(hw, z));
         c.ty = Math.max(hill.h(c.tx, wz(c.tz)) + (film ? 0.9 : 0.6), p.y + up - sink);
         // over a knoll: keep the skier in sight past the crest between the lens and him
         if (film) c.ty = Math.max(c.ty, hill.h((c.tx + p.x) / 2, wz((c.tz + p.z) / 2)) + 0.8);
         c.lx = p.x + ahead * ddx;
         c.lz = p.z + ahead * ddz;
-        c.ly = hill.h(c.lx, Math.max(-r.course.width / 2, Math.min(r.course.width / 2, c.lz))) + (sl ? 0.4 : 0.2);
-        c.fov = 58 + 22 * (1 - Math.cos(Math.PI * sp)) / 2;
+        c.ly = hill.h(c.lx, wz(c.lz)) + (sl ? 0.4 : 0.2);
+        c.fov = 58 + 22 * (1 - Math.cos(Math.PI * sp)) / 2 + (disc === 'dh' ? 6 * Math.max(0, Math.min(1, p.stance || 0)) : 0);
         // in the first metres the camera behind him would be inside the start house: it waits beside him, in front
         // of the house, and drops in behind once he is far enough out
         const front = 1.2;
@@ -1367,7 +1523,8 @@
       c.y += (c.ty - c.y) * follow;
       c.z += (c.tz - c.z) * follow;
       // never under the snow while it catches up
-      if (r.phase === 'run') c.y = Math.max(c.y, hill.h(c.x, Math.max(-r.course.width / 2, Math.min(r.course.width / 2, c.z))) + 0.45);
+      const hwc = (hill.widthAt ? hill.widthAt(c.x) : r.course.width) / 2;
+      if (r.phase === 'run') c.y = Math.max(c.y, hill.h(c.x, Math.max(-hwc, Math.min(hwc, c.z))) + 0.45);
       c.Lx = c.Lx == null ? c.lx : c.Lx + (c.lx - c.Lx) * Math.min(1, dt * 6);
       c.Ly = c.Ly == null ? c.ly : c.Ly + (c.ly - c.Ly) * Math.min(1, dt * 6);
       c.Lz = c.Lz == null ? c.lz : c.Lz + (c.lz - c.Lz) * Math.min(1, dt * 6);
@@ -1378,7 +1535,9 @@
         r.kick = Math.max(0, (r.kick || 0) - dt * 0.4);
         // out of balance (13.1): a wobble that grows as the marker leaves the zone
         const out = p.balOn && p.balZ ? Math.max(0, Math.abs(p.bal) / p.balZ - 0.9) : 0;
-        const a = trem + r.kick + Math.min(0.05, out * 0.08);
+        // the downhill's rough snow: a fast small shake (5.2)
+        const rough = r.dh ? Math.min(0.025, (p.rough || 0) * 0.02 * Math.min(1, p.speed / 15)) : 0;
+        const a = trem + r.kick + Math.min(0.05, out * 0.08) + rough;
         sx = (Math.random() - 0.5) * 2 * a;
         sy = (Math.random() - 0.5) * 2 * a;
       }
@@ -1413,9 +1572,9 @@
 
     // ?alpine=gs|sl: straight into a run once the menu is up
     const want = params.get('alpine');
-    if (want === 'gs' || want === 'sl') {
+    if (want === 'gs' || want === 'sl' || want === 'dh') {
       const go = () =>
-        A.run({ test: true, auto: params.get('auto') === '1', venue: params.get('venue') || 'hafjell', disc: want, run: params.get('run') === '2' ? 2 : 1, kit: params.get('kit') || undefined, bib: 7, nation: 'NOR' }).catch((err) => console.error('[vgp] alpine run failed', err));
+        A.run({ test: true, auto: params.get('auto') === '1', venue: params.get('venue') || (want === 'dh' ? 'norefjell' : 'hafjell'), disc: want, run: params.get('run') === '2' ? 2 : 1, kit: params.get('kit') || undefined, bib: 7, nation: 'NOR' }).catch((err) => console.error('[vgp] alpine run failed', err));
       setTimeout(go, 600);
     }
   });
