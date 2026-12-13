@@ -25,8 +25,8 @@ Oslo in February 1952, for the look: about 430,000 people and few private cars (
 | --- | --- |
 | What it is | A point-to-point sprint against a clock, in the open-road style: a fast heavy car that drives like a modern open-world racer's, a street route with traffic, handbrake slides, near misses. Not a medal event. |
 | Id | Event `oslo52-drive`, `kind: 'drive'`. Mods `drive-*.js`. Test with `?drive=1` (`&auto=1` the scripted driver, `&seed=n` the traffic). |
-| Start and finish | **The Royal Palace** (the user's word): Slottsplassen, under Karl Johan's statue. Finish at Bislett's corner building. |
-| The clock | **1:30.0** on normal, counting down; 1:45 on easy, 1:23 on hard. The scripted driver takes 1:15 without traffic and 1:21 to 1:23 with it. Set from the run with the open-road car (the user, 2026-12-13: "more like a normal racing game"); with the car of the first plan the user had chosen 1:55 ("Full length, 1:55"). |
+| Start and finish | **At the Palace's main door** (the user, 2026-12-13): the car waits in the carriage porch under the columns, where `meta.driveLandmarks` puts it, and runs out across Slottsplassen past the statue. **Finish at Bislett's middle front entrance**, under the rings and the lettering, the skating's stadium model standing at the end of the upper Pilestredet (4.4, 7.4). |
+| The clock | **1:31.5** on normal, counting down; 1:46.5 on easy, 1:24.5 on hard. The scripted driver takes 1:16.6 without traffic and 1:23.8 to 1:25.8 with it. Set from the run with the open-road car (the user, 2026-12-13: "more like a normal racing game"), and 1.5 s longer since the start moved into the Palace's porch (the same margins); with the car of the first plan the user had chosen 1:55 ("Full length, 1:55"). |
 | The route | **The user's own line**, drawn on an aerial photograph (`vikersund-gp/drive/route.webp`): Karl Johans gate, Universitetsgata, St. Olavs plass, St. Olavs gate, Pilestredet, Edvard Storms gate, Holbergs plass, Welhavens gate, Parkveien, Pilestredet to Bislett. 2.3 km on the ground, **drawn at two thirds of its length** so the run is a minute and a half: about 1,550 m, nine sections, two shortcuts (section 4). |
 | The car | The court's black limousine in looks, after the 1939 Buick Roadmaster, plate A-1; **an open-road racer underneath**: 2,000 kg, about 300 hp, rear drive, on four sprung wheels (section 3). No make's badge on any car. |
 | Snow and ice | Packed snow everywhere, with the grip of a wet road (it slides when it is made to: the handbrake, the throttle), loose snow by the banks, sand at some crossings, **ice patches** with a third of the grip, tram rails (section 3.4). |
@@ -116,7 +116,7 @@ The brake help holds each wheel's brake to what its tyre can take on what it sta
 
 | | Easy | Normal | Hard |
 | --- | --- | --- | --- |
-| The clock | 1:45 | 1:30 | 1:23 |
+| The clock | 1:46.5 | 1:31.5 | 1:24.5 |
 | The game's hand (opposite lock and the catch) | all of it | three quarters | under a half |
 | The rear wheels may spin | to 3 times the peak of their grip (a power slide of 25°) | to 4 times it (45°) | to 6 times it (50°) |
 | Brake help | yes | yes | yes |
@@ -148,7 +148,7 @@ A street is a centre line of straights and arcs with a width, a height above the
 
 | | Section | On the ground | In the game | Width | Height | What it is, and what it asks |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | **Slottsplassen and Slottsbakken**, south-east | 185 m | 120 m | 30 m, then 14 | 27 → 17 m | From a standstill at the Palace steps, round the statue's foot, down the hill between the park's lindens, straight into the avenue. Open and forgiving: the throttle and the first long slide are learned here. |
+| 1 | **The Palace's porch, Slottsplassen and Slottsbakken**, west along the Palace, then south-east | 185 m | 157 m | 6 m in the porch, then 30, then 14 | 27 → 17 m | From a standstill in the carriage porch, along the Palace's front for 6 m and a 90° left (R 17) out onto the square, round the statue's foot, down the hill between the park's lindens, straight into the avenue. Open and forgiving: the throttle and the first long slide are learned here. |
 | 2 | **Karl Johans gate**, south-east | 335 m | 220 m | 16 m | 17 → 12 m | The University's three buildings and the clock on the left, Studenterlunden's trees and Nationaltheatret on the right, flags and the rings on banners across the street, people three deep on both pavements. Taxis, a bus pulling out, a horse sledge in the lane. The fastest place: 95 to 110 km/h. Ice patch 1 on the straight, where the bus makes the car change lane. |
 | 3 | **Universitetsgata**, north-north-east | 470 m | 300 m | 9 m | 12 → 26 m | A 105° left past the University's east wing, braked for from top speed on a falling street: ice patch 2 in the braking zone, sand after it. Then a long narrow climb with two kinks (right, then left): the National Gallery's red brick and the open square of Tullinløkka with its parked cars under snow on the left, apartment blocks on the right. A van stands double-parked. **Crossing 1** at Kristian Augusts gate, where a tram is due. Wheelspin on the climb; ice patch 3 in the second kink. |
 | 4 | **St. Olavs plass and St. Olavs gate**, round and then west | 130 m | 140 m | 11 m on the ring, 9 m after | 26 → 25 m | A round place: in from the south, three quarters round **to the left** (traffic keeps right, so the ring is driven anticlockwise), out to the west. One long held slide round the snow heaps in its middle. Ice patch 4 on the ring's inside line. Then St. Olavs gate, short and narrow. |
@@ -176,7 +176,9 @@ The driver takes neither. A run that takes both cleanly gains 3 to 5 s.
 - **The yard** is one round arc from 55 m before the hairpin to 45 m after it. Its gateways are 4.2 m wide with ice in the first, and the yard is cobbles 11 m across. It gains 2.8 s.
 - **The scale.** `ROUTE.scale` scales every straight, so the length is one number.
 
-**The clocks.** The route stays at 1,550 m; the clocks are set from the run, one number each (`DIFF` in `drive-town.js`): **easy 1:45, normal 1:30, hard 1:23** with the open-road car. On normal the scripted driver is 15.4 s under the clock without traffic (1:14.6) and 6.8 to 8.9 s under it with traffic (1:21.1 to 1:23.2); hard is about its time in traffic. History: with the car of the first plan even a perfect driver needed 1:42, the first plan's 1:30 could not hold, and the user chose "Full length, 1:55" (2:05, 1:55, 1:47); the same day the user asked for a car that drives like a normal racing game's, which is 30 s faster round the same route, and the clocks followed it. That lands normal on the minute and a half first asked for.
+**The start (the user, 2026-12-13).** The car waits where `meta.driveLandmarks.parts.lmPalace.steps.carWaits` says: 10 m before the main door's wall, in the porch under the columns, heading along the front (the Palace's −x), the main door on its right. Section 1 begins with two pieces of its own (`porch: true`): 10 m along the apron, 6 m wide, and a 90° left of R 17, 6 m wide easing to the square's 30. They end where the user's line begins, so every piece after them is where it was. The Palace is no longer searched for: it stands where its `carWaits` puts the car, its floor level with the apron on a stone plinth. The porch is 36.7 m of route; the guardsmen, the sand and the cobbles of Slottsplassen and Slottsbakken moved along with it. The route is now 1,589 m to the line, and 1,624 m to the bay's end.
+
+**The clocks.** The route stays at 1,550 m; the clocks are set from the run, one number each (`DIFF` in `drive-town.js`): **easy 1:46.5, normal 1:31.5, hard 1:24.5** with the open-road car and the start in the porch (each 1.5 s more than before, the porch's cost, so the margins stay). On normal the scripted driver is 14.9 s under the clock without traffic (1:16.6) and 5.7 to 7.7 s under it with traffic (1:23.8 to 1:25.8); hard is about its time in traffic. Before the porch: 1:45, 1:30 and 1:23, the driver 1:14.6. History: with the car of the first plan even a perfect driver needed 1:42, the first plan's 1:30 could not hold, and the user chose "Full length, 1:55" (2:05, 1:55, 1:47); the same day the user asked for a car that drives like a normal racing game's, which is 30 s faster round the same route, and the clocks followed it. That lands normal on the minute and a half first asked for.
 
 **What is still from memory**, for the coding session to check against a map or photographs from about 1950 (Oslo byarkiv, oslobilder.no, kartverket's historical maps): which of these streets had tram rails in 1952 (the plan puts them on Kristian Augusts gate, the lower Pilestredet, Holbergs plass, Welhavens gate and the upper Pilestredet), which side of each street the landmarks stand on, and which corner of the stadium the corner building is (`vikersund-gp/models/SKATE-MODELS.md` on the skating's branch says where it is in the stadium's own frame). The route itself is not open: it is the user's.
 
@@ -186,7 +188,7 @@ As the alpine events have: a driver that takes the route on its racing line with
 
 ### 4.4 The finish
 
-The clock stops when the car's nose crosses the line. Then the bay: the player still has to stop. A car that stops with its rear door within 2.5 m of the runner, having touched nothing in the bay, has "parked like a chauffeur" (an achievement, and the arrival scene's best version). A car that slides on into the bank gets the scene anyway, with snow on the bonnet.
+The clock stops when the car's nose crosses the line. Then the bay, 35 m of the upper Pilestredet straight at **the stadium's middle front entrance**, under the rings and the lettering (the user, 2026-12-13): the finish banner over the line, the rope posts and the crowd on both sides, the red runner along the right kerb towards the entrance, the constable at its end. The bay's end is 10 m before the front, in the gap the skating's model leaves between its heaps of shovelled snow. The player still has to stop. A car that stops with its rear door within 2.5 m of the runner, having touched nothing in the bay, has "parked like a chauffeur" (an achievement, and the arrival scene's best version). A car that slides on into the bank gets the scene anyway, with snow on the bonnet.
 
 ## 5. The check
 
@@ -226,8 +228,8 @@ The windows of the open-road car (2026-12-13). The first plan's windows (0 to 80
 | Figure | Window |
 | --- | --- |
 | Length along the driver's line | 1,450 to 1,650 m |
-| The driver's time on normal, without traffic | 12 to 18 s under the normal clock (1:14.6 under 1:30; the first plan's car: 1:45) |
-| The driver's time on normal, with traffic | 5 to 10 s under the normal clock (1:21.1 to 1:23.2) |
+| The driver's time on normal, without traffic | 12 to 18 s under the normal clock (1:16.6 under 1:31.5; before the porch 1:14.6 under 1:30; the first plan's car: 1:45) |
+| The driver's time on normal, with traffic | 5 to 10 s under the normal clock (1:23.8 to 1:25.8) |
 | The driver's top speed (Karl Johans gate) | 125 to 145 km/h (134; was 95 to 110) |
 | The driver's slowest turn (the hairpin into Parkveien) | 28 to 40 km/h (37) |
 | The driver's top speed on Welhavens gate | 95 to 115 km/h (107) |
@@ -316,7 +318,8 @@ Keys are on or off. A steering key asks for all of the lock, and the car's own s
 - **HUD:** the time left, large, in tenths, turning amber under 20 s and red under 10; a round speedometer in the car's own style with the gear in it; the way to go (an arrow and the street's name, 80 m before each turn); a strip with the nine sections and where the car is on it; penalties as they fall; "Near miss". On easy, the ice sign.
 - **Finding the way:** a constable in white gloves points at every turn, the shut streets are plainly shut, and the HUD's arrow says the rest. Nobody should lose the route on a first attempt.
 - **Every clock in town tells the game's time**: the University's, a watchmaker's over his door on Pilestredet, the stadium's. They show the seconds running up to the hour.
-- **Before and after:** an opening of three shots (the Palace from the foot of the hill with the car at the steps; the Princess coming down them to the open door; a map of the route drawn on a town plan of the time, with the clock) and the arrival scene (section 8.2). After a run alone, a replay of the three longest slides from the kerb, about 15 s, Space skips.
+- **Before and after:** an opening of three shots and the arrival scene (section 8.2). After a run alone, a replay of the three longest slides from the kerb, about 15 s, Space skips (not built).
+- **The opening, as built (the user, 2026-12-13, adjusted to the Palace as built, which has no steps):** (a) 5.5 s: the Palace from the foot of Slottsbakken through a long lens, pushing in a little, the statue before it, the car waiting at the porch, snow falling, "Friday 15 February 1952 · The Royal Palace, Oslo. The Games open at Bislett at noon." as a caption; (b) from inside the arcade: the Princess (`skPrincess`) comes out of the main door and through the middle arch to the car, the chauffeur (`chauffeur` with `chauffeurArm`) holding the rear door, which shuts on her seated (`limoRider`), 9.5 s; without her model 3.5 s of the chauffeur at the open door; (c) 5.5 s: a town plan on paper, the route drawn on in red from the Palace to the stadium, the streets' names beside it, a clock face with the time allowed swept in red and written under it. Then the cut to the chase camera and "Throttle to go". Any key or a tap skips (the key that skips does not start the car for 0.4 s). The opening plays on the first try of the event, and in a drive alone (Practice, `?drive=1`); `&auto=1`, a retry of the event and **Again** go straight to the car. In `drive.js` (`startOpening`, `openingFrame`, `drawPlan`) and `drive-world.js` (`intro(t)`, `palaceAt`).
 
 ### 7.3 The world
 
@@ -331,11 +334,12 @@ In `drive-world.js`: stand-ins first, the modelled parts of section 10 when the 
 
 ### 7.4 Bislett, and the skating's models
 
-The stadium's corner building, its rings and lettering, the floodlight masts, the flags and Princess Ragnhild herself are already modelled for the speed skating (`skate-venue.vgm`, `skate-people.vgm`, on the branch `claude/skate-3d-look-47127a`, described in `vikersund-gp/models/SKATE-MODELS.md` there). They are not on `main`.
+The stadium's corner building, its rings and lettering, the floodlight masts, the flags and Princess Ragnhild herself are modelled for the speed skating (`skate-venue.vgm`, `skate-people.vgm`, `skate-city.vgm`, described in `vikersund-gp/models/SKATE-MODELS.md`), on the branch `claude/skate-3d-look-47127a`, not on `main`.
 
-- The drive **reads those two files when they are there** (`skBuilding`, `skRings`, `skLettering`, `skMasts`, `skFlags`, `skPrincess`) and builds stand-ins from the sizes in SKATE-MODELS.md when they are not: seven straight fronts of 18.1 m, 10.7 m high, round the corner.
-- It does not copy them, model them again, or wait for the merge.
-- The Princess in the car (`limoRider`, section 10.1) is modelled to match `skPrincess`: a long dark blue coat, a fur collar, a round fur hat.
+- **The files are on this branch (the user, 2026-12-13):** the three model files and their note, taken from that branch unchanged; the branch itself is not merged (it carries the whole skating event and edits the shared files).
+- **The stadium stands in its own frame at the route's end** (`T.stadium` in `drive-town.js`): the bay's end at (129, −7.5) of the stadium's frame, the route's last heading along its −x, straight at the corner building's middle front (x 118.9). The drive draws what shows from outside: `skBuilding` (with the people, lamps and heaps of snow before it), `skRings`, `skLettering`, `skFlags`, `skTerraces` (the outer wall and the terraces' backs), `skRoofs`, `skMasts`, `skMastLamps`, `skLamps`, `skLampGlobes`. Left out: `skCrowd` and `skCrowdRim` (they want the skating's painted crowd), `skPavilion`, and `skate-city.vgm`'s town and hills, which would stand on the drive's own streets. No street of the drive comes inside the stadium's outline.
+- **Stand-ins** (with `?models=0`, or the files or parts missing): in the same frame, the three middle fronts as one block 10.7 m high with its face at x 118.9, the stands' back as a low block, the middle entrance's frame, four masts. The old stand-in corner building beside the line and its stands are gone.
+- The Princess in the car (`limoRider`, section 10.1) is modelled to match `skPrincess`: a long dark blue coat, a fur collar, a round fur hat. Without `skPrincess` she stays in her seat.
 
 ## 8. Into the Games
 
@@ -351,7 +355,7 @@ The stadium's corner building, its rings and lettering, the floodlight masts, th
 ### 8.2 Arriving
 
 - **On time:** the film look goes to full. The car stands in the bay (or in the bank), the chauffeur opens the door, the Princess steps out onto the runner, a constable salutes, the crowd roars, brass. A card: "Bislett, 15 February 1952. Princess Ragnhild declares the VI Olympic Winter Games open." Then the time left, the persons hit, the near misses, the best time. In a run of the Games, the first event follows.
-- As built (D6): the camera stands on the pavement by the rear door, the film goes to full, the crowd cheers and the door swings open (`limoDoor` on its hinge, or nothing on the stand-in); after 3.4 s the card. The card is `olympics.js`'s own result sheet with the opening's sentence as its headline and the time left, persons hit, knocks, near misses and the best time as its board. The Princess does not step out yet and no constable salutes: that waits for `drive-people.vgm`.
+- As built (D6, and the user's 2026-12-13): the camera stands on the pavement by the rear door, the film goes to full, the crowd cheers, the chauffeur comes round to the rear door and it swings open (`limoDoor` on its hinge), the Bislett constable salutes, the Princess (`skPrincess`) steps out onto the runner, walks along it and on to the middle entrance under the rings, and goes in; the camera follows her from behind and the street's side. Her pace is stately but she is in within about seven seconds wherever the car stopped. Then the card (about 10.5 s after the car stood; 3.4 s without her model). The card is `olympics.js`'s own result sheet with the opening's sentence as its headline and the time left, persons hit, knocks, near misses and the best time as its board.
 - **Too late:** the clock runs on past zero in red, and the player still has to get there. At the door: "The ceremony waited. 12 seconds late." **Try again** or **Go on**. Going on, the Games begin all the same.
 - **Left the event** (Esc, Quit): as leaving any event.
 
@@ -625,7 +629,7 @@ Each session works in a worktree of its own, on a branch of its own, from `main`
 
 ### The finish line
 
-The drive plays from the Olympic menu, as the opening of a run of the Oslo Games and alone: the opening shots, a run of about a minute and a half (1:30 on normal) through the nine sections with traffic, trams and people, the line, the bay, the arrival scene or "too late", and on into the first event. On a desktop window with keys and at 390 × 844 with touch, with the modelled parts and with `?models=0`, with and without the skating's files, in English and Norwegian, with no errors in the console. The check passes. A run of the Games saved before this still works. The other events and an ordinary jump play as before.
+The drive plays from the Olympic menu, as the opening of a run of the Oslo Games and alone: the opening shots, a run of about a minute and a half (1:31.5 on normal) through the nine sections with traffic, trams and people, the line, the bay, the arrival scene or "too late", and on into the first event. On a desktop window with keys and at 390 × 844 with touch, with the modelled parts and with `?models=0`, with and without the skating's files, in English and Norwegian, with no errors in the console. The check passes. A run of the Games saved before this still works. The other events and an ordinary jump play as before.
 
 ## 12. Decided by the user, and still open
 
@@ -638,11 +642,18 @@ Chosen by the plan and kept by the user, but for the tenth, which is new:
 3. **Too late is not the end**: try again or go on, and no medal either way.
 4. **A person hit costs 5 s** (3 on easy) and nobody is ever hurt.
 5. **Traffic is the same each attempt**, with a little chance.
-6. **The clocks**: 1:45, 1:30 and 1:23, set from the run with the open-road car. Before it: 2:05, 1:55 and 1:47, decided by the user on 2026-12-13 ("Full length, 1:55") for the car of the first plan.
+6. **The clocks**: 1:45, 1:30 and 1:23 (1:46.5, 1:31.5 and 1:24.5 since the start moved into the porch, point 14), set from the run with the open-road car. Before it: 2:05, 1:55 and 1:47, decided by the user on 2026-12-13 ("Full length, 1:55") for the car of the first plan.
 7. **The hour on the town's clocks** is 13:00 until the real hour is found.
 8. **The base is `main`**, with the skating's Bislett used when it is merged.
 9. **A full ceremony inside the stadium** (the march of the nations, the flame, the oath) is not in this plan: the arrival scene ends at the door.
 10. **The town is drawn at two thirds of its length** (1,550 m), and the run is a minute and a half on normal. The other choices were the true length, or a shorter route.
+
+Decided by the user on 2026-12-13, after the town was dressed: "Do the three opening shots. But also the game should start by the door of the royal palace, and end at bislett stadium front entrance. Here you can use the model of the stadium that is built."
+
+11. **The start is at the Palace's main door**, in the carriage porch, the car where the landmarks' file says it waits; route section 1 begins there, the rest of the route is the user's line as before.
+12. **The finish is Bislett's middle front entrance**, the skating's stadium model (its files taken onto this branch unchanged), the Princess walking in at the door.
+13. **The three opening shots** of 7.2, adjusted to the Palace as built (no steps: she comes out of the door and through the arch), skippable, on the first try only.
+14. **The clocks** keep their margins: 1:46.5, 1:31.5 and 1:24.5.
 
 ## History
 
@@ -666,3 +677,4 @@ Chosen by the plan and kept by the user, but for the tenth, which is new:
 | 2026-12-13 | **The rest of the town's kit (M4), the landmarks (M5) and the people built**, in three sessions on three branches: 17 parts more in `drive-town.vgm` (now 43 parts, 6,169 triangles; `DRIVE-TOWN-KIT.md`), `drive-landmarks.vgm` as a file of its own (11 parts, 5,639 triangles, with the extra part `lmPalaceTerrace`; `DRIVE-LANDMARKS.md`), `drive-people.vgm` (38 parts, 4,583 triangles, with the extra part `constableArmSalute`; `DRIVE-PEOPLE.md`). Their notes are folded into 10.2 to 10.4. |
 | 2026-12-13 | **The models merged in and fitted (D6)**: the four model branches merged into the coding branch (one conflict, in this file's History, both sides kept). `drive-world.js` draws the town's kit, the landmarks, the traffic and the people where their stand-ins were (10.5), each with its stand-in to fall back on; `drive-town.js` places the landmarks (`landmarks()`, checked in `check.mjs`); the constable at Holbergs plass stops the cross traffic with his hand and waves the car through; at the arrival the chauffeur holds the door and a constable salutes. The Princess stays seated: `skPrincess` is the skating's. Not used yet: the street furniture, the flags, garlands and kit banners, the corner block, the kit's banks, `tramNew`. The camera's near plane is 0.3 m. Seen in the browser at each landmark and at the arrival; the frame rate was not measured (the pane was hidden): with the models a frame draws 53 to 102 calls and 97,000 to 133,000 triangles, the downhill's start 58 and 106,000, the stand-ins 43 to 70 and 73,000 to 82,000. |
 | 2026-12-13 | **The rest of the kit placed** (7.3, the dressing of D5): the kit's banks and ends, the heaps, kiosks, telephone and sand boxes, post boxes, tram stops, tram poles and their wire, span lamps, trestles at two shut side streets, the corner blocks at the crossings' and side streets' mouths, flags and garlands on the fronts, the kit's street and finish banners, Bislett's rope with a crowd behind it, the yard's woodpiles and washing lines, `tramNew` and `tramOld` with its trailer (the traffic's tram boxes now 15.4 and 19.2 m), the boy's sled string (10.5). All of it stands behind the bank's line or overhead: nothing new is hit. Not placed: `frontD`'s gateway over the yard (the yard leaves the street along an arc, not through a front), `shopSign`, corner blocks at the route's arcs. The check passes unchanged; in the browser at 136 to 152 frames a second against the downhill's 163. |
+| 2026-12-13 | **The Palace's door to Bislett's front entrance, and the opening** (the user: "Do the three opening shots. But also the game should start by the door of the royal palace, and end at bislett stadium front entrance. Here you can use the model of the stadium that is built"). The skating's three model files and SKATE-MODELS.md taken from `claude/skate-3d-look-47127a` unchanged (the branch not merged). Section 1 begins in the porch (10 m and a 90° left of R 17, 6 m wide; the route 1,589 m); the Palace stands where its `carWaits` puts the car, level with the apron on a plinth. The stadium in its own frame at the route's end (`T.stadium`), drawn from the skating's parts or stand-ins; the old stand-in corner building gone. The arrival: the Princess along the runner and in at the middle entrance, the camera after her. The opening's three shots (7.2), skipped by any key or a tap, on the first try only. The clocks 1:46.5, 1:31.5 and 1:24.5 (1.5 s each for the porch); the check: every figure inside. |

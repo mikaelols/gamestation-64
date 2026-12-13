@@ -42,6 +42,14 @@
     keepOn: { en: 'Keep driving', nb: 'Kjør videre' },
     leave: { en: 'Leave the drive', nb: 'Avbryt kjøreturen' },
     again: { en: 'Again', nb: 'Igjen' },
+    // the opening's three shots (7.2)
+    opDate: { en: 'Friday 15 February 1952', nb: 'Fredag 15. februar 1952' },
+    opPlace: { en: 'The Royal Palace, Oslo. The Games open at Bislett at noon.', nb: 'Slottet, Oslo. Lekene åpnes på Bislett klokka tolv.' },
+    opPlan: { en: 'The Palace to Bislett stadion', nb: 'Slottet til Bislett stadion' },
+    opAllowed: { en: 'the time allowed', nb: 'tiden du har' },
+    opSkip: { en: 'Any key or a tap to skip', nb: 'Trykk en tast eller trykk på skjermen for å hoppe over' },
+    opPalace: { en: 'The Palace', nb: 'Slottet' },
+    opBislett: { en: 'Bislett stadion', nb: 'Bislett stadion' },
     menu: { en: 'To the menu', nb: 'Til menyen' },
     reset: { en: 'R: back on the road (+3 s)', nb: 'R: tilbake på veien (+3 s)' },
     resetTouch: { en: 'Back on the road (+3 s)', nb: 'Tilbake på veien (+3 s)' },
@@ -129,6 +137,10 @@
     const KEYMAP = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'hand', KeyH: 'horn' };
     vgp.onKey((ev) => {
       if (!V.active) return false;
+      if (R?.phase === 'opening') {
+        if (ev.type === 'keydown' && !ev.repeat) endOpening(R);
+        return true;
+      }
       if (ev.type === 'keydown' && ev.code === 'Escape') {
         if (R && !R.panel) togglePause();
         return true;
@@ -581,6 +593,239 @@
       vgp.store.set('drive.v1', all);
     }
     const camPos = new Vector3(), camLook = new Vector3();
+    // ---------- the opening: three shots (7.2) ----------
+    // (a) the Palace from the foot of Slottsbakken, the statue before it, the car at the porch, the date; (b) the
+    // Princess from the door through the arch to the car, the chauffeur holding the rear door, which shuts on her;
+    // (c) the route on a town plan of the time, with the streets' names and the time allowed. Any key or a tap skips.
+    const SHOT_A = 5.5, SHOT_C = 5.5;
+    function startOpening(r) {
+      r.phase = 'opening';
+      const intro = r.street.intro?.(0);
+      r.op = { t: 0, b: r.street.hasPrincess && intro ? intro.inT + 1.4 : 3.5 }; // intro(0): the car waits, empty
+      r.hud.node.classList.add('gone');
+      const cap = el('div', 'vgp-drv-opcap', [el('b', '', t('opDate')), el('span', '', t('opPlace'))]);
+      const plan = el('canvas', 'vgp-drv-plan');
+      const skip = el('div', 'vgp-drv-opskip', t('opSkip'));
+      const node = el('div', 'vgp-drv-open', [plan, cap, skip]);
+      node.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault();
+        if (R === r) endOpening(r);
+      });
+      vgp.ui()?.append(node);
+      r.op.node = node;
+      r.op.cap = cap;
+      r.op.plan = plan;
+    }
+    function endOpening(r) {
+      if (r.phase !== 'opening') return;
+      r.op.node.remove();
+      r.street.intro?.(-1); // she is in her seat, the door shut, the chauffeur at the wheel
+      r.phase = 'ready';
+      r.readyHold = 0.4; // the key that skipped does not start the car
+      r.hud.node.classList.remove('gone');
+      clearKeys();
+      r.camP = null;
+      cameraFor(r, 0, true);
+    }
+    function openingFrame(r, dt) {
+      const op = r.op;
+      op.t += dt;
+      const T = r.town, at = r.street.palaceAt;
+      const tb = op.t - SHOT_A, tc = tb - op.b;
+      r.street.update(dt, r.run);
+      if (!at) return endOpening(r);
+      if (op.t < SHOT_A) {
+        // (a) from the foot of the hill, pushing in a little
+        const k = op.t / SHOT_A;
+        r.street.intro?.(0);
+        const p = T.pointAt(T.secStart[1] - 4);
+        const [lx, ly, lz] = at(0, 10, 0);
+        camPos.set(p.x + (lx - p.x) * 0.08 * k, p.h + 2.4, p.z + (lz - p.z) * 0.08 * k);
+        camLook.set(lx, ly, lz);
+        camera.fov = 38;
+      } else if (tb < op.b) {
+        // (b) from inside the arcade: the door, then after her through the middle arch to the car's rear door
+        r.street.intro?.(tb);
+        const k = clamp((tb - 0.8) / Math.max(1, op.b - 2.2), 0, 1);
+        const e = k * k * (3 - 2 * k);
+        const [px, py, pz] = at(-2.6 + e * 0.8, 1.65, 1.0 + e * 1.0); // the lines of sight run through the middle arch
+        const a = at(0, 1.6, 0.4), b = at(1.5, 1.3, 9.0);
+        camPos.set(px, py, pz);
+        camLook.set(a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e);
+        camera.fov = 56;
+      } else if (tc < SHOT_C) {
+        r.street.intro?.(-1);
+        drawPlan(r, op.plan, clamp(tc / (SHOT_C * 0.6), 0, 1));
+      } else return endOpening(r);
+      op.cap.classList.toggle('show', op.t > 0.6 && op.t < SHOT_A - 0.4);
+      op.plan.classList.toggle('show', tc >= 0);
+      if (tc < 0) {
+        camera.position.copy(camPos);
+        camera.lookAt(camLook);
+        camera.updateProjectionMatrix();
+      }
+    }
+    /** the route drawn on a town plan of the time, `k` of it drawn so far */
+    function drawPlan(r, cv, k) {
+      const T = r.town;
+      const W2 = Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1)), H2 = Math.round(cv.clientHeight * Math.min(2, devicePixelRatio || 1));
+      if (!W2 || !H2) return;
+      if (cv.width !== W2 || cv.height !== H2) {
+        cv.width = W2;
+        cv.height = H2;
+      }
+      const g = cv.getContext('2d');
+      const u = Math.min(W2, H2) / 100;
+      // the paper, a margin and a faint grid of the plan's squares
+      g.fillStyle = '#ece1c6';
+      g.fillRect(0, 0, W2, H2);
+      g.strokeStyle = 'rgba(90, 70, 40, 0.12)';
+      g.lineWidth = u * 0.15;
+      for (let x = 0; x < W2; x += u * 8) g.strokeRect(x, -1, u * 8, H2 + 2);
+      for (let y = 0; y < H2; y += u * 8) g.strokeRect(-1, y, W2 + 2, u * 8);
+      // the corridors' extent, fitted
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (const C of T.corridors) for (let i = 0; i < C.n; i += 4) {
+        x0 = Math.min(x0, C.x[i]);
+        x1 = Math.max(x1, C.x[i]);
+        z0 = Math.min(z0, C.z[i]);
+        z1 = Math.max(z1, C.z[i]);
+      }
+      const St = r.street.stadium;
+      if (St) {
+        x0 = Math.min(x0, St.x - 60);
+        x1 = Math.max(x1, St.x + 60);
+        z0 = Math.min(z0, St.z - 60);
+        z1 = Math.max(z1, St.z + 60);
+      }
+      const sc = Math.min((W2 - u * 30) / (x1 - x0), (H2 - u * 26) / (z1 - z0));
+      const ox = W2 / 2 - ((x0 + x1) / 2) * sc, oz = H2 / 2 + u * 3 - ((z0 + z1) / 2) * sc;
+      const X = (x) => ox + x * sc, Z = (z) => oz + z * sc;
+      // the streets: every corridor as a pale band with a dark edge, and the crossing streets across
+      const band = (C, w0) => {
+        g.beginPath();
+        for (let i = 0; i < C.n; i += 2) (i ? g.lineTo : g.moveTo).call(g, X(C.x[i]), Z(C.z[i]));
+        g.lineWidth = w0;
+        g.stroke();
+      };
+      g.lineCap = g.lineJoin = 'round';
+      g.strokeStyle = '#5b4a33';
+      for (const C of T.corridors) band(C, Math.max(2, 13 * sc + u * 0.35));
+      g.strokeStyle = '#f7f0dc';
+      for (const C of T.corridors) band(C, Math.max(1, 13 * sc));
+      g.strokeStyle = '#5b4a33';
+      g.lineWidth = u * 0.3;
+      for (const x of T.crossings || []) {
+        const p = T.pointAt(x.s);
+        const nx = -Math.sin(p.psi), nz = Math.cos(p.psi);
+        g.beginPath();
+        g.moveTo(X(p.x - nx * 90), Z(p.z - nz * 90));
+        g.lineTo(X(p.x + nx * 90), Z(p.z + nz * 90));
+        g.stroke();
+      }
+      // the Palace and the stadium, as blocks
+      g.fillStyle = '#8b7a5c';
+      const block = (cx, cz, psi, a, b) => {
+        g.save();
+        g.translate(X(cx), Z(cz));
+        g.rotate(psi);
+        g.fillRect(-a * sc, -b * sc, 2 * a * sc, 2 * b * sc);
+        g.restore();
+      };
+      const pal = r.street.palaceAt?.(0, 0, -9);
+      if (pal) block(pal[0], pal[2], T.start.psi, 50, 9);
+      if (St) {
+        g.beginPath();
+        g.ellipse(X(St.x), Z(St.z), 111 * sc, 61 * sc, -St.rotY, 0, Math.PI * 2); // its long axis along the last stretch
+        g.fill();
+      }
+      // the route, drawn on in red up to k
+      const M = T.main;
+      const n = Math.max(2, Math.floor(M.n * k));
+      g.strokeStyle = '#b3171d';
+      g.lineWidth = u * 0.9;
+      g.beginPath();
+      for (let i = 0; i < n; i += 2) (i ? g.lineTo : g.moveTo).call(g, X(M.x[i]), Z(M.z[i]));
+      g.stroke();
+      // the names: the sections' streets, the Palace and the stadium
+      g.fillStyle = '#3b2c1a';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const boxes = []; // the labels drawn so far, so that none lies over another
+      const label = (txt, x, z, size, italic = true, tries = [[0, 0]]) => {
+        g.font = `${italic ? 'italic ' : ''}${Math.round(u * size)}px 'Playfair Display', Georgia, serif`;
+        const w = g.measureText(txt).width / 2 + u, h = u * size * 0.7;
+        let at = null;
+        for (const [dx, dy] of tries) {
+          const bx = X(x) + dx, by = Z(z) + dy;
+          if (!boxes.some((b) => Math.abs(b[0] - bx) < b[2] + w && Math.abs(b[1] - by) < b[3] + h)) {
+            at = [bx, by];
+            break;
+          }
+        }
+        if (!at) at = [X(x) + tries[0][0], Z(z) + tries[0][1]];
+        boxes.push([at[0], at[1], w, h]);
+        g.lineWidth = u * 0.6;
+        g.strokeStyle = 'rgba(236, 225, 198, 0.9)';
+        g.strokeText(txt, at[0], at[1]);
+        g.fillText(txt, at[0], at[1]);
+      };
+      const seen = new Set();
+      Town.SECTIONS.forEach((S, i) => {
+        const nm = vgp.t(S.name);
+        if (seen.has(nm)) return;
+        seen.add(nm);
+        const s0 = T.secStart[i], s1 = T.secStart[i + 1] ?? T.finish;
+        const p = T.pointAt((s0 + s1) / 2);
+        // beside the street, either side and further out until it is clear of the others
+        const nx = -Math.sin(p.psi), nz = Math.cos(p.psi);
+        const tries = [];
+        for (const k of [9, 14, 20, 27]) for (const sd of i % 2 ? [1, -1] : [-1, 1]) tries.push([nx * u * k * sd, nz * u * k * sd]);
+        label(nm, p.x, p.z, 2.3, true, tries);
+      });
+      if (St) label(t('opBislett'), St.x, St.z, 2.8, false);
+      if (pal) label(t('opPalace'), pal[0], pal[2], 2.8, false, [[-u * 12, -u * 3], [-u * 12, u * 4], [u * 12, -u * 4]]);
+      // the title, and the clock with the time allowed
+      g.textAlign = 'left';
+      g.font = `${Math.round(u * 4)}px 'Playfair Display', Georgia, serif`;
+      g.fillStyle = '#3b2c1a';
+      g.fillText(t('opPlan'), u * 5, u * 7);
+      const cx = W2 - u * 12, cy = H2 - u * 17, rad = u * 7.5;
+      g.fillStyle = '#f7f0dc';
+      g.strokeStyle = '#3b2c1a';
+      g.lineWidth = u * 0.5;
+      g.beginPath();
+      g.arc(cx, cy, rad, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      const allowed = r.run.diff.clock;
+      for (let m = 0; m < 60; m += 5) {
+        const a = (m / 60) * Math.PI * 2;
+        g.beginPath();
+        g.moveTo(cx + Math.sin(a) * rad * 0.82, cy - Math.cos(a) * rad * 0.82);
+        g.lineTo(cx + Math.sin(a) * rad * 0.94, cy - Math.cos(a) * rad * 0.94);
+        g.stroke();
+      }
+      // the hand sweeps the time allowed, a red sector for it
+      const sweep = ((allowed / 60) % 1 || 1) * Math.PI * 2 * k;
+      g.fillStyle = 'rgba(179, 23, 29, 0.25)';
+      g.beginPath();
+      g.moveTo(cx, cy);
+      g.arc(cx, cy, rad * 0.8, -Math.PI / 2, -Math.PI / 2 + sweep);
+      g.fill();
+      g.strokeStyle = '#b3171d';
+      g.beginPath();
+      g.moveTo(cx, cy);
+      g.lineTo(cx + Math.sin(sweep) * rad * 0.78, cy - Math.cos(sweep) * rad * 0.78);
+      g.stroke();
+      g.textAlign = 'center';
+      g.fillStyle = '#3b2c1a';
+      g.font = `${Math.round(u * 3)}px 'Playfair Display', Georgia, serif`;
+      g.fillText(fmt(allowed), cx, cy + rad + u * 3.4);
+      g.font = `italic ${Math.round(u * 2)}px 'Playfair Display', Georgia, serif`;
+      g.fillText(t('opAllowed'), cx, cy + rad + u * 5.6);
+    }
+
     function cameraFor(r, dt, snap = false) {
       const c = r.run.car;
       const T = r.town;
@@ -604,6 +849,13 @@
         const k2 = clamp((r.arriveT || 0) / 3, 0, 1);
         camPos.set(ax - cs * (5.2 - k2 * 1.6) - sn * (4.6 - k2 * 1.0), h + 1.7 - k2 * 0.2, az - sn * (5.2 - k2 * 1.6) + cs * (4.6 - k2 * 1.0));
         camLook.set(ax - sn * 0.6, h + 1.15, az + cs * 0.6);
+        // then after her, from behind and the street's side, along the runner to the door under the rings
+        const her = r.street.princessAt?.();
+        if (her && r.arriveT > 3.3) {
+          r.herLook = (r.herLook || camLook.clone()).lerp(her.clone().setY(h + 2.2), Math.min(1, dt * 3));
+          camPos.set(her.x - cs * 6.5 + sn * 2.6, h + 2.6, her.z - sn * 6.5 - cs * 2.6);
+        }
+        if (r.herLook) camLook.copy(r.herLook);
         if (!r.camP) r.camP = camPos.clone();
         r.camP.lerp(camPos, Math.min(1, dt * 2.5));
         r.fov += (52 - r.fov) * Math.min(1, dt * 2);
@@ -710,7 +962,7 @@
         if (o.auto) {
           R.phase = 'drive';
           R.hud.help.classList.add('gone');
-        }
+        } else if (o.opening !== false) startOpening(R);
       });
     };
 
@@ -833,6 +1085,8 @@
       const c = run.car;
       film.tick(dt, c.speed);
       if (r.paused) return;
+      if (r.phase === 'opening') return openingFrame(r, dt);
+      if (r.readyHold > 0) r.readyHold -= dt;
       // the hands: keys ramp (7.1), the thumb and the stick are read as they are
       const kThr = held.up || tapped.up ? 1 : 0, kBrk = held.down || tapped.down ? 1 : 0;
       r.thr += clamp(kThr - r.thr, -dt / 0.08, dt / 0.12);
@@ -851,7 +1105,7 @@
       const hand = held.hand || pad.hand;
       const horn = held.horn || pad.horn;
       for (const k of Object.keys(tapped)) tapped[k] = false;
-      if (r.phase === 'ready' && (thr > 0.05 || steer !== 0)) {
+      if (r.phase === 'ready' && !(r.readyHold > 0) && (thr > 0.05 || steer !== 0)) {
         r.phase = 'drive';
         r.hud.help.classList.add('gone');
         princess(r, 'start');
@@ -879,8 +1133,9 @@
         }
         r.arriveT += dt;
         r.street.car.door?.(clamp((r.arriveT - 0.7) / 1.1, 0, 1));
-        r.street.arrive?.(r.arriveT); // the chauffeur at the door, the constable's salute (and the Princess, 10.3)
-        if (r.phase === 'arrive' && r.arriveT > 3.4) {
+        // the chauffeur at the door, the constable's salute, the Princess along the runner and in at the door (8.2)
+        const inside = r.street.arrive?.(r.arriveT);
+        if (r.phase === 'arrive' && r.arriveT > 3.4 && (inside !== false || r.arriveT > 14)) {
           r.phase = 'held';
           snd.quiet();
           r.resolve(r.arriveRes);
@@ -985,7 +1240,7 @@
     }
 
     function showTestPanel(r, res) {
-      const again = el('button', 'mb-btn primary', t('again'), { type: 'button', onclick: () => V.run(r.o) });
+      const again = el('button', 'mb-btn primary', t('again'), { type: 'button', onclick: () => V.run({ ...r.o, opening: false }) });
       const menu = el('button', 'mb-btn ghost', t('menu'), { type: 'button', onclick: () => V.leave() });
       const head = res.status === 'ok' ? `${t('onTime')} · ${fmt(res.left)} ${t('left')}` : `${t('late')} · ${fmt(-res.left)} ${t('over')}`;
       const rows = [

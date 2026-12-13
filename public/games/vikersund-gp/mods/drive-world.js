@@ -1026,6 +1026,9 @@
       // streets shut by the bank and trestles
       const MOUTHS = T.crossings.map((c) => ({ s: c.s, half: 5, sides: [-1, 1], open: true }));
       MOUTHS.push({ s: T.secStart[2] + 200, half: 4.5, sides: [1], open: false }, { s: T.secStart[6] + 100, half: 4.5, sides: [-1], open: false });
+      // the Palace's porch: open to the arcade on the right, nothing on its pavements
+      const PORCH = T.porch || 0;
+      if (PORCH) MOUTHS.push({ s: PORCH / 2 - 6, half: PORCH / 2 + 4, sides: [1], open: true });
       const inMouth = (s, side, pad = 0) => MOUTHS.some((m) => m.sides.includes(side) && Math.abs(s - m.s) < m.half + pad);
       // what already stands on the pavements: lamps, poles, kiosks (a point and its radius)
       const spots = [];
@@ -1425,7 +1428,7 @@
         }
       }
       // lamp posts on both pavements, staggered, every 32 m
-      for (let s = 10, k = 0; s < T.finish; s += 16, k++) {
+      for (let s = PORCH + 10, k = 0; s < T.finish; s += 16, k++) {
         const side = k % 2 ? 1 : -1;
         const p = T.pointAt(s);
         const d = side * (p.w / 2 + 2.4);
@@ -1471,7 +1474,7 @@
         for (let k = 0; k <= 12; k += 1.5)
           for (const sg of k ? [1, -1] : [1]) {
             const ss = s + sg * k;
-            if (ss < 5 || ss > T.finish + 20 || inMouth(ss, side, rad + 1) || !pathFree(ss)) continue;
+            if (ss < PORCH + 5 || ss > T.finish + 20 || inMouth(ss, side, rad + 1) || !pathFree(ss)) continue;
             const q = P(ss, side * (T.pointAt(ss).w / 2 + out));
             if (insideAny(q.x, q.z, rad + 0.3) || blocked(q.x, q.z, rad + 0.5) || !free(q.x, q.z, rad)) continue;
             take(q.x, q.z, rad);
@@ -1613,17 +1616,29 @@
           owned.push(g, m);
         }
       }
-      // the Palace behind the start: long, cream, three floors and a portico
+      // the Palace's frame: the car waits at its carWaits (0, 0, 10) heading along its −x, the main door on its right
+      const palPhi = T.start.psi - Math.PI / 2;
+      const palO = [T.start.x - Math.cos(palPhi) * 10, T.start.z - Math.sin(palPhi) * 10];
+      /** a point of the Palace's frame in the world: [x, y, z] */
+      const palY = LM?.palace ? LM.palace.y : main.h[0];
+      const palaceAt = (lx, ly, lz) => [palO[0] + lx * Math.sin(palPhi) + lz * Math.cos(palPhi), palY + ly, palO[1] - lx * Math.cos(palPhi) + lz * Math.sin(palPhi)];
+      // the Palace stands level with the apron: its plinth, down to where the park falls away behind it
+      if (LM?.palace) lm.box(palO[0], palY - 4, palO[1], palPhi - Math.PI / 2, -50.6, 50.6, -18.6, 0.8, 0, 4.02, C.stone);
+      // the Palace behind the car: long, cream, three floors, the porch under the columns (the stand-in)
       if (!LM?.palace) {
-        const st = T.start;
-        const bx = st.x - Math.cos(st.psi) * 38, bz = st.z - Math.sin(st.psi) * 38;
-        const h0 = main.h[0] - 0.5;
-        lm.box(bx, h0, bz, st.psi + Math.PI / 2, -55, 55, -9, 9, 0, 17, C.cream, C.cream, 3.5, 3.2);
-        lmRoof.box(bx, h0, bz, st.psi + Math.PI / 2, -55.4, 55.4, -9.4, 9.4, 17, 18.2, C.roof);
-        lm.box(bx + Math.cos(st.psi) * 9.5, h0, bz + Math.sin(st.psi) * 9.5, st.psi + Math.PI / 2, -9, 9, -1.5, 1.5, 0, 12, C.stone, C.roof);
-        // Karl Johan's statue on the square: a plinth and the rider
-        const sx = st.x + Math.cos(st.psi) * 34 - Math.sin(st.psi) * -16, sz = st.z + Math.sin(st.psi) * 34 + Math.cos(st.psi) * -16;
-        if (!insideAny(sx, sz, 2) && !LM?.statue) lm.box(sx, h0, sz, st.psi, -3, 3, -1.5, 1.5, 0, 5, C.stone).box(sx, h0, sz, st.psi, -1.8, 1.8, -0.5, 0.5, 5, 8.5, lin('#3f4a44'));
+        const h0 = main.h[0] - 0.3;
+        const bp = palPhi - Math.PI / 2; // a box's x along the Palace's x, its z along the Palace's +z
+        lm.box(palO[0], h0, palO[1], bp, -50, 50, -18, 0, 0, 21, C.cream, C.cream, 3.5, 3.2);
+        lmRoof.box(palO[0], h0, palO[1], bp, -50.4, 50.4, -18.4, 0.4, 21, 22.2, C.roof);
+        // the porch: its roof on two walls, the middle arch open
+        lm.box(palO[0], h0, palO[1], bp, -12.85, 12.85, 0, 6.4, 5.9, 8.7, C.stone, C.roof);
+        for (const a of [-12.85, 12.45]) lm.box(palO[0], h0, palO[1], bp, a, a + 0.4, 0, 6.4, 0, 5.9, C.stone);
+      }
+      // Karl Johan's statue on the square: a plinth and the rider (the stand-in, beside the way out of the porch)
+      if (!LM?.statue) {
+        const q = T.pointAt((T.porch || 0) + 34, -16);
+        const sx = q.x - Math.sin(q.psi) * -16, sz = q.z + Math.cos(q.psi) * -16;
+        if (!insideAny(sx, sz, 2)) lm.box(sx, q.h - 0.3, sz, q.psi, -3, 3, -1.5, 1.5, 0, 5, C.stone).box(sx, q.h - 0.3, sz, q.psi, -1.8, 1.8, -0.5, 0.5, 5, 8.5, lin('#3f4a44'));
       }
       // the University's three buildings on the left of Karl Johans gate, Nationaltheatret on the right
       const s2 = T.secStart[1];
@@ -1701,22 +1716,42 @@
       let runnerAt = null;
       const fin = T.pointAt(T.finish);
       const bay = T.pointAt(T.finish + Town.BAY - 2);
-      {
-        const d0 = fin.w / 2 + 9;
-        for (let i = 0; i < 4; i++) mark(T.finish - 30 + i * 18.1, d0, 18.1, 14, 10.7, lin('#d7cfbd'), C.roof);
-        // the stands' backs beyond the corner, and four floodlight masts
-        const sx = bay.x + Math.cos(bay.psi) * 60, sz = bay.z + Math.sin(bay.psi) * 60;
-        lm.box(sx, bay.h, sz, bay.psi, -40, 40, -50, 50, 0, 9, lin('#bdb5a5'), C.roof, 3.5, 3.2);
-        for (const [a, b] of [[-45, -55], [45, -55], [-45, 55], [45, 55]]) {
-          const x = sx + a * Math.cos(bay.psi) - b * Math.sin(bay.psi), z = sz + a * Math.sin(bay.psi) + b * Math.cos(bay.psi);
-          lm.tube(x, bay.h, z, 0, 32, 0.5, 0.3, C.grey, 6).box(x, bay.h, z, bay.psi, -2, 2, -0.3, 0.3, 30, 33, C.grey);
+      const St = T.stadium;
+      const STADIUM = ['skTerraces', 'skRoofs', 'skBuilding', 'skRings', 'skLettering', 'skMasts', 'skMastLamps', 'skLamps', 'skLampGlobes', 'skFlags'];
+      if (St && D.part('skBuilding')) {
+        // the stadium as the street sees it (SKATE-MODELS.md 3): the corner building with its rings, lettering and
+        // flags, the people and the heaps before it, the outer wall, the roofs, the masts and lamps over them; the
+        // crowd's sheets (they want the skating's picture), the pavilion and the town round it (skate-city.vgm: it
+        // would stand on the drive's own streets) are left out
+        const sb = builder();
+        const phiS = Math.PI / 2 - St.rotY; // the stadium's +x is the route's last heading turned about
+        for (const n of STADIUM) if (D.part(n)) sb.part(D.part(n), St.x, St.y - 0.02, St.z, phiS);
+        const g = sb.geometry();
+        const m = W.lambert({ side: 2 });
+        const mesh = new Mesh(g, m);
+        mesh.castShadow = mesh.receiveShadow = true;
+        group.add(mesh);
+        owned.push(g, m);
+      } else if (St) {
+        // its stand-in: the corner building's three middle fronts square to the street, the stands' back, four masts
+        const bp = Math.PI - St.rotY + Math.PI; // a box's x along the stadium's x
+        const box = (lx, lz, a0, a1, b0, b1, h, colr) => {
+          const [x, z] = St.world(lx, lz);
+          lm.box(x, St.y - 0.02, z, bp, a0, a1, b0, b1, 0, h, colr, C.roof, 3.5, 3.2);
+        };
+        box(111.5, 0, -7.4, 7.4, -27, 27, 10.7, lin('#d7cfbd'));
+        box(0, 0, -111, 104, -61, 61, 10.7, lin('#bdb5a5'));
+        box(119.2, -2.6, -0.4, 0.4, -1.6, 1.6, 4, C.stone); // the middle entrance
+        for (const [a, b] of [[-46.9, -63.4], [46.9, -63.4], [-46.9, 63.4], [46.9, 63.4]]) {
+          const [x, z] = St.world(a, b);
+          lm.tube(x, St.y, z, 0, 30, 0.5, 0.3, C.grey, 6);
         }
-        // the runner, red, at the stadium's door at the end of the bay
+      }
+      {
+        // the runner, red, along the bay's right kerb towards the middle entrance
         const rx = bay.x - Math.sin(bay.psi) * (bay.w / 2 - 1.2), rz = bay.z + Math.cos(bay.psi) * (bay.w / 2 - 1.2);
         if (kit('runner')) runnerAt = { x: rx, y: bay.h, z: rz, phi: bay.psi + Math.PI / 2 };
         else lm.box(rx, bay.h, rz, bay.psi, -4.5, 4.5, -0.9, 0.9, 0.01, 0.04, lin('#a3141c'));
-        // the door the runner leads to: a stone frame in the corner building
-        lm.box(rx - Math.sin(bay.psi) * 3, bay.h, rz + Math.cos(bay.psi) * 3, bay.psi, -2, 2, -0.4, 0.4, 0, 4, C.stone);
       }
       const lmG = lm.geometry(), lmRG = lmRoof.geometry();
       const frontMat = W.lambert({ map: pics.front });
@@ -1910,6 +1945,31 @@
         princess.visible = false;
         car.group.add(princess);
       }
+      const V3 = car.group.position.constructor;
+      /** a walk through points (the car's frame) at `speed`: where she is t seconds on, and which way she faces */
+      const walk = (pts, t, speed = 1.25) => {
+        let d = Math.max(0, t) * speed;
+        for (let i = 1; i < pts.length; i++) {
+          const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
+          const L = Math.hypot(bx - ax, bz - az);
+          const face = Math.atan2(-(bz - az), bx - ax);
+          if (d <= L || i === pts.length - 1) {
+            const k = L ? Math.min(1, d / L) : 1;
+            return { x: ax + (bx - ax) * k, z: az + (bz - az) * k, face, done: d >= L && i === pts.length - 1 };
+          }
+          d -= L;
+        }
+        return { x: pts[0][0], z: pts[0][1], face: 0, done: true };
+      };
+      /** a world point in the car's frame, [x, z] */
+      const carLocal = (x, z) => {
+        car.group.updateMatrixWorld(true);
+        const v = car.group.worldToLocal(new V3(x, car.group.position.y, z));
+        return [v.x, v.z];
+      };
+      let path = null; // her way in at the stadium, in the car's frame (made when she first walks it)
+      let pace = 1.3;
+      let inside = false;
       /** the arrival (8.2): t seconds since the car stood at the door; below 0, everything as it was */
       function arrive(tA) {
         const on = tA >= 0;
@@ -1922,14 +1982,59 @@
           // out of the door and onto the runner, turned to the stadium
           princess.position.set(-1.5 + k * 0.6, 0, 1.05 + k * 1.4);
           princess.rotation.y = -Math.PI / 2 + k * (Math.PI / 2 - 0.2);
+          if (!on) {
+            path = null;
+            inside = false;
+          }
+          // then along the runner and in at the middle entrance under the rings
+          if (on && tA > 3.3 && St) {
+            if (!path) {
+              const far = T.pointAt(T.finish + Town.BAY - 2 + 4.2, bay.w / 2 - 1.2);
+              path = [[-0.9, 2.45], carLocal(far.x, far.z), carLocal(St.door[0], St.door[1])];
+              // a stately walk, but in at the door within about seven seconds wherever the car stopped
+              let len = 0;
+              for (let i = 1; i < path.length; i++) len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+              pace = Math.max(1.3, len / 7);
+            }
+            const w = walk(path, tA - 3.3, pace);
+            princess.position.set(w.x, 0, w.z);
+            princess.rotation.y = w.face;
+            if (w.done) princess.visible = false;
+            inside = w.done;
+          }
         }
         if (copB) {
           const sal = on && tA > 1.6 && !!copB.salute;
           if (copB.salute) copB.salute.visible = sal;
           copB.right.visible = !sal;
         }
+        // whether the arrival has played out: she is in at the door, or (without her model) the door is open
+        return princess && St ? inside : tA > 3.4;
       }
       arrive(-1);
+      /** the opening's second shot (7.2): t seconds into it, the Princess from the Palace's door through the middle arch
+       * to the car, the chauffeur holding the rear door, which shuts on her seated; below 0, everything as it was */
+      function intro(t) {
+        if (t < 0) {
+          car.door?.(0);
+          arrive(-1);
+          return;
+        }
+        const walkIn = [[0, 9.4], [0, 3.6], [-1.5, 1.05]]; // the door, the arch, the car's step (the car's frame)
+        const w = walk(walkIn, t - 0.8, 1.2);
+        const inT = 0.8 + 8.7 / 1.2; // when she is in
+        car.door?.(t < 0.6 ? t / 0.6 : t < inT + 0.3 ? 1 : clampN(1 - (t - inT - 0.3) / 0.5, 0, 1));
+        if (chauffeur) chauffeur.visible = t < inT + 1.2;
+        if (car.extras?.driver && chauffeur) car.extras.driver.visible = !chauffeur.visible;
+        if (princess) {
+          princess.visible = t > 0.8 && !w.done;
+          princess.position.set(w.x, 0, w.z);
+          princess.rotation.y = w.face;
+          if (car.extras?.rider) car.extras.rider.visible = w.done || t <= 0.8 ? w.done : false;
+        }
+        return { inT };
+      }
+      intro(-1);
 
       let clockT = -1;
       let traffic = null;
@@ -1942,6 +2047,17 @@
         chunks,
         landmarks: LM,
         arrive,
+        intro,
+        palaceAt,
+        stadium: St,
+        hasPrincess: !!princess,
+        /** where the Princess is in the world while she walks, or null */
+        princessAt() {
+          if (!princess?.visible) return null;
+          const v = new V3();
+          princess.getWorldPosition(v);
+          return v;
+        },
         // February midday at 60° north: the sun 15° up in the south, thin cloud, haze closing the views at 400 m
         fog: 0.0042,
         light: { dir: [0.18, 0.27, 0.95], sunColor: '#ffe6c4', sunInt: 4.6, hemiSky: '#b4c4dc', hemiGround: '#e2dccf', hemiInt: 1.45, top: '#8ea8c8', mid: '#c3cfdc', horizon: '#e9e4da', fog: '#dcdfe2', bg: '#dcdfe2' },

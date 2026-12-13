@@ -125,8 +125,9 @@
     for (const [s, side] of [[S(3) + 140, -1], [S(3) + 150, -1], [S(3) + 160, -1], [S(5) + 40, -1], [S(7) + 30, -1], [S(7) + 100, 1], [S(8) + 30, 1], [S(8) + 48, -1], [S(8) + 85, 1], [S(9) + 70, -1], [S(9) + 190, -1]]) parked(s, side);
 
     // ---------- people in the street (6.3) ----------
-    across('person', 30, -15, 15, -1e9, 3.6, { guard: true }); // two guardsmen crossing Slottsplassen
-    across('person', 32, -16.2, 13.8, -1e9, 3.6, { guard: true });
+    const P0 = T.porch || 0; // the porch's metres before the square
+    across('person', P0 + 30, -15, 15, -1e9, 3.6, { guard: true }); // two guardsmen crossing Slottsplassen
+    across('person', P0 + 32, -16.2, 13.8, -1e9, 3.6, { guard: true });
     for (const s of [S(2) + 40, S(2) + 105, S(2) + 205]) walker(s);
     walker(S(2) + 150, 55, { boy: true }); // a boy chasing his cap
     for (const s of [S(3) + 60, S(3) + 150, S(3) + 250]) walker(s);

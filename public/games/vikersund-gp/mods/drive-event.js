@@ -85,7 +85,7 @@
       E.tries++;
       let res;
       try {
-        res = await vgp.drive.run({ difficulty: diff() });
+        res = await vgp.drive.run({ difficulty: diff(), opening: E.tries === 1 }); // the opening's shots once (7.2)
       } catch (err) {
         console.error('[vgp] the drive failed', err);
         res = { status: 'left' };

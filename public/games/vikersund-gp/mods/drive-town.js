@@ -28,7 +28,11 @@
     {
       n: 1, name: { en: 'Slottsbakken', nb: 'Slottsbakken' }, h: [27, 17],
       pieces: [
-        { L: 18, w: 30 }, // Slottsplassen: from the steps, the statue ahead
+        // the start (the user, 2026-12-13): the car waits in the Palace's carriage porch, along its front, the main
+        // door on its right; it runs out along the apron and turns left onto the square where the user's line begins
+        { L: 10, w: 6, porch: true },
+        { a: 90, R: 17, w: 6, porch: true },
+        { L: 18, w: 30 }, // Slottsplassen: the statue ahead
         { a: 15, R: 45, w: 30 }, // round the statue's foot
         { a: -15, R: 45, w: 22 },
         { L: 78.4, w: 14 }, // down the hill between the lindens
@@ -92,6 +96,11 @@
   // follow the user's choice of route length or clock (DRIVE.md 12).
   const ROUTE = { scale: 1 };
   const BAY = 35; // past the line: the bay before the stadium's door
+  const WAIT = 4; // where the car waits: 4 m along the apron, before the Palace's middle arch (carWaits)
+  // the stadium (Bislett, the skating's skate-venue.vgm, in its own frame: SKATE-MODELS.md 3): the bay's end stands at
+  // (129, −7.5) of it, between the heaps of shovelled snow before the corner building's middle front, the route's last
+  // stretch running along its −x, straight at the middle entrance (x 118.9)
+  const STADIUM = { end: [129, -7.5], door: [119.3, -2.6] };
   const START_PSI = 34 * RAD; // south-east down the hill (34° south of east, as the user's line leaves the Palace)
   const STEP = 1; // m between samples of a centre line
 
@@ -223,7 +232,12 @@
     }
     const finish = s0;
     all.push({ L: BAY, w: 10, sec: 9, bay: true });
-    const main = sampleLine(all, 0, 0, START_PSI);
+    // the porch's pieces end where the user's line begins, at (0, 0) along START_PSI: start the line so that they do
+    const porch = all.filter((p) => p.porch);
+    const PORCH = porch.reduce((a, p) => a + (p.L != null ? p.L : Math.abs(p.a) * RAD * p.R), 0);
+    const turn0 = porch.reduce((a, p) => a + (p.L != null ? 0 : p.a), 0) * RAD; // left turns lower psi
+    const pe = sampleLine(porch, 0, 0, START_PSI + turn0);
+    const main = sampleLine(all, -pe.x[pe.n - 1], -pe.z[pe.n - 1], START_PSI + turn0);
     main.id = 'main';
     // each sample's section and height: the heights ease between the sections' ends
     main.sec = new Int8Array(main.n);
@@ -246,8 +260,18 @@
       length: main.len,
       main,
       corridors: [main],
-      start: { x: main.x[0] + Math.cos(START_PSI) * 4, z: main.z[0] + Math.sin(START_PSI) * 4, psi: START_PSI },
+      start: { x: main.x[WAIT / STEP], z: main.z[WAIT / STEP], psi: main.psi[WAIT / STEP], s: WAIT },
+      porch: PORCH,
     };
+    // the stadium's frame: a point of it (lx, lz) to the world; its y 0 at the bay's end; rotation.y for three.js
+    {
+      const e = main.n - 1, pe2 = main.psi[e];
+      const c = Math.cos(pe2), sn = Math.sin(pe2);
+      const [ex, ez] = STADIUM.end;
+      const world = (lx, lz) => [main.x[e] - (lx - ex) * c + (lz - ez) * sn, main.z[e] - (lx - ex) * sn - (lz - ez) * c];
+      const [ox, oz] = world(0, 0);
+      T.stadium = { x: ox, z: oz, y: main.h[e], rotY: Math.PI - pe2, world, door: world(...STADIUM.door), end: STADIUM.end };
+    }
 
     // the turns the HUD names, and where they are
     T.turns = [];
@@ -306,12 +330,12 @@
       { n: 9, s0: finish - 46, s1: finish - 36, d0: -4, d1: 2 },
     ];
     T.sand = [
-      { s0: S(1) + 104, s1: S(1) + 128, d0: -8, d1: 8 }, // Slottsbakken's foot
+      { s0: S(1) + PORCH + 104, s1: S(1) + PORCH + 128, d0: -8, d1: 8 }, // Slottsbakken's foot
       { s0: turnAt(3) - 32, s1: turnAt(3) + 6, d0: -8, d1: 8 }, // after ice 2
       { s0: S(3) + 73.3 + 48 + 10, s1: S(3) + 73.3 + 48 + 26, d0: -5, d1: 5 }, // crossing 1, Kristian Augusts gate
       { s0: S(6) + 28.8 + 14 - 4, s1: S(6) + 85, d0: -12, d1: 12 }, // Holbergs plass
     ];
-    T.cobbles = [{ s0: S(1) + 96, s1: S(1) + 106, d0: -7, d1: 7 }];
+    T.cobbles = [{ s0: S(1) + PORCH + 96, s1: S(1) + PORCH + 106, d0: -7, d1: 7 }];
     // tram rails: lengthwise in the street (two tracks, 1.435 m gauge, centred 1.6 m each side of the middle), or a
     // crossing street's rails across it
     const G2 = 1.435 / 2;
@@ -738,9 +762,9 @@
     // 1:15 without traffic and 1:21 to 1:23 with it. Normal is 1:30, the "about a minute and a half" first asked for;
     // hard is about the driver's own time in traffic. (With the car of the first plan they were 2:05, 1:55 and 1:47.)
     // help: the game's hand on a slide; tc: how far past the grip's peak the rear wheels may spin (drive-physics.js)
-    easy: { clock: 105, help: 1, tc: 3, abs: true, penalty: 3 },
-    normal: { clock: 90, help: 0.75, tc: 4, abs: true, penalty: 5 },
-    hard: { clock: 83, help: 0.45, tc: 6, abs: true, penalty: 5 },
+    easy: { clock: 106.5, help: 1, tc: 3, abs: true, penalty: 3 },
+    normal: { clock: 91.5, help: 0.75, tc: 4, abs: true, penalty: 5 },
+    hard: { clock: 84.5, help: 0.45, tc: 6, abs: true, penalty: 5 },
   };
 
   class Run {
@@ -925,15 +949,19 @@
 
     // the Palace: its front to the square, the car waiting 10 m before the middle arch, facing down the hill
     if (L.lmPalace) {
+      // the car waits at carWaits (0, 0, 10 in its frame) heading along its −x: the Palace's +z is the car's left
       const st = T.start;
-      const ps = search([0], [10, 14, 18, 24, 30, 36, 42, 50], (_, back) => [at('lmPalace', st.x - Math.cos(st.psi) * back, st.z - Math.sin(st.psi) * back, st.psi)]);
-      if (ps) out.palace = ps[0];
+      const cw = L.lmPalace.steps?.carWaits?.at || [0, 0, 10];
+      const phi = st.psi - Math.PI / 2;
+      const ox = st.x - Math.cos(phi) * cw[2] - Math.sin(phi) * cw[0], oz = st.z - Math.sin(phi) * cw[2] + Math.cos(phi) * cw[0];
+      out.palace = at('lmPalace', ox, oz, phi);
+      out.palace.y = groundAt(st.x, st.z); // the arcade's floor level with the apron the car waits on (a plinth below)
     }
     // Karl Johan's statue in the half ring of the terrace, the steps down along the route, beside the way down
     if (L.lmPalaceTerrace && L.lmStatue) {
       const tOut = L.lmPalaceTerrace.outline.concat(L.lmPalaceTerrace.outline.slice().reverse().map(([x, z]) => [-x, z]));
       const steps = [[-6, 29.4], [6, 29.4], [6, 34], [-6, 34]];
-      const ps = search([40, 50, 35, 60, 30], [0], (s) => {
+      const ps = search([40, 50, 35, 60, 30].map((s) => s + (T.porch || 0)), [0], (s) => {
         for (let off = 18; off <= 70; off += 2) {
           for (const side of [-1, 1]) {
             const p = T.pointAt(s);
