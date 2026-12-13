@@ -376,6 +376,145 @@
       };
     };
 
+    // ---------- the traffic and the people (drive-traffic.js): stand-ins, or the model's parts when there ----------
+    /** one thing's picture, its origin at its middle on the road, +x its front, +z its right */
+    function thingGeometry(it) {
+      const B = builder();
+      const paintC = lin(it.paint || '#2b3a4a');
+      const tyre = lin('#151515'), glass = lin('#3b4652'), chrome = lin('#b9bcc0'), snow = lin('#f2f5f8');
+      const cream = lin('#e8dcc0'), skin = lin('#d9a27f'), dark = lin('#1d1f24'), wood = lin('#7a5a3a'), horse = lin('#5b3b24');
+      const L = it.len, Wd = it.wid, hl = L / 2, hw = Wd / 2;
+      const wheels = (xs, r = 0.36) => {
+        for (const x of xs) for (const z of [-1, 1]) B.box(0, 0, 0, 0, x - r, x + r, z * hw - (z > 0 ? 0.22 : 0), z * hw + (z < 0 ? 0.22 : 0), 0, r * 2, tyre);
+      };
+      const motorCar = (roofTo = 1.5, cabin = [-0.35, 0.25]) => {
+        B.box(0, 0, 0, 0, -hl, hl, -hw, hw, 0.3, 0.95, paintC); // the body
+        B.box(0, 0, 0, 0, -hl * 0.75 + cabin[0], hl * cabin[1], -hw + 0.08, hw - 0.08, 0.95, roofTo - 0.06, glass, paintC); // the cabin
+        B.box(0, 0, 0, 0, -hl * 0.75 + cabin[0], hl * cabin[1], -hw + 0.06, hw - 0.06, roofTo - 0.08, roofTo, paintC); // the roof
+        B.box(0, 0, 0, 0, hl - 0.06, hl + 0.06, -hw, hw, 0.32, 0.45, chrome).box(0, 0, 0, 0, -hl - 0.06, -hl + 0.06, -hw, hw, 0.32, 0.45, chrome);
+        wheels([hl * 0.62, -hl * 0.62]);
+      };
+      const person = (coat, o2 = {}) => {
+        const hgt = o2.small ? 0.7 : 1;
+        B.box(0, 0, 0, 0, -0.1, 0.1, -0.17, -0.03, 0, 0.8 * hgt, dark).box(0, 0, 0, 0, -0.1, 0.1, 0.03, 0.17, 0, 0.8 * hgt, dark); // legs
+        B.box(0, 0, 0, 0, -0.15, 0.15, -0.23, 0.23, 0.75 * hgt, 1.45 * hgt, coat); // the coat
+        B.box(0, 0, 0, 0, -0.1, 0.1, -0.1, 0.1, 1.45 * hgt, 1.67 * hgt, skin); // the head
+        if (o2.guard) B.box(0, 0, 0, 0, -0.12, 0.12, -0.12, 0.12, 1.62, 1.95, dark); // the guard's tall cap
+        else B.box(0, 0, 0, 0, -0.13, 0.13, -0.13, 0.13, 1.64 * hgt, 1.74 * hgt, o2.hat || dark); // a hat
+      };
+      switch (it.kind) {
+        case 'saloon':
+        case 'taxi':
+          motorCar(1.5);
+          if (it.kind === 'taxi') B.box(0, 0, 0, 0, -0.15, 0.15, -0.3, 0.3, 1.5, 1.68, lin('#e8c84a'));
+          break;
+        case 'small':
+          motorCar(1.42, [-0.2, 0.35]);
+          break;
+        case 'parked':
+          motorCar(1.45);
+          B.box(0, 0, 0, 0, -hl * 0.8, hl * 0.6, -hw + 0.05, hw - 0.05, 1.45, 1.75, snow).box(0, 0, 0, 0, hl * 0.3, hl + 0.1, -hw, hw, 0.95, 1.12, snow);
+          break;
+        case 'van':
+          B.box(0, 0, 0, 0, -hl, hl, -hw, hw, 0.3, 1.0, paintC);
+          B.box(0, 0, 0, 0, -hl, hl * 0.35, -hw, hw, 1.0, 2.15, paintC);
+          B.box(0, 0, 0, 0, hl * 0.35, hl * 0.75, -hw + 0.1, hw - 0.1, 1.0, 1.75, glass, paintC);
+          wheels([hl * 0.6, -hl * 0.6]);
+          break;
+        case 'lorry':
+          B.box(0, 0, 0, 0, hl - 1.9, hl, -hw, hw, 0.45, 1.4, paintC); // the cab
+          B.box(0, 0, 0, 0, hl - 1.6, hl - 0.4, -hw + 0.1, hw - 0.1, 1.4, 2.35, paintC).box(0, 0, 0, 0, hl - 0.6, hl - 0.38, -hw + 0.2, hw - 0.2, 1.5, 2.15, glass);
+          B.box(0, 0, 0, 0, -hl, hl - 2.0, -hw, hw, 0.9, 1.15, wood); // the flatbed
+          for (let x = -hl + 0.5; x < hl - 2.4; x += 0.8) for (const z of [-0.6, 0, 0.6]) B.tube(x, 1.15, z * hw * 1.4, 0, 0.85, 0.3, 0.3, wood, 6); // barrels
+          wheels([hl - 1.0, -hl + 1.3, -hl + 2.2], 0.48);
+          break;
+        case 'bus':
+          B.box(0, 0, 0, 0, -hl, hl, -hw, hw, 0.35, 1.45, paintC);
+          B.box(0, 0, 0, 0, -hl + 0.2, hl - 0.4, -hw, hw, 1.45, 2.4, glass, cream);
+          B.box(0, 0, 0, 0, -hl + 0.2, hl - 0.4, -hw - 0.01, hw + 0.01, 2.4, 2.9, cream);
+          wheels([hl - 1.6, -hl + 2.0], 0.5);
+          break;
+        case 'tram': {
+          // Oslo's trams: blue, with a cream band; the pole up to the wire
+          const blue = lin('#2f4f8a');
+          B.box(0, 0, 0, 0, -hl, hl, -hw, hw, 0.35, 1.2, blue);
+          B.box(0, 0, 0, 0, -hl + 0.3, hl - 0.3, -hw, hw, 1.2, 2.35, glass, blue);
+          for (let x = -hl + 1.2; x < hl - 1.0; x += 1.6) B.box(0, 0, 0, 0, x - 0.08, x + 0.08, -hw - 0.01, hw + 0.01, 1.2, 2.35, blue); // window posts
+          B.box(0, 0, 0, 0, -hl, hl, -hw - 0.01, hw + 0.01, 2.35, 2.75, cream);
+          B.box(0, 0, 0, 0, -hl + 0.6, hl - 0.6, -hw + 0.3, hw - 0.3, 2.75, 3.0, blue);
+          B.box(0, 0, 0, 0, -0.06, 0.06, -0.06, 0.06, 3.0, 5.4, dark);
+          B.box(0, 0, 0, 0, -hl, -hl + 0.1, -hw, hw, 0.1, 0.35, dark).box(0, 0, 0, 0, hl - 0.1, hl, -hw, hw, 0.1, 0.35, dark);
+          break;
+        }
+        case 'sledge':
+          // the horse in front, the sledge behind, its driver
+          B.box(0, 0, 0, 0, hl - 2.2, hl - 0.6, -0.3, 0.3, 0.95, 1.6, horse);
+          B.box(0, 0, 0, 0, hl - 0.75, hl - 0.05, -0.15, 0.15, 1.45, 2.1, horse); // the neck and head
+          for (const x of [hl - 2.05, hl - 0.75]) for (const z of [-0.2, 0.2]) B.box(0, 0, 0, 0, x - 0.07, x + 0.07, z - 0.07, z + 0.07, 0, 0.98, horse);
+          B.box(0, 0, 0, 0, -hl, hl - 2.4, -hw, hw, 0.25, 0.85, wood);
+          for (const z of [-1, 1]) B.box(0, 0, 0, 0, -hl - 0.1, hl - 2.2, z * hw - 0.06, z * hw + 0.06, 0, 0.12, dark);
+          B.box(0, 0, 0, 0, -hl + 0.6, -hl + 1.2, -0.3, 0.3, 0.85, 1.6, lin('#3b2f28')).box(0, 0, 0, 0, -hl + 0.75, -hl + 1.05, -0.12, 0.12, 1.6, 1.85, skin);
+          break;
+        case 'kicksled':
+          B.box(0, 0, 0, 0, 0.2, 0.75, -0.25, 0.25, 0.45, 0.55, wood).box(0, 0, 0, 0, 0.2, 0.3, -0.25, 0.25, 0.55, 1.05, wood);
+          for (const z of [-0.22, 0.22]) B.box(0, 0, 0, 0, -0.75, 0.8, z - 0.03, z + 0.03, 0, 0.05, dark);
+          B.box(0, 0, 0, 0, -0.25, 0.25, -0.22, 0.22, 0, 0, dark);
+          person(lin(it.paint || '#3b2f28'));
+          break;
+        default: {
+          const coat = lin(it.guard ? '#1d2540' : it.paint || '#3b2f28');
+          person(coat, { guard: it.guard, small: it.boy || it.sled, hat: it.boy ? lin('#8c2a2a') : null });
+          if (it.skis) for (const z of [-0.12, 0.12]) B.box(0, 0, 0, 0, -0.95, 1.05, z - 0.04, z + 0.04, 0, 0.04, wood);
+          if (it.sled) B.box(0, 0, 0, 0, -0.9, -0.2, -0.22, 0.22, 0.05, 0.25, lin('#8c2a2a'));
+        }
+      }
+      return B.geometry();
+    }
+
+    D.traffic = (tr) => {
+      const group = new Group();
+      group.name = 'driveTraffic';
+      const mat = W.lambert();
+      const owned = [mat];
+      const views = tr.items.map((it) => {
+        const g = new Group();
+        const tilt = new Group();
+        g.add(tilt);
+        const geo = thingGeometry(it);
+        owned.push(geo);
+        const m = new Mesh(geo, mat);
+        m.castShadow = !it.person;
+        tilt.add(m);
+        g.visible = false;
+        group.add(g);
+        return { it, g, tilt };
+      });
+      return {
+        group,
+        tr,
+        update(c) {
+          for (const v of views) {
+            const it = v.it;
+            const show = it.state !== 'gone' && Math.abs(it.x - c.x) < 260 && Math.abs(it.z - c.z) < 260;
+            v.g.visible = show;
+            if (!show) continue;
+            v.g.position.set(it.x, it.h != null ? it.h : 0, it.z);
+            v.g.rotation.set(0, -it.psi, 0);
+            // people: down in the snow, or leaping; things shoved: a little heel
+            if (it.person) {
+              const down = it.state === 'down' ? 1 : it.state === 'leap' ? 0.35 : 0;
+              v.tilt.rotation.set(down * (Math.PI / 2) * (it.side || 1), 0, 0);
+              v.tilt.position.y = it.state === 'leap' ? 0.25 : 0;
+            } else v.tilt.rotation.set(it.state === 'shoved' ? 0.06 : 0, 0, 0);
+          }
+        },
+        dispose() {
+          for (const o2 of owned) o2.dispose?.();
+          group.removeFromParent();
+        },
+      };
+    };
+
     // ---------- the town ----------
     D.build = (T, o = {}) => {
       pictures();
@@ -739,6 +878,7 @@
       group.add(car.group);
 
       let clockT = -1;
+      let traffic = null;
       return {
         group,
         car,
@@ -756,6 +896,13 @@
           const c = run.car;
           const h = T.world.h ? T.world.h(c.x, c.z) : main.h[0];
           car.set(c, h);
+          // the run's traffic, drawn; a new run brings new traffic
+          if ((traffic && traffic.tr) !== (run.traffic || null)) {
+            traffic?.dispose();
+            traffic = run.traffic ? D.traffic(run.traffic) : null;
+            if (traffic) group.add(traffic.group);
+          }
+          traffic?.update(c);
           const left = Math.ceil(run.clock);
           if (left !== clockT) {
             clockT = left;
@@ -764,6 +911,7 @@
           W.sunOn?.(c.x, h, c.z);
         },
         dispose() {
+          traffic?.dispose();
           car.dispose();
           for (const o2 of owned) o2.dispose?.();
           group.removeFromParent();

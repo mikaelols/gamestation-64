@@ -53,6 +53,7 @@
     bank: { en: 'Into the bank', nb: 'I brøytekanten' },
     ice: { en: 'Ice!', nb: 'Is!' },
     nearMiss: { en: 'Near miss', nb: 'Nære på' },
+    personHit: { en: 'Pedestrian hit', nb: 'Påkjørt fotgjenger' },
     best: { en: 'Best', nb: 'Beste' },
     view: { en: 'Camera', nb: 'Kamera' },
     filmOn: { en: 'Old film look: on', nb: 'Gammel film: på' },
@@ -70,6 +71,11 @@
       finish: { en: 'Splendid. Just in time.', nb: 'Utmerket. Akkurat i tide.' },
       lateL: { en: 'Father will be waiting…', nb: 'Far venter nok…' },
       slide: { en: 'Goodness!', nb: 'Du store!' },
+      car: { en: 'Olsen! That was a motor car.', nb: 'Olsen! Det var en bil.' },
+      tram: { en: 'Not the tram, Olsen!', nb: 'Ikke trikken, Olsen!' },
+      person: { en: 'Oh! Is he all right?', nb: 'Å! Gikk det bra med ham?' },
+      near: { en: 'That was close.', nb: 'Det var nære på.' },
+      constable: { en: 'Thank you, constable!', nb: 'Takk, konstabel!' },
     },
   };
   const t = (k) => vgp.t(TXT[k]);
@@ -587,8 +593,9 @@
       }
       V.active = true;
       const difficulty = o.difficulty || vgp.game?.settings?.difficulty || 'normal';
-      const run = new Town.Run(T, { difficulty, driver: o.auto ? { shortcut: o.shortcut } : null, seed: o.seed });
-      const traffic = globalThis.DriveTraffic && vgp.driveTraffic ? vgp.driveTraffic.attach?.(run, R0.street, o) : null;
+      // the traffic's chance: one of the twenty seeds the check drives (5.2), so no two attempts are quite the same
+      const seed = o.seed != null ? o.seed : 1 + Math.floor(Math.random() * 20);
+      const run = new Town.Run(T, { difficulty, driver: o.auto ? { shortcut: o.shortcut } : null, seed });
       clearKeys();
       return new Promise((resolve) => {
         R = {
@@ -596,7 +603,6 @@
           town: T,
           run,
           street: R0.street,
-          traffic,
           resolve,
           acc: 0,
           t: 0,
@@ -632,7 +638,6 @@
       R.panel?.remove();
       R.pauseNode?.remove();
       if (R.paused) snd.pause(false);
-      R.traffic?.dispose?.();
       R = null;
     }
     const clearPause = () => document.querySelectorAll('.vgp-drv-pause').forEach((n) => n.remove());
@@ -768,7 +773,7 @@
         r.hud.help.classList.add('gone');
         princess(r, 'start');
       }
-      const inp = { steer, throttle: thr, brake: brk, handbrake: hand, hands: steer !== 0 || touch.on || pad.steer !== 0 };
+      const inp = { steer, throttle: thr, brake: brk, handbrake: hand, horn, hands: steer !== 0 || touch.on || pad.steer !== 0 };
       if (r.phase === 'drive' || r.phase === 'bay') {
         r.acc = Math.min(r.acc + dt, DT * 8);
         while (r.acc >= DT) {
@@ -777,7 +782,6 @@
           // in the bay the scripted driver stops the car at the runner
           if (r.phase === 'bay' && run.driver) run.driver = null;
           run.step(r.phase === 'bay' && r.o.auto ? { brake: 1, steer: 0 } : inp);
-          r.traffic?.step?.(DT, horn);
           for (const ev of run.events) onEvent(r, ev);
           r.t += DT;
         }
@@ -787,9 +791,8 @@
         if ((c.speed < 0.3 && r.bayT > 0.6) || r.bayT > 9) endRun(r);
       }
       r.street.update(dt, run);
-      r.traffic?.update?.(dt);
       cameraFor(r, dt);
-      snd.tick(c, horn && r.phase !== 'done');
+      snd.tick(c, (run.hornOn || horn) && r.phase !== 'done');
       hud(r);
     }
 
@@ -797,7 +800,7 @@
       const run = r.run;
       if (ev.type === 'bank') {
         snd.thump(clamp(ev.speed / 10, 0.2, 1));
-        if (ev.speed > 3) princess(r, 'bank');
+        if (ev.speed > 3) princess(r, ev.kind === 'tram' ? 'tram' : ev.kind ? 'car' : 'bank');
       } else if (ev.type === 'finish') {
         r.phase = 'bay';
         snd.brass();
@@ -807,11 +810,17 @@
         r.hitsAtLine = run.hits;
       } else if (ev.type === 'penalty') {
         flash(r.hud.pen, `+${ev.s} s`, 'bad', 1800);
-        if (ev.person) r.people++;
+        if (ev.person) {
+          r.people++;
+          snd.thump(0.5);
+          flash(r.hud.msg, t('personHit'), 'bad', 1500);
+          princess(r, 'person');
+        }
       } else if (ev.type === 'near') {
         r.nearMiss++;
         flash(r.hud.msg, t('nearMiss'), '', 900);
-      }
+        if (r.nearMiss === 1) princess(r, 'near');
+      } else if (ev.type === 'constable') princess(r, 'constable');
     }
 
     function endRun(r) {
@@ -920,7 +929,7 @@
     if (params.get('drive')) {
       const go = () => {
         if (!vgp.driveWorld?.build) return;
-        V.run({ test: true, auto: params.get('auto') === '1', shortcut: params.get('shortcut') || undefined, difficulty: params.get('difficulty') || undefined }).catch((err) => console.error('[vgp] drive failed', err));
+        V.run({ test: true, auto: params.get('auto') === '1', shortcut: params.get('shortcut') || undefined, difficulty: params.get('difficulty') || undefined, seed: params.get('seed') ? Number(params.get('seed')) : undefined }).catch((err) => console.error('[vgp] drive failed', err));
       };
       setTimeout(go, 600);
     }

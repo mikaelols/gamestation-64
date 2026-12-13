@@ -2,7 +2,7 @@
 //
 //   node vikersund-gp/drive/check.mjs          all of it
 //   node vikersund-gp/drive/check.mjs car      only the car alone on a flat plain (5.1)
-//   node vikersund-gp/drive/check.mjs route    only the route (5.2)
+//   node vikersund-gp/drive/check.mjs route    only the route (5.2), with the traffic's twenty seeds
 //
 // Prints every figure against its window and exits with an error if anything is outside it. The windows are the
 // plan's; do not widen them to pass: change the route, then the car (5.3).
@@ -242,7 +242,7 @@ if (only !== 'car' && Town) {
   console.log('5.2 the route, the scripted driver on normal, no traffic');
   const T = Town.town();
   const drive = (shortcut) => {
-    const run = new Town.Run(T, { driver: { shortcut } });
+    const run = new Town.Run(T, { driver: { shortcut }, traffic: false });
     while (run.state === 'run' && run.t < 240) run.step({});
     return run;
   };
@@ -266,6 +266,27 @@ if (only !== 'car' && Town) {
     report(`the shortcut "${sc}" gains 1.5 to 3.5 s`, r.hits === 0 && gain >= 1.5 && gain <= 3.5, `${gain.toFixed(2)} s, ${r.hits} touches`);
   }
   console.log('');
+
+  if (Traffic) {
+    // ---------- 5.2 with the traffic (section 6): twenty seeds on normal ----------
+    console.log('5.2 the route with the traffic, the scripted driver on normal, seeds 1 to 20');
+    const times = [];
+    let touches = 0, people = 0, stuck = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const run = new Town.Run(T, { driver: {}, seed });
+      while (run.state === 'run' && run.t < 240) run.step({});
+      if (run.state === 'run') stuck++;
+      times.push(run.t);
+      touches += run.hits;
+      people += run.traffic.people;
+    }
+    const lo = Math.min(...times), hi = Math.max(...times);
+    report('every seed finishes (no jam that cannot be passed)', stuck === 0, `${20 - stuck} of 20`);
+    report('the driver beats the normal clock by 4 to 8 s, every seed', clock - hi >= 4 && clock - lo <= 8, `${(clock - hi).toFixed(1)} to ${(clock - lo).toFixed(1)} s under (${mmss(lo)} to ${mmss(hi)})`);
+    report('the times within 2.5 s of each other', hi - lo <= 2.5, `${(hi - lo).toFixed(2)} s`);
+    report('the driver touches nothing and nobody', touches === 0 && people === 0, `${touches} touches, ${people} people`);
+    console.log('');
+  }
 }
 
 console.log(failed ? `\n${failed} outside the window` : '\nevery figure inside its window');

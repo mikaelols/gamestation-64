@@ -661,6 +661,16 @@
       this.i = 0;
       this.pb = 0;
       this.horn = 0;
+      // where each point of the line is on the route (for the traffic's advice: drive-traffic.js)
+      this.lineS = new Float64Array(L.n);
+      this.lineD = new Float64Array(L.n);
+      for (let j = 0; j < L.n; j++) {
+        const at = T.locate(L.x[j], L.z[j]);
+        this.lineS[j] = at ? at.s : j * STEP;
+        this.lineD[j] = at ? at.d : 0;
+      }
+      for (let j = 1; j < L.n; j++) this.lineS[j] = Math.max(this.lineS[j], this.lineS[j - 1]);
+      this.advice = null; // { shift, cap, horn } from the traffic, set before each input
     }
     /** Where the car is on the line (the nearest point, searched near the last one). */
     find(s) {
@@ -684,9 +694,12 @@
       // where the line is at the look-ahead, and how far the car is off it
       const ahead = Math.min(L.n - 1, i + Math.max(4, Math.round(v * DRV.look + 3)));
       const chi = s.psi + Math.atan2(s.v, Math.max(0.5, s.u));
+      const adv = this.advice;
+      const sh = adv ? adv.shift : 0; // the traffic moves the line aside to pass
       const ex = s.x - L.x[i], ez = s.z - L.z[i];
-      const off = -ex * Math.sin(L.psi[i]) + ez * Math.cos(L.psi[i]); // + to the right of the line
-      const want = Math.atan2(L.z[ahead] - (s.z), L.x[ahead] - (s.x));
+      const off = -ex * Math.sin(L.psi[i]) + ez * Math.cos(L.psi[i]) - sh; // + to the right of the (moved) line
+      const tx = L.x[ahead] - Math.sin(L.psi[ahead]) * sh, tz = L.z[ahead] + Math.cos(L.psi[ahead]) * sh;
+      const want = Math.atan2(tz - s.z, tx - s.x);
       const err = wrap(want - chi);
       const k = L.k[Math.min(L.n - 1, i + Math.round(v * 0.15))];
       const rWant = v * k + err * 1.2;
@@ -694,7 +707,7 @@
       const steer = clamp(((v > 2 ? s.align : 0) + fs) / CAR.steerMax, -1, 1);
       // the speed: the plan a little ahead (the car takes time to answer)
       const j = Math.min(L.n - 1, i + Math.round(v * 0.25 + 1));
-      const vt = this.plan[j];
+      const vt = Math.min(this.plan[j], adv ? adv.cap : 1e9);
       let throttle = 0, brake = 0;
       const dv = vt - v;
       if (dv > 0.6) throttle = 1;
@@ -709,16 +722,18 @@
         throttle = clamp(DRV.slideT0 + (DRV.slideB - b) * DRV.slideKb - db * DRV.slideKd, 0.15, 1);
         tc = false;
       } else if (b > 25 * RAD) throttle *= 0.4; // a slide that grows past 25° wants less throttle
-      return { steer, throttle, brake, hands: true, tc, abs: true, horn: false, off };
+      return { steer, throttle, brake, hands: true, tc, abs: true, horn: !!(adv && adv.horn), off };
     }
   }
 
   // ---------- one run: the car, the town and the clock ----------
   const DIFF = {
     // choice A: the route as drawn, the clocks from the run (the driver about 8 s under normal); one number each
-    easy: { clock: 132, help: 0.6, tc: true, abs: true, penalty: 3 },
-    normal: { clock: 113, help: 0.3, tc: true, abs: false, penalty: 5 },
-    hard: { clock: 106, help: 0, tc: false, abs: false, penalty: 5 },
+    // D4: normal so that the driver is 6-10 s under without traffic (1:45) and 4-8 s under with it (1:48-1:50);
+    // hard about the driver's time in traffic, easy as much slower again as normal is
+    easy: { clock: 134, help: 0.6, tc: true, abs: true, penalty: 3 },
+    normal: { clock: 115, help: 0.3, tc: true, abs: false, penalty: 5 },
+    hard: { clock: 109, help: 0, tc: false, abs: false, penalty: 5 },
   };
 
   class Run {
@@ -744,6 +759,9 @@
       this.finishT = null;
       this.still = 0;
       if (o.driver) this.driver = new Driver(T, typeof o.driver === 'object' ? o.driver : {});
+      // the traffic and the people (drive-traffic.js), when it is there and not switched off
+      const TR = typeof module !== 'undefined' && module.exports && typeof require === 'function' ? (o.traffic === false ? null : require('./drive-traffic.js')) : globalThis.DriveTraffic;
+      if (TR && o.traffic !== false) this.traffic = TR.create(T, { seed: o.seed == null ? 1 : o.seed, difficulty: o.difficulty });
     }
     get clock() {
       return this.diff.clock - this.t - this.penalty;
@@ -751,7 +769,10 @@
     step(inp) {
       const c = this.car;
       this.events.length = 0;
-      if (this.driver) inp = this.driver.input(c);
+      if (this.driver) {
+        if (this.traffic) this.driver.advice = this.traffic.advise(c, this, this.driver);
+        inp = this.driver.input(c);
+      }
       const help = this.diff.help;
       const full = Object.assign({ help, tc: this.diff.tc || inp.tc, abs: this.diff.abs || inp.abs }, inp);
       if (this.driver) {
@@ -769,7 +790,11 @@
         full.throttle = 0;
       }
       Phys.step(c, full, this.T.world);
-      if (c.hits > hits0) {
+      const banked = c.hits > hits0;
+      // the traffic counts its own knocks and penalties into this.hits and the events
+      this.hornOn = !!inp.horn;
+      if (this.traffic) this.traffic.step(DT, this, this.hornOn);
+      if (banked) {
         this.hits++;
         this.touched = true;
         this.events.push({ type: 'bank', speed: c.lastHit.speed, hard: c.lastHit.hard });
