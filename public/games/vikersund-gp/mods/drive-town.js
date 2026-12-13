@@ -729,11 +729,11 @@
   // ---------- one run: the car, the town and the clock ----------
   const DIFF = {
     // choice A: the route as drawn, the clocks from the run (the driver about 8 s under normal); one number each
-    // D4: normal so that the driver is 6-10 s under without traffic (1:45) and 4-8 s under with it (1:48-1:50);
-    // hard about the driver's time in traffic, easy as much slower again as normal is
-    easy: { clock: 134, help: 0.6, tc: true, abs: true, penalty: 3 },
+    // the user's clocks (2026-12-13, "Full length, 1:55"): the driver is 9.7 s under normal without traffic
+    // (1:45) and 4.6-7.0 s under it with traffic (1:48-1:50)
+    easy: { clock: 125, help: 0.6, tc: true, abs: true, penalty: 3 },
     normal: { clock: 115, help: 0.3, tc: true, abs: false, penalty: 5 },
-    hard: { clock: 109, help: 0, tc: false, abs: false, penalty: 5 },
+    hard: { clock: 107, help: 0, tc: false, abs: false, penalty: 5 },
   };
 
   class Run {

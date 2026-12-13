@@ -1,6 +1,6 @@
 # Vikersund GP: the drive to Bislett, Oslo 1952
 
-A plan for the opening of the Oslo 1952 Games in Vikersund GP: a driving game. The player is the court's chauffeur and has a minute and a half to get Princess Ragnhild from the Royal Palace to Bislett stadion before the opening ceremony starts, through a snowed-in Oslo with trams, traffic and people in the streets. It follows the pattern of `vikersund-gp/DOWNHILL.md` and `vikersund-gp/SLALOM.md`: numbers first and checked in Node, stand-ins before models, the Games' own pieces reused. Two sessions build from this file: a **coding session** and a **modelling session** (Blender). Section 11 says who owns which files.
+A plan for the opening of the Oslo 1952 Games in Vikersund GP: a driving game. The player is the court's chauffeur and has just under two minutes (1:55 on normal) to get Princess Ragnhild from the Royal Palace to Bislett stadion before the opening ceremony starts, through a snowed-in Oslo with trams, traffic and people in the streets. It follows the pattern of `vikersund-gp/DOWNHILL.md` and `vikersund-gp/SLALOM.md`: numbers first and checked in Node, stand-ins before models, the Games' own pieces reused. Two sessions build from this file: a **coding session** and a **modelling session** (Blender). Section 11 says who owns which files.
 
 Nothing here is built yet. All numbers are start values, to be tuned inside the windows of section 5.3.
 
@@ -26,7 +26,7 @@ Oslo in February 1952, for the look: about 430,000 people and few private cars (
 | What it is | A point-to-point sprint against a clock, in the open-road style: a fast heavy car, a street route with traffic, slides, near misses. Not a medal event. |
 | Id | Event `oslo52-drive`, `kind: 'drive'`. Mods `drive-*.js`. Test with `?drive=1` (`&auto=1` the scripted driver, `&seed=n` the traffic). |
 | Start and finish | **The Royal Palace** (the user's word): Slottsplassen, under Karl Johan's statue. Finish at Bislett's corner building. |
-| The clock | **1:30.0** on normal, counting down (the user's "around 1,5 minute"); 1:45 on easy, 1:24 on hard. The scripted driver takes 1:22 to 1:26. |
+| The clock | **1:55.0** on normal, counting down; 2:05 on easy, 1:47 on hard. The scripted driver takes 1:45 without traffic and 1:48 to 1:50 with it. Decided by the user on 2026-12-13 ("Full length, 1:55"), in place of the first plan's 1:30. |
 | The route | **The user's own line**, drawn on an aerial photograph (`vikersund-gp/drive/route.webp`): Karl Johans gate, Universitetsgata, St. Olavs plass, St. Olavs gate, Pilestredet, Edvard Storms gate, Holbergs plass, Welhavens gate, Parkveien, Pilestredet to Bislett. 2.3 km on the ground, **drawn at two thirds of its length** so the run is a minute and a half: about 1,550 m, nine sections, two shortcuts (section 4). |
 | The car | The court's black limousine, after the 1939 Buick Roadmaster, plate A-1: 2,000 kg, a straight-eight of 141 hp, rear drive, narrow tyres (section 3). No make's badge on any car. |
 | Snow and ice | Packed snow everywhere (it slides, and it is meant to), loose snow by the banks, sand at some crossings, **ice patches** with a fifth of the grip, tram rails (section 3.4). |
@@ -106,7 +106,7 @@ Ice on a straight does nothing to a car that is left alone. Ice in a braking zon
 
 | | Easy | Normal | Hard |
 | --- | --- | --- | --- |
-| The clock | 1:45 | 1:30 | 1:24 |
+| The clock | 2:05 | 1:55 | 1:47 |
 | Opposite lock given by the game | 60 % of what the slide needs | 30 % | none |
 | Wheelspin and locked wheels | the game eases the throttle and pumps the brake | the throttle only | none |
 | Ice | a warning sign on the HUD 40 m before | none | none |
@@ -163,7 +163,7 @@ The driver takes neither. A run that takes both cleanly gains 3 to 5 s.
 - **The yard** is one round arc from 55 m before the hairpin to 45 m after it. Its gateways are 4.2 m wide with ice in the first, and the yard is cobbles 11 m across. It gains 2.8 s.
 - **The scale.** `ROUTE.scale` scales every straight, so the length is one number.
 
-**Choice A.** The route is drawn at two thirds and the clocks are set from the run. With the 5.1 car, even a perfect driver needs about 1:42 for 1,550 m, so the 1:30 clock cannot hold. The clocks are `DIFF` in `drive-town.js`, one number each. Set again from the run with traffic in D4: **easy 2:14, normal 1:55, hard 1:49** (normal so that the driver is 9.7 s under it without traffic and 4.6 to 7.0 s under it with traffic; hard about the driver's time in traffic). The user may still choose B instead (a shorter route).
+**The clocks, decided by the user (2026-12-13).** The route stays at 1,550 m and the car stays the 5.1 car; the clocks are set from the run: **easy 2:05, normal 1:55, hard 1:47** (`DIFF` in `drive-town.js`, one number each). With the 5.1 car even a perfect driver needs about 1:42 for 1,550 m, so the first plan's 1:30 could not hold. On normal the scripted driver is 9.7 s under the clock without traffic and 4.6 to 7.0 s under it with traffic. On hard it is under the clock without traffic (1:45.3) but 1 to 4 s over it with traffic (1:47.8 to 1:50.9): to be on time on hard a player has to drive better than the scripted driver.
 
 **What is still from memory**, for the coding session to check against a map or photographs from about 1950 (Oslo byarkiv, oslobilder.no, kartverket's historical maps): which of these streets had tram rails in 1952 (the plan puts them on Kristian Augusts gate, the lower Pilestredet, Holbergs plass, Welhavens gate and the upper Pilestredet), which side of each street the landmarks stand on, and which corner of the stadium the corner building is (`vikersund-gp/models/SKATE-MODELS.md` on the skating's branch says where it is in the stadium's own frame). The route itself is not open: it is the user's.
 
@@ -200,8 +200,8 @@ The clock stops when the car's nose crosses the line. Then the bay: the player s
 | Figure | Window |
 | --- | --- |
 | Length along the driver's line | 1,450 to 1,650 m |
-| The driver's time on normal, without traffic | 6 to 10 s under the normal clock (was 1:20 to 1:24 under 1:30) |
-| The driver's time on normal, with traffic | 4 to 8 s under the normal clock (was 1:22 to 1:26) |
+| The driver's time on normal, without traffic | 6 to 10 s under the normal clock: 1:45 to 1:49 under 1:55 (was 1:20 to 1:24 under 1:30) |
+| The driver's time on normal, with traffic | 4 to 8 s under the normal clock: 1:47 to 1:51 (was 1:22 to 1:26) |
 | The driver's top speed (Karl Johans gate) | 95 to 110 km/h |
 | The driver's slowest turn (the hairpin into Parkveien) | 25 to 35 km/h |
 | The driver's top speed on Welhavens gate | 70 to 90 km/h (was 80 to 95) |
@@ -517,11 +517,11 @@ Each session works in a worktree of its own, on a branch of its own, from `main`
 
 ### The finish line
 
-The drive plays from the Olympic menu, as the opening of a run of the Oslo Games and alone: the opening shots, a run of about a minute and a half through the nine sections with traffic, trams and people, the line, the bay, the arrival scene or "too late", and on into the first event. On a desktop window with keys and at 390 × 844 with touch, with the modelled parts and with `?models=0`, with and without the skating's files, in English and Norwegian, with no errors in the console. The check passes. A run of the Games saved before this still works. The other events and an ordinary jump play as before.
+The drive plays from the Olympic menu, as the opening of a run of the Oslo Games and alone: the opening shots, a run of about two minutes (1:55 on normal) through the nine sections with traffic, trams and people, the line, the bay, the arrival scene or "too late", and on into the first event. On a desktop window with keys and at 390 × 844 with touch, with the modelled parts and with `?models=0`, with and without the skating's files, in English and Norwegian, with no errors in the console. The check passes. A run of the Games saved before this still works. The other events and an ordinary jump play as before.
 
 ## 12. Decided by the user, and still open
 
-Decided by the user (2026-12-13): a driving game opens the Oslo Games; Princess Ragnhild to Bislett before the ceremony starts; about a minute and a half; snow, and ice patches that are worse; Oslo as it looked in 1952; an intricate route with swinging; car physics good enough to be the fun of it; traffic on the road; people can be hit, and it costs time; the feel of an open-road racing game; cars of the time; **the start is the Royal Palace**; **the route**, drawn by the user on an aerial photograph (`vikersund-gp/drive/route.webp`, section 4.2); and the nine choices below, kept as they are ("Keep them"). Coding on Opus at medium effort, modelling on Fable at max.
+Decided by the user (2026-12-13): a driving game opens the Oslo Games; Princess Ragnhild to Bislett before the ceremony starts; about a minute and a half (changed by the user the same day to 1:55, see point 6); snow, and ice patches that are worse; Oslo as it looked in 1952; an intricate route with swinging; car physics good enough to be the fun of it; traffic on the road; people can be hit, and it costs time; the feel of an open-road racing game; cars of the time; **the start is the Royal Palace**; **the route**, drawn by the user on an aerial photograph (`vikersund-gp/drive/route.webp`, section 4.2); and the nine choices below, kept as they are ("Keep them"). Coding on Opus at medium effort, modelling on Fable at max.
 
 Chosen by the plan and kept by the user, but for the tenth, which is new:
 
@@ -530,11 +530,11 @@ Chosen by the plan and kept by the user, but for the tenth, which is new:
 3. **Too late is not the end**: try again or go on, and no medal either way.
 4. **A person hit costs 5 s** (3 on easy) and nobody is ever hurt.
 5. **Traffic is the same each attempt**, with a little chance.
-6. **The clocks**: 1:45, 1:30 and 1:24.
+6. **The clocks**: 2:05, 1:55 and 1:47, decided by the user on 2026-12-13 ("Full length, 1:55") in place of 1:45, 1:30 and 1:24.
 7. **The hour on the town's clocks** is 13:00 until the real hour is found.
 8. **The base is `main`**, with the skating's Bislett used when it is merged.
 9. **A full ceremony inside the stadium** (the march of the nations, the flame, the oath) is not in this plan: the arrival scene ends at the door.
-10. **The town is drawn at two thirds of its length**, so the user's 2.3 km route is a run of a minute and a half. The other choice: the true length and a clock of about 2:20.
+10. **The town is drawn at two thirds of its length** (1,550 m), and the run is just under two minutes on normal (the user's decision of point 6). The other choices were the true length and a clock of about 2:20, or a shorter route for a 1:30 clock.
 
 ## History
 
@@ -550,3 +550,4 @@ Chosen by the plan and kept by the user, but for the tenth, which is new:
 | 2026-12-13 | **M1 fitted**: the modelling branch merged; `drive-world.js` draws the A-1 from `drive-cars.vgm` when it is there (body, see-through glass from both sides, the plates painted "A-1", the royal standard fluttering with the speed, the Princess swaying with the turns, the chauffeur, the right rear door on its hinge for the arrival, the wheels at the meta's centres) and the stand-in with `?models=0`. The physics' wheelbase and track were already the model's. |
 | 2026-12-13 | **D5, in part**: the rear wheels throw snow in two plumes that fan out in a slide, and every wheel leaves a track in the snow (four wide scrapes in a slide, none on ice); the trams ring their bells, the sledges' bells jingle, other cars hoot when shoved, the pavements cheer on Karl Johans gate and the last stretch; the Princess has lines for a car, a tram, a person and a near miss. Touch checked at 390 × 844 (throttle, steering, the Princess's first line). **Not built from D5**: the opening's three shots, the replay of the slides, the constable at every turn, the shop signs and flags, the gears' whine and the tram wires. |
 | 2026-12-13 | **D6 built**: `drive-event.js` (the errand's card, the run, the arrival, the opening's card or "the ceremony waited" with Try again and Go on, the three achievements); the drive first in Oslo's events (`olympics.js`), in Practice and on the Leaderboard (`menu.js`), the achievements in `game.json`, the script tags, the top comment of `vgp.js` and the README's table. A saved run that already has an Oslo result goes on without it; one that has not starts Oslo with it. The scripted driver's runs no longer set the best time. Changed in 8.2: the arrival is a door opening and a cheer, without the Princess stepping out or the constable (no figures for them yet). |
+| 2026-12-13 | **The clocks are the user's** ("Full length, 1:55"): easy 2:05, normal 1:55, hard 1:47, with the 1,550 m route and the 5.1 car kept. Why: the nine turns alone take about a minute on snow, so 1:30 could only be had by halving the town or giving the car more grip, and the user kept the town and the sliding car. Sections 2, 3.5, 4.2, 5.2, 11 and 12 follow. The windows of 5.2 stay relative to the normal clock (now 1:45 to 1:49 without traffic, 1:47 to 1:51 with it); the average's window (50 to 60 km/h) holds at 53 km/h. |
