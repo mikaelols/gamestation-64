@@ -2424,3 +2424,159 @@ html.vgp-film24-on .vgp-card24 canvas {
 @media (prefers-reduced-motion: reduce) {
   .vgp-signal24.go { animation: none; }
 }
+
+/* ---------- the drive to Bislett (drive.js, DRIVE.md 7.2): on top of the alpine HUD's classes ---------- */
+.vgp-drv-time.amber {
+  color: #ffc04a;
+}
+.vgp-drv-time.red {
+  color: #ff6a5c;
+}
+.vgp-drv-pen {
+  color: #ff9a8f;
+}
+.vgp-drv-dial {
+  position: absolute;
+  right: calc(1 * var(--u));
+  bottom: calc(1.2 * var(--u));
+  width: calc(6.2 * var(--u));
+  height: calc(6.2 * var(--u));
+  border-radius: 50%;
+  border: 3px solid rgba(232, 220, 190, 0.85);
+  background: radial-gradient(circle at 50% 40%, rgba(40, 32, 22, 0.8), rgba(10, 8, 6, 0.85));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #f0e6cc;
+}
+.vgp-drv-dial .vgp-alp-speed {
+  font-size: calc(1.9 * var(--u));
+  line-height: 1;
+}
+.vgp-drv-dial .u {
+  font-size: calc(0.6 * var(--u));
+  opacity: 0.8;
+}
+.vgp-drv-gear {
+  margin-top: calc(0.2 * var(--u));
+  padding: 0 calc(0.4 * var(--u));
+  border: 1px solid rgba(240, 230, 204, 0.6);
+  border-radius: calc(0.2 * var(--u));
+  font-size: calc(0.8 * var(--u));
+}
+.vgp-drv-turn {
+  position: absolute;
+  left: 50%;
+  top: calc(1 * var(--u));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: calc(0.6 * var(--u));
+  padding: calc(0.3 * var(--u)) calc(0.9 * var(--u));
+  border-radius: calc(0.3 * var(--u));
+  background: rgba(6, 14, 28, 0.55);
+  font-size: calc(1.1 * var(--u));
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.vgp-drv-turn.show {
+  opacity: 1;
+}
+.vgp-drv-arrow {
+  font-size: calc(1.8 * var(--u));
+  color: #ffd24a;
+}
+.vgp-drv-strip {
+  position: absolute;
+  left: 50%;
+  top: calc(4.2 * var(--u));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 3px;
+}
+.vgp-drv-strip i {
+  width: calc(1.6 * var(--u));
+  height: calc(0.35 * var(--u));
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 2px;
+}
+.vgp-drv-strip i.done {
+  background: rgba(255, 255, 255, 0.75);
+}
+.vgp-drv-strip i.here {
+  background: #ffd24a;
+}
+.vgp-drv-say {
+  position: absolute;
+  left: calc(1 * var(--u));
+  bottom: calc(1.4 * var(--u));
+  max-width: 40%;
+  padding: calc(0.4 * var(--u)) calc(0.8 * var(--u));
+  border-radius: calc(0.3 * var(--u));
+  background: rgba(30, 20, 10, 0.6);
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  font-size: calc(1 * var(--u));
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.vgp-drv-say.show {
+  opacity: 1;
+}
+.vgp-drv-hud .vgp-drv-reset {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translateX(-50%);
+  display: none;
+  pointer-events: auto;
+}
+.vgp-drv-hud .vgp-drv-reset.show {
+  display: block;
+}
+.vgp-drv-parked {
+  color: var(--gold, #f2c014);
+  font-family: var(--px-font);
+}
+.vgp-drv-rows {
+  display: grid;
+  gap: calc(0.25 * var(--u));
+  min-width: calc(14 * var(--u));
+}
+.vgp-drv-rows div {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(1 * var(--u));
+}
+.vgp-drv-tbs {
+  align-items: flex-end;
+}
+.vgp-drv-row {
+  display: flex;
+  gap: 12px;
+}
+.vgp-alp-tb.vgp-drv-small {
+  width: 58px;
+  height: 58px;
+  font-size: 10px;
+}
+.mb-ui.vgp-alp-touchy .vgp-drv-hud .vgp-drv-dial {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(1 * var(--u));
+}
+@media (max-aspect-ratio: 1/1) {
+  .vgp-drv-turn {
+    top: calc(3.4 * var(--u));
+  }
+  .vgp-drv-strip {
+    top: calc(6.2 * var(--u));
+  }
+  .vgp-drv-say {
+    bottom: auto;
+    top: 52%;
+    max-width: 80%;
+  }
+}

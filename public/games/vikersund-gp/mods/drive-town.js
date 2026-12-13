@@ -473,6 +473,19 @@
     const hit = { d: 0, nx: 0, nz: 0, hard: false, kind: 'bank' };
     function probe(x, z) {
       const n = locateAll(x, z);
+      // the end of the bay is the stadium's wall of people and snow: soft, pushing back along the street
+      if (n.c === 0 && n.i >= main.n - 1) {
+        const ps = main.psi[main.n - 1];
+        const past = (x - main.x[main.n - 1]) * Math.cos(ps) + (z - main.z[main.n - 1]) * Math.sin(ps);
+        if (past > 0 && (n.margin >= 0 || past > -n.margin)) {
+          hit.d = -past;
+          hit.nx = -Math.cos(ps);
+          hit.nz = -Math.sin(ps);
+          hit.hard = false;
+          hit.kind = 'bank';
+          return hit;
+        }
+      }
       if (n.c < 0 || n.margin >= 0) return null;
       const C = T.corridors[n.c];
       const psi = C.psi[n.i];
@@ -483,7 +496,6 @@
       hit.nz = -Math.cos(psi) * side;
       hit.hard = false;
       hit.kind = 'bank';
-      // the end of the bay is the stadium's wall of people and snow: also soft
       return hit;
     }
     T.world = { surface: surfaceAt, slope: slopeAt, probe, h: heightAt };
