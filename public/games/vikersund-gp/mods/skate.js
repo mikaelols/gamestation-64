@@ -1,11 +1,11 @@
 // Vikersund GP mods: one speed skating race at Bislett, Oslo 1952. See vikersund-gp/SKATING.md, step S3.
 //
-//   vgp.skate.race({ D, lane, me, opp, frac, records }) -> Promise<{ time, laps, opp } | { quit: true }>
+//   vgp.skate.race({ D, lane, me, opp, frac, records, title, pair }) -> Promise<{ time, laps, opp } | { quit: true }>
 //     D: 500 | 1500 | 5000 | 10000; lane: 'inner' | 'outer' (the player's start lane); me / opp: { name, nation },
 //     opp.time: the opponent's real 1952 time; frac: where the pair skates in the day (0 first, 1 last: soft ice on
-//     the 10,000 m); records: { wr, or } in seconds.
+//     the 10,000 m); records: { wr, wrBy, or, orBy } in seconds; title: the event's name; pair: its number, as the bib.
 // Keys: the strokes come as markers sliding out from the middle of the stride bar, left, right, left, … on the beat;
-// ← (or A) as one lands in the left ring, → (or D) in the right (or a tap on that half of the screen). Each press is
+// ← (or A) as one lands in the left gate, → (or D) in the right (or a tap on that half of the screen). Each press is
 // rated Perfect, Good or Miss. He leans into the turns by himself. Shift is the sprint with the arms swinging (the
 // markers come faster); Esc pauses. The simulation is skate-physics.js.
 (() => {
@@ -24,12 +24,16 @@
     bell: { en: 'The bell: last lap!', nb: 'Klokka: siste runde!' },
     yield: { en: 'Crossing: the inner lane has right of way', nb: 'Veksling: indre bane har forkjørsrett' },
     gave: { en: 'Crossing: your right of way', nb: 'Veksling: din forkjørsrett' },
-    help: { en: '← or A as a marker lands in the left ring, → or D in the right · Shift sprint · Esc pause', nb: '← eller A når en markør treffer venstre ring, → eller D i høyre · Shift spurt · Esc pause' },
-    helpTouch: { en: 'Tap the left or right half as a marker lands in its ring', nb: 'Trykk på venstre eller høyre halvdel når en markør treffer ringen' },
+    go2: { en: 'Go!', nb: 'Gå!' },
+    helpHead: { en: 'Press as each marker lands in its gate', nb: 'Trykk når hver markør lander i porten sin' },
+    help: { en: '← or A left · → or D right · Shift sprint · Esc pause', nb: '← eller A venstre · → eller D høyre · Shift spurt · Esc pause' },
+    helpTouch: { en: 'Tap the left or right half as a marker lands in its gate', nb: 'Trykk på venstre eller høyre halvdel når en markør lander i porten' },
+    sprint: { en: 'Sprint', nb: 'Spurt' },
     lap: { en: 'Lap', nb: 'Runde' },
     toGo: { en: 'to go', nb: 'igjen' },
     legs: { en: 'Legs', nb: 'Krefter' },
     paused: { en: 'Paused', nb: 'Pause' },
+    pause: { en: 'Pause', nb: 'Pause' },
     go: { en: 'Continue', nb: 'Fortsett' },
     quit: { en: 'Leave the event', nb: 'Forlat øvelsen' },
     inner: { en: 'inner lane', nb: 'indre bane' },
@@ -66,9 +70,10 @@
     window.addEventListener('blur', letGo);
     // touch (and the mouse): a tap on the left or the right half of the screen is the left or the right press
     window.addEventListener('pointerdown', (ev) => {
-      if (!S.active || !R || R.paused || (ev.target instanceof Element && ev.target.closest('button, .vgp-skt-card'))) return;
-      if (ev.pointerType === 'touch') R.touch = true;
-      if (R.started) R.queue.push(ev.clientX < window.innerWidth / 2 ? 'L' : 'R');
+      if (!S.active || !R || R.paused || (ev.target instanceof Element && ev.target.closest('button, .vgp-skt-card, .vgp-alp-pause'))) return;
+      const foot = ev.clientX < window.innerWidth / 2 ? 'L' : 'R';
+      if (ev.pointerType === 'touch') R.hud.tapped(foot);
+      if (R.started) R.queue.push(foot);
       ev.preventDefault();
     }, { capture: true, passive: false });
 
@@ -146,53 +151,101 @@
       }
     }
 
-    // ---------- the HUD ----------
+    // ---------- the HUD: the same broadcast as the alpine events (alpine.js), its look in mods.css and theme.css ----------
+    // The title plate top left (the pair as the bib, the event, the lane) with the records under it; the clock plate top
+    // right with the laps, and chips under it for the other skater and each lap against the gold schedule; the stride
+    // gates at the foot of the picture, under the skater. The markers move by transform alone.
+    const ui = () => vgp.ui() || document.body;
     function hud(o) {
-      const root = el('div', 'vgp-skt-hud');
-      root.innerHTML = `<div class="top"><div><div class="clock">0.0</div><div class="lapinfo"></div><div class="opp"></div></div><div class="rec"></div></div>
-<div class="msg"></div><div class="help">${t('help')}</div>
-<div class="stride"><div class="track"></div><div class="ring rL">L<em></em></div><div class="ring rR">R<em></em></div>
-<div class="bot"><div><div class="lab">${t('legs')}</div><div class="bar"><i></i></div><div class="lab spd"></div></div>
-<div><div class="lab lanei"></div></div></div></div>`;
-      root.querySelector('.rec').innerHTML = `${o.title}<br>WR ${fmt(o.records.wr)} · ${o.records.wrBy}<br>OR ${fmt(o.records.or)} · ${o.records.orBy}`;
-      document.body.append(root);
-      const q = (s) => root.querySelector(s);
-      let msgT = 0;
-      const stride = q('.stride');
-      const ring = { L: q('.rL'), R: q('.rR') };
-      const fx = { L: null, R: null }; // the rating flashed on each ring: { cls, word, t }
+      const plain = (s) => String(s).replace(/</g, '&lt;');
+      const node = el('div', 'vgp-alp-hud vgp-skt-hud');
+      node.innerHTML = `
+<div class="vgp-skt-head"><div class="vgp-alp-title vgp-skt-title"><span class="vgp-alp-bib">${o.pair ?? ''}</span><span>${plain(o.me?.nation || '')}  ${plain(o.title)}</span><span class="vgp-alp-beat lane"></span></div>
+<div class="vgp-skt-recs"><span><b>WR</b> ${fmt(o.records.wr)} <i>${plain(o.records.wrBy)}</i></span><span><b>OR</b> ${fmt(o.records.or)} <i>${plain(o.records.orBy)}</i></span></div>
+<button type="button" class="vgp-alp-tp" aria-label="${t('pause')}">❚❚</button></div>
+<div class="vgp-alp-top"><div class="vgp-alp-clock"><div class="vgp-alp-time">0.0</div><div class="vgp-alp-sub lapinfo"></div></div>
+<div class="vgp-alp-split show vgp-skt-opp"></div><div class="vgp-alp-split vgp-skt-lap"></div></div>
+<div class="vgp-alp-msg"></div>
+<div class="vgp-alp-help vgp-skt-help"><b class="kb-only">${t('helpHead')}</b><b class="touch-only">${t('helpTouch')}</b><span class="kb-only">${t('help')}</span></div>
+<div class="vgp-skt-stride"><div class="rail"><i class="zone zL"></i><i class="zone zR"></i><i class="mid"></i></div><div class="marks"></div>
+<div class="gate gL"><span class="k">L</span></div><div class="gate gR"><span class="k">R</span></div>
+<div class="read"><span class="spd"><b>0</b> km/h</span><span class="legs"><small>${t('legs')}</small><span class="bar"><i></i></span></span><span class="tag">${t('sprint')}</span></div></div>
+<div class="vgp-alp-touch vgp-skt-touch"><div class="vgp-skt-tap tL"><b>‹</b>L</div><div class="vgp-skt-tap tR">R<b>›</b></div></div>`;
+      ui().append(node);
+      const q = (s) => node.querySelector(s);
+      const msgEl = q('.vgp-alp-msg');
+      const help = q('.vgp-skt-help');
+      const stride = q('.vgp-skt-stride');
+      const marksEl = q('.marks');
+      const gate = { L: q('.gL'), R: q('.gR') };
+      const tap = { L: q('.tL'), R: q('.tR') };
+      q('.vgp-alp-tp').addEventListener('click', () => R?.started && !R.st.done && togglePause());
+      // write a text or a class only when it changes: the HUD runs every frame
+      const put = (e, k, v) => {
+        if (e['_' + k] === v) return;
+        e['_' + k] = v;
+        if (k === 'text') e.textContent = v;
+        else if (k === 'className') e.className = v;
+        else e.style[k] = v;
+      };
+      const els = { time: q('.vgp-alp-time'), lap: q('.lapinfo'), opp: q('.vgp-skt-opp'), split: q('.vgp-skt-lap'), spd: q('.spd b'), bar: q('.bar i'), lane: q('.lane') };
+      let half = 0; // half the stride's width in px, for the markers' transforms
+      const measure = () => (half = stride.clientWidth / 2);
+      measure();
+      window.addEventListener('resize', measure);
+      let msgT = 0, helpT = null, splitT = 0, done = false;
+      const fx = { L: null, R: null }; // the rating on each gate: { cls, t }
       const marks = new Map(); // marker k -> its element
-      let touchHelp = false;
+      const oppName = String(o.opp?.name || '').split(' ').pop();
       return {
-        root,
-        /** flash a rating on a ring */
+        node,
+        /** flash a rating on a gate: the word and a burst, fresh elements so their animations start again */
         rate(foot, cls) {
-          fx[foot] = { cls, t: cls === 'miss' ? 0.45 : 0.3 };
-          const em = ring[foot].querySelector('em');
-          em.className = cls;
-          em.textContent = t(cls);
+          fx[foot] = { cls, t: cls === 'miss' ? 0.4 : 0.26 };
+          const g = gate[foot];
+          g.querySelectorAll('.word, .burst').forEach((n) => n.remove());
+          g.append(el('b', `word ${cls}`, t(cls)), el('i', `burst ${cls}`));
         },
-        msg(text, s = 1.6) {
-          q('.msg').textContent = text;
+        /** a tap on a half of the screen lights its pad */
+        tapped(foot) {
+          const p = tap[foot];
+          p.classList.remove('on');
+          void p.offsetWidth;
+          p.classList.add('on');
+        },
+        msg(text, s = 1.6, cls = '') {
+          msgEl.textContent = text;
+          msgEl.className = `vgp-alp-msg show ${cls}`;
           msgT = s;
+        },
+        lap(n, time, diff) {
+          els.split.textContent = `${t('lap')} ${n}  ${fmt(time)}  ${diff <= 0 ? '−' : '+'}${Math.abs(diff).toFixed(1)}`;
+          els.split.className = `vgp-alp-split vgp-skt-lap show ${diff <= 0 ? 'good' : 'bad'}`;
+          splitT = 3;
         },
         update(r, dt) {
           const st = r.st;
-          msgT -= dt;
-          if (msgT <= 0) q('.msg').textContent = '';
-          q('.clock').textContent = fmt(st.t);
-          const lapsLeft = Math.ceil((st.D - st.s) / 400 - 1e-6);
-          q('.lapinfo').textContent = `${Math.round(st.D - st.s)} m ${t('toGo')} · ${t('lap')} ${Math.max(1, Math.ceil(P.DIST[st.D].laps) - lapsLeft + 1)}/${Math.ceil(P.DIST[st.D].laps)}`;
-          const gap = r.oppS - st.s;
-          q('.opp').textContent = `${r.opp.name}: ${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(0)} m`;
-          q('.bar i').style.width = `${(st.tank * 100).toFixed(0)}%`;
-          q('.spd').textContent = `${(st.v * 3.6).toFixed(0)} km/h${st.sprint ? ' · SPRINT' : ''}`;
-          if (r.touch && !touchHelp) {
-            touchHelp = true;
-            q('.help').textContent = t('helpTouch');
+          if (msgT > 0 && (msgT -= dt) <= 0) msgEl.classList.remove('show');
+          if (splitT > 0 && (splitT -= dt) <= 0) els.split.classList.remove('show');
+          if (r.started && helpT == null) helpT = 4;
+          if (helpT > 0 && (helpT -= dt) <= 0) help.classList.add('gone');
+          if (st.done && !done) {
+            done = true;
+            this.msg(fmt(st.finish), 4, 'ok');
           }
-          // the markers: k slides from the middle (pos 1) to its ring (pos 0), C.ahead beats; a pressed one is gone, a
-          // missed one slides on past the ring and fades
+          put(els.time, 'text', fmt(st.done ? st.finish : st.t));
+          const laps = Math.ceil(P.DIST[st.D].laps);
+          const lapsLeft = Math.ceil((st.D - st.s) / 400 - 1e-6);
+          put(els.lap, 'text', `${t('lap')} ${Math.min(laps, Math.max(1, laps - lapsLeft + 1))}/${laps} · ${Math.max(0, Math.round(st.D - st.s))} m ${t('toGo')}`);
+          const lead = Math.round(st.s - r.oppS);
+          put(els.opp, 'text', `${oppName}  ${lead > 0 ? '+' : lead < 0 ? '−' : '±'}${Math.abs(lead)} m`);
+          put(els.opp, 'className', `vgp-alp-split show vgp-skt-opp${lead > 0 ? ' good' : lead < 0 ? ' bad' : ''}`);
+          put(els.lane, 'text', t(st.lane));
+          put(els.spd, 'text', (st.v * 3.6).toFixed(0));
+          put(els.bar, 'transform', `scaleX(${st.tank.toFixed(3)})`);
+          put(stride, 'className', `vgp-skt-stride${st.sprint ? ' sprint' : ''}${st.tank < 0.2 ? ' low' : ''}${r.started ? '' : ' wait'}`);
+          // the markers: k slides from the middle (pos 1) to its gate (pos 0), C.ahead beats; a pressed one is gone, a
+          // missed one slides on past the gate and fades
           const fast = P.beatOf(st) < P.C.beat - 0.01;
           const seen = new Set();
           for (let k = Math.max(1, st.next - 2); k <= st.next + P.C.ahead + 1; k++) {
@@ -204,34 +257,32 @@
             let e = marks.get(k);
             if (!e) {
               e = el('i', 'mk');
-              stride.append(e);
+              marksEl.append(e);
               marks.set(k, e);
             }
-            const x = 50 + (m.foot === 'L' ? -1 : 1) * (1 - pos) * 44;
-            e.style.left = `${x.toFixed(2)}%`;
-            // past the ring it can still be pressed (late) for half a beat; a Miss turns red; both fade out
-            const gone = res === 'miss';
-            e.className = `mk${gone ? ' gone' : fast ? ' fast' : ''}`;
-            e.style.opacity = pos < 0 ? Math.max(0, 1 + pos / 0.3) * 0.85 : !r.started ? 0.55 : Math.min(1, (1 - pos) / 0.12 + 0.15);
+            const x = (m.foot === 'L' ? -1 : 1) * (1 - pos) * 0.88 * half;
+            put(e, 'transform', `translate3d(${x.toFixed(1)}px,0,0) skewX(-14deg)`);
+            // past the gate it can still be pressed (late) for half a beat; a Miss turns red; both fade out
+            put(e, 'className', `mk${res === 'miss' ? ' gone' : fast ? ' fast' : ''}${pos < 0.1 && pos > -0.1 && res !== 'miss' ? ' near' : ''}`);
+            put(e, 'opacity', (pos < 0 ? Math.max(0, 1 + pos / 0.3) * 0.85 : !r.started ? 0.5 : Math.min(1, (1 - pos) / 0.12 + 0.15)).toFixed(2));
           }
           for (const [k, e] of marks) if (!seen.has(k)) (e.remove(), marks.delete(k));
           const due = P.marker(st.next);
           for (const f of ['L', 'R']) {
             const x = fx[f];
-            if (x && (x.t -= dt) <= 0) {
-              fx[f] = null;
-              ring[f].querySelector('em').textContent = '';
-            }
-            const near = r.started && due.foot === f && Math.abs(due.due - st.beat) < 0.2;
-            ring[f].className = `ring r${f}${fx[f] ? ` ${fx[f].cls}` : near ? ' due' : ''}`;
+            if (x && (x.t -= dt) <= 0) fx[f] = null;
+            const near = r.started && !st.done && due.foot === f && Math.abs(due.due - st.beat) < 0.2;
+            put(gate[f], 'className', `gate g${f}${fx[f] ? ` ${fx[f].cls}` : near ? ' due' : ''}`);
           }
-          q('.lanei').textContent = t(st.lane);
         },
-        remove: () => root.remove(),
+        remove() {
+          window.removeEventListener('resize', measure);
+          node.remove();
+        },
       };
     }
 
-    // ---------- pause ----------
+    // ---------- pause: the alpine pause card ----------
     function togglePause() {
       if (!R) return;
       if (R.paused) {
@@ -239,16 +290,13 @@
         R.paused = null;
         return;
       }
-      const box = el('div', 'vgp-skt-card weather');
-      box.style.pointerEvents = 'auto';
-      box.innerHTML = `<b>${t('paused')}</b>`;
-      const go = el('button', 'mb-btn', t('go'), { type: 'button' });
-      go.onclick = () => togglePause();
-      const quit = el('button', 'mb-btn ghost', t('quit'), { type: 'button' });
-      quit.onclick = () => end({ quit: true });
-      box.append(go, quit);
-      document.body.append(box);
+      letGo();
+      const go = el('button', 'mb-btn primary', [el('span', '', t('go')), el('kbd', 'kb-only', 'Esc')], { type: 'button', onclick: () => togglePause() });
+      const quit = el('button', 'mb-btn ghost', t('quit'), { type: 'button', onclick: () => end({ quit: true }) });
+      const box = el('div', 'vgp-alp-pause vgp-skt-pause', [el('div', 'vgp-alp-card', [el('h2', '', t('paused')), el('div', 'vgp-alp-btns', [go, quit])])]);
+      ui().append(box);
       R.paused = box;
+      go.focus({ preventScroll: true });
     }
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && R && R.started && !R.paused && !R.st.done) togglePause();
@@ -269,15 +317,15 @@
       S.active = true;
       letGo(); // a key held when the last race ended (its keyup went to a panel) must not sprint this one
       R = {
-        st, D, sp, me, oppFig: opp, queue: [], res: {}, touch: false, started: false, oppS: 0, oppLane: st.lane === 'inner' ? 'outer' : 'inner', oppDelay: 0, acc: 0, clock: 0,
+        st, D, sp, me, oppFig: opp, queue: [], res: {}, started: false, oppS: 0, oppLane: st.lane === 'inner' ? 'outer' : 'inner', oppDelay: 0, acc: 0, clock: 0,
         opp: o.opp, oppT: o.opp.time * (D === 10000 ? 1 : 1), resolve, release, hud: hud(o), cam: null, oppFoot: 'L', oppStrokeT: 0, after: 0,
       };
-      R.hud.msg(t('ready'), 3);
+      R.hud.msg(t('ready'), 3, 'count');
       crowdOn(true);
       // the starter: "ready", then the pistol after a held moment
       const hold = 2.2 + Math.random() * 1.2;
       R.startIn = hold + 1.2;
-      setTimeout(() => R && R.st === st && R.hud.msg(t('set'), 2), 1200);
+      setTimeout(() => R && R.st === st && R.hud.msg(t('set'), 2, 'count'), 1200);
     });
 
     function end(res) {
@@ -315,6 +363,7 @@
           st.started = true;
           SW.puff();
           pistol();
+          r.hud.msg(t('go2'), 0.9, 'count go');
         }
       } else if (!st.done) {
         r.acc += dt;
@@ -380,15 +429,16 @@
           r.res[e.k] = e.press ? 'hit' : 'miss';
           r.hud.rate(e.foot, 'miss');
           noise(0.3, 900, 0.8, e.press ? 0.3 : 0.15);
-          if (P.where(st.D, st.s).turn && st.off + st.push > 0.5) r.hud.msg(t('wide'), 1.2);
-        } else if (e.type === 'bank') r.hud.msg(t('bank'), 1.4);
+          if (P.where(st.D, st.s).turn && st.off + st.push > 0.5) r.hud.msg(t('wide'), 1.2, 'bad');
+        } else if (e.type === 'bank') r.hud.msg(t('bank'), 1.4, 'bad');
         else if (e.type === 'bell') {
           bell();
           SW.ringBell();
-          r.hud.msg(t('bell'), 2.2);
+          r.hud.msg(t('bell'), 2.2, 'ok');
         } else if (e.type === 'lap') {
           // the lap-board man holds up the last lap and + or − against the gold schedule
           SW.lapBoard(e.time, e.t - P.goldAt(r.D, e.s));
+          r.hud.lap(st.laps.length, e.time, e.t - P.goldAt(r.D, e.s));
         } else if (e.type === 'cross') {
           // the crossing straight: the skater coming out of the outer lane gives way to the inner lane
           const level = Math.abs(r.oppS - st.s) < 4;

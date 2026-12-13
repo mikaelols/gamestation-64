@@ -871,41 +871,8 @@
       }
       // (the film look itself runs in alpine.js, which reads S.filmFull)
     });
-    // the broadcast cards and the race HUD (skate.js), in the 1952 newsreel style
-    const css = document.createElement('style');
-    css.textContent = `
-.vgp-skt-card{position:fixed;left:50%;transform:translateX(-50%);z-index:60;pointer-events:none;color:#f3ead6;font-family:Georgia,'Times New Roman',serif;text-align:center;display:flex;flex-direction:column;gap:4px;text-shadow:0 2px 6px #000a}
-.vgp-skt-card.low{bottom:9vh;background:#140f0acc;border:1px solid #c9b78f;padding:12px 26px}
-.vgp-skt-card.side{left:4vw;top:50%;transform:translateY(-50%);text-align:left;max-width:min(34vw,360px);background:#140f0acc;border:1px solid #c9b78f;padding:12px 20px}
-.vgp-skt-card.weather{top:50%;transform:translate(-50%,-50%);background:#1b150ee8;border:3px double #d9c69c;padding:26px 44px;min-width:min(520px,86vw);filter:sepia(.5)}
-.vgp-skt-card.weather.side{left:4vw;transform:translateY(-50%);min-width:0;max-width:min(36vw,380px);padding:20px 28px;text-align:center}
-.vgp-skt-card img{width:110px;height:110px;margin:0 auto 8px}
-.vgp-skt-card small{letter-spacing:.2em;text-transform:uppercase;font-size:12px;opacity:.85}
-.vgp-skt-card b{font-size:clamp(22px,4vw,34px)}
-.vgp-skt-card i{opacity:.9}.vgp-skt-card span{font-size:18px}
-.vgp-skt-card em{font-style:normal;font-size:clamp(30px,6vw,52px);font-weight:bold}
-.vgp-skt-hud{position:fixed;inset:0;z-index:55;pointer-events:none;font-family:'Barlow Condensed',system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000c}
-.vgp-skt-hud .top{position:absolute;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
-.vgp-skt-hud .clock{font-size:44px;font-weight:700;line-height:1}
-.vgp-skt-hud .rec{font-size:15px;text-align:right;line-height:1.35;background:#0008;padding:6px 10px}
-.vgp-skt-hud .bot{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);display:flex;gap:18px;align-items:flex-end;background:#0007;padding:8px 14px}
-.vgp-skt-hud .stride{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:min(640px,96vw);height:96px}
-.vgp-skt-hud .stride .track{position:absolute;left:6%;right:6%;top:26px;height:2px;background:linear-gradient(90deg,#ffffff70,#ffffff18 30%,#ffffff18 70%,#ffffff70)}
-.vgp-skt-hud .ring{position:absolute;top:27px;width:58px;height:58px;margin:-29px 0 0 -29px;border:3px solid #ffffffb0;border-radius:50%;background:#0006;display:grid;place-items:center;font-size:20px;font-weight:700;transition:background .12s,border-color .12s,transform .12s}
-.vgp-skt-hud .ring.rL{left:6%}.vgp-skt-hud .ring.rR{left:94%}
-.vgp-skt-hud .ring.due{border-color:#ffd34d;transform:scale(1.08)}
-.vgp-skt-hud .ring.perfect{background:#4fc46acc;border-color:#c8ffd0;transform:scale(1.18)}.vgp-skt-hud .ring.good{background:#d9b23acc;border-color:#ffeaa0}.vgp-skt-hud .ring.miss{background:#d0503fcc;border-color:#ffb0a0}
-.vgp-skt-hud .ring em{position:absolute;bottom:64px;left:50%;transform:translateX(-50%);font-style:normal;font-size:22px;white-space:nowrap;letter-spacing:.04em}
-.vgp-skt-hud .ring em.perfect{color:#9cf5ac}.vgp-skt-hud .ring em.good{color:#ffe07a}.vgp-skt-hud .ring em.miss{color:#ff9a8a}
-.vgp-skt-hud .mk{position:absolute;top:27px;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:#ffd34d;box-shadow:0 0 8px #ffd34daa,inset 0 0 0 2px #fff8}
-.vgp-skt-hud .mk.fast{background:#ff9d3d;box-shadow:0 0 10px #ff9d3dcc,inset 0 0 0 2px #fff8}
-.vgp-skt-hud .mk.gone{background:#d0503f;box-shadow:none}
-.vgp-skt-hud .stride .bot{position:absolute;bottom:0;padding:6px 14px}
-.vgp-skt-hud .bar{width:130px;height:10px;background:#fff3;position:relative}.vgp-skt-hud .bar i{position:absolute;inset:0 auto 0 0;background:#7fc0ff}
-.vgp-skt-hud .lab{font-size:12px;opacity:.8;text-transform:uppercase;letter-spacing:.08em}
-.vgp-skt-hud .msg{position:absolute;top:32%;left:50%;transform:translateX(-50%);font-size:34px;font-weight:700;text-align:center}
-.vgp-skt-hud .help{position:absolute;bottom:134px;left:50%;transform:translateX(-50%);font-size:15px;opacity:.9;text-align:center;white-space:nowrap}`;
-    document.head.append(css);
+    // the broadcast cards (here) and the race HUD (skate.js) are styled in mods.css (layout) and theme.css (the look),
+    // beside the alpine events' HUD: the same broadcast. They go in the game's UI layer, for its size unit (--u).
 
     // ---------- the broadcast: shots and cards ----------
     let skipT = null, skipFlag = false;
@@ -938,7 +905,7 @@
       cardOff();
       card = el('div', `vgp-skt-card ${cls}`);
       card.innerHTML = html;
-      document.body.append(card);
+      (vgp.ui() || document.body).append(card);
       return card;
     }
     const skipper = () => {
