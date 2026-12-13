@@ -2095,6 +2095,21 @@ button.vgp-card-next:focus-visible {
   font-weight: 600;
   letter-spacing: 0.1em;
 }
+/* a wide screen: the readout is two plates beside the gates (mods.css), each with the look the one plate has */
+@media (min-aspect-ratio: 1/1) {
+  .vgp-skt-stride .read {
+    padding: 0;
+    background: none;
+    border: 0;
+    clip-path: none;
+  }
+  .vgp-skt-stride .read > * {
+    padding: calc(0.15 * var(--u)) calc(1.2 * var(--u));
+    background: rgba(6, 13, 28, 0.82);
+    border-bottom: calc(0.14 * var(--u)) solid var(--red2);
+    clip-path: polygon(calc(0.7 * var(--u)) 0, 100% 0, calc(100% - 0.7 * var(--u)) 100%, 0 100%);
+  }
+}
 .vgp-skt-stride .spd b {
   font-size: max(calc(1.4 * var(--u)), 15px);
   font-weight: 800;

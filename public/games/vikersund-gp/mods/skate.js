@@ -169,7 +169,7 @@
 <div class="vgp-alp-help vgp-skt-help"><b class="kb-only">${t('helpHead')}</b><b class="touch-only">${t('helpTouch')}</b><span class="kb-only">${t('help')}</span></div>
 <div class="vgp-skt-stride"><div class="rail"><i class="zone zL"></i><i class="zone zR"></i><i class="mid"></i></div><div class="marks"></div>
 <div class="gate gL"><span class="k">L</span></div><div class="gate gR"><span class="k">R</span></div>
-<div class="read"><span class="spd"><b>0</b> km/h</span><span class="legs"><small>${t('legs')}</small><span class="bar"><i></i></span></span><span class="tag">${t('sprint')}</span></div></div>
+<div class="read"><span class="spd"><b>0</b> km/h</span><span class="legs"><small>${t('legs')}</small><span class="bar"><i></i></span><span class="tag">${t('sprint')}</span></span></div></div>
 <div class="vgp-alp-touch vgp-skt-touch"><div class="vgp-skt-tap tL"><b>‹</b>L</div><div class="vgp-skt-tap tR">R<b>›</b></div></div>`;
       ui().append(node);
       const q = (s) => node.querySelector(s);

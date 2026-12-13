@@ -50,8 +50,15 @@ const late = row('10000 m, last pair (frac 1)', race(10000, { frac: 1 }), 1005, 
 if (!(late > early + 0.4)) { bad++; console.log('BAD soft ice: the last pair is not measurably slower a lap'); }
 else console.log(`ok  soft ice: ${(late - early).toFixed(2)} s a lap slower for the last pair`);
 const g5 = P.DIST[500].gold, g15 = P.DIST[1500].gold;
-// every marker hit, but each a little late: Good, not Perfect
-row('500 m, every press Good (0.2 beat late)', race(500, { late: 0.2 }), g5 * 1.02, g5 * 1.1, g5);
+// every marker hit, but each a little late: Good, not Perfect (0.2 beat late is just inside Good since the window
+// widened to 0.32; a Good costs a little: 2 to 6 % over the gold time)
+row('500 m, every press Good (0.2 beat late)', race(500, { late: 0.2 }), g5 * 1.02, g5 * 1.06, g5);
+// the edges of the windows (late is judged softer than early)
+for (const [off, want] of [[0.11, 'perfect'], [-0.11, 'perfect'], [0.19, 'good'], [-0.13, 'good'], [0.4, 'good'], [-0.26, 'good'], [0.45, 'miss'], [-0.3, 'miss']]) {
+  const r = P.rating(P.quality(off));
+  if (r !== want) bad++;
+  console.log(`${r === want ? 'ok ' : 'BAD'} a press ${off > 0 ? '+' : ''}${off} beat off is ${r} (want ${want})`);
+}
 // every third marker left unpressed: a Miss each, the rhythm goes on
 row('500 m, every third marker missed', race(500, { skip: (m) => m.k % 3 === 0 }), g5 * 1.1, g5 * 1.4, g5);
 row('1500 m, every third marker missed', race(1500, { skip: (m) => m.k % 3 === 0 }), g15 * 1.1, g15 * 1.5, g15);

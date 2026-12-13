@@ -17,14 +17,15 @@
   const C = {
     air: 0.0026, // ½ ρ CdA / m: 1.2 kg/m³, 0.32 m² (upright 1952 style, wool), 74 kg
     mu: 0.0052, // ice friction, hard natural ice
-    gain: 0.563, // speed a perfect cruising stroke adds from a standstill, m/s (tuned: check.mjs tune)
+    gain: 0.5627, // speed a perfect cruising stroke adds from a standstill, m/s (tuned: check.mjs tune; 0.563 before the wider window)
     vmax: 18, // where a stroke adds nothing more, m/s
     beat: 0.86, // the leg's rhythm at cruising speed, s a stroke
     beatSprint: 0.75, // with the arms swinging (Shift), s a stroke
     sprintGain: 2.2, // a sprint stroke against a cruising one
-    window: 0.25, // share of the beat that still counts as on it (Gaussian width)
+    window: 0.32, // share of the beat that still counts as on it (Gaussian width; 0.25 until the owner asked for easier)
     perfect: 0.8, // stroke quality from which a press is Perfect (Good from 0.3, under that a Miss)
     good: 0.3,
+    floor: 0.68, // a stroke pushes floor + (1 − floor) · q of a Perfect one (0.6 until made easier: a Good costs less)
     ahead: 3, // beats a marker takes to slide from the centre to its ring (so three are on their way)
     tank: 72, // seconds of full sprint the legs hold
     startBoost: 1.85, // the first strokes off the line (running steps)
@@ -83,8 +84,8 @@
     const beat = beatOf(st);
     const tired = 0.72 + 0.28 * Math.min(1, st.tank / 0.25);
     const k = (running ? C.startBoost : 1) * (st.sprint ? C.sprintGain : 1) * tired;
-    // a stroke's push by its quality: a Perfect pushes fully, a Good press a little less (0.72 to 0.92)
-    const push = (q) => (st.v += C.gain * (0.6 + 0.4 * q) * k * Math.max(0, 1 - st.v / C.vmax));
+    // a stroke's push by its quality: a Perfect pushes fully, a Good press a little less (0.78 to 0.94)
+    const push = (q) => (st.v += C.gain * (C.floor + (1 - C.floor) * q) * k * Math.max(0, 1 - st.v / C.vmax));
     const slip = (q) => {
       st.v *= 1 - C.slip * (1 - q);
       st.tank = Math.max(0, st.tank - 0.004);

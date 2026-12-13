@@ -1729,9 +1729,14 @@
 .vgp-skt-hud {
   --g: max(calc(4.2 * var(--u)), 44px);
   --foot: calc(0.9 * var(--u) + env(safe-area-inset-bottom, 0px));
-  --top: calc(var(--foot) + var(--g) + 2.7 * var(--u)); /* the top of the gates */
+  --readh: calc(2.7 * var(--u)); /* the readout under the rail (none on a wide screen: it stands beside the gates) */
+  --top: calc(var(--foot) + var(--g) + var(--readh)); /* the top of the gates */
   --words: max(calc(2.3 * var(--u)), 24px); /* room over the gates for the ratings */
   --pad: max(calc(4 * var(--u)), 44px);
+  /* the stride's width: the gates (at 6 % and 94 % of it) close enough to watch both at once, about half the span they
+     had at first (50 u), never so close that the markers have no room to be read coming */
+  --sw: min(max(calc(26 * var(--u)), 260px), 94vw);
+  --padw: max(calc(7 * var(--u)), 68px);
 }
 /* top left, one column: the title plate (alpine's, out of its absolute place), the records, the pause button on touch */
 .vgp-skt-head {
@@ -1769,8 +1774,8 @@
   position: absolute;
   left: 50%;
   bottom: var(--foot);
-  width: min(calc(50 * var(--u)), 94vw);
-  height: calc(var(--g) + 2.7 * var(--u));
+  width: var(--sw);
+  height: calc(var(--g) + var(--readh));
   transform: translateX(-50%);
 }
 .vgp-skt-stride .rail {
@@ -1901,6 +1906,31 @@
 .vgp-skt-stride.sprint .tag {
   display: inline-block;
 }
+/* a wide screen: the speed to the left of the left gate, the legs (and the sprint) to the right of the right one, so
+   the control sits lower, clear of the skater's skates in the turns */
+@media (min-aspect-ratio: 1/1) {
+  .vgp-skt-hud {
+    --readh: 0px;
+  }
+  .vgp-skt-stride .read {
+    top: calc(var(--g) / 2);
+    bottom: auto;
+    left: 0;
+    right: 0;
+    transform: none;
+  }
+  .vgp-skt-stride .read > * {
+    position: absolute;
+    top: 0;
+    transform: translateY(-50%);
+  }
+  .vgp-skt-stride .spd {
+    right: calc(94% + var(--g) / 2 + 0.5 * var(--u));
+  }
+  .vgp-skt-stride .legs {
+    left: calc(94% + var(--g) / 2 + 0.5 * var(--u));
+  }
+}
 /* the help strip under the countdown, where the eye is before the pistol, clear of the skater and the gates (twice the
    class: alpine's upright-phone rule moves its own strip to 58 %) */
 .vgp-skt-hud .vgp-skt-help.vgp-alp-help {
@@ -1909,11 +1939,12 @@
   width: auto;
   max-width: 92vw;
 }
-/* touch: a pad on each side over the gates, lit by a tap on its half of the screen; pause under the records */
+/* touch: a pad over each gate, lit by a tap on its half of the screen (the halves stay the whole screen); pause under
+   the records */
 .vgp-skt-tap {
   position: absolute;
   bottom: calc(var(--top) + var(--words));
-  width: max(calc(8 * var(--u)), 76px);
+  width: var(--padw);
   height: var(--pad);
   display: flex;
   align-items: center;
@@ -1921,10 +1952,23 @@
   gap: calc(0.5 * var(--u));
 }
 .vgp-skt-tap.tL {
-  left: max(calc(1 * var(--u)), env(safe-area-inset-left, 0px));
+  left: calc(50% - 0.44 * var(--sw) - var(--padw) / 2);
 }
 .vgp-skt-tap.tR {
-  right: max(calc(1 * var(--u)), env(safe-area-inset-right, 0px));
+  right: calc(50% - 0.44 * var(--sw) - var(--padw) / 2);
+}
+@media (min-aspect-ratio: 1/1) {
+  /* the tap pads beside the gate row at the screen's edges, beyond the readout: over the gates they would cover the
+     skater's skates in the turns */
+  .vgp-skt-tap {
+    bottom: calc(var(--foot) + (var(--g) - var(--pad)) / 2);
+  }
+  .vgp-skt-tap.tL {
+    left: max(calc(1 * var(--u)), env(safe-area-inset-left, 0px));
+  }
+  .vgp-skt-tap.tR {
+    right: max(calc(1 * var(--u)), env(safe-area-inset-right, 0px));
+  }
 }
 .vgp-skt-pause {
   z-index: 2;
