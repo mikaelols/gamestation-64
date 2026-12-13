@@ -21,6 +21,7 @@
   const FILES = ['drive-cars', 'drive-town', 'drive-people'];
   const SKATE = ['skate-venue', 'skate-people'];
   const RAD = Math.PI / 180;
+  const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 
   const D = (vgp.driveWorld = { ready: false, meta: {} });
 
@@ -284,10 +285,80 @@
       group.add(tilt);
       const mat = W.lambert();
       const owned = [mat];
-      const part = D.part('limousine');
+      const part = D.part('limoBody');
+      const L = D.meta.driveCars?.limo || {};
+      const extras = { door: null, rider: null, pennant: null };
       let bodyMesh;
       if (part) {
-        bodyMesh = new Mesh(W.partGeometry(part, body, chrome), mat);
+        // the model (drive-cars.vgm, M1): the A-1 with its top up; black, chrome, canvas and leather take no tint
+        bodyMesh = new Mesh(W.partGeometry(part), mat);
+        const glassMat = new Lambert({ vertexColors: true, transparent: true, opacity: 0.35, side: 2, depthWrite: false });
+        owned.push(glassMat);
+        const add = (name, parent, at, glassy) => {
+          const pt = D.part(name);
+          if (!pt) return null;
+          const geo = W.partGeometry(pt);
+          owned.push(geo);
+          const m = new Mesh(geo, glassy ? glassMat : mat);
+          if (at) m.position.set(at[0], at[1], at[2]);
+          if (!glassy) m.castShadow = true;
+          parent.add(m);
+          return m;
+        };
+        add('limoGlass', tilt, null, true);
+        // the plates, painted "A-1"
+        const plate = D.part('limoPlate');
+        if (plate) {
+          const cv = paint(128, 40, (c) => {
+            c.fillStyle = '#f2efe6';
+            c.fillRect(0, 0, 128, 40);
+            c.strokeStyle = '#111';
+            c.lineWidth = 3;
+            c.strokeRect(2, 2, 124, 36);
+            c.fillStyle = '#111';
+            c.font = 'bold 30px Arial, sans-serif';
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText('A-1', 64, 22);
+          });
+          const tex = W.texture(cv);
+          const pm = new Lambert({ map: tex });
+          const geo = W.partGeometry(plate);
+          owned.push(tex, pm, geo);
+          tilt.add(new Mesh(geo, pm));
+        }
+        // the royal standard on the right wing: the gold lion on red, both sides drawn
+        if (D.part('limoPennant')) {
+          const cv = paint(96, 64, (c) => {
+            c.fillStyle = '#c8102e';
+            c.fillRect(0, 0, 96, 64);
+            c.fillStyle = '#e8b830';
+            c.beginPath();
+            c.ellipse(48, 34, 16, 20, 0, 0, Math.PI * 2);
+            c.fill();
+            c.fillRect(40, 8, 16, 10);
+          });
+          const tex = W.texture(cv);
+          const pm = new Lambert({ map: tex, side: 2 });
+          const geo = W.partGeometry(D.part('limoPennant'));
+          owned.push(tex, pm, geo);
+          const m = new Mesh(geo, pm);
+          const f = L.pennant?.foot || [1.95, 0.905, 0.66];
+          m.position.set(f[0], f[1], f[2]);
+          tilt.add(m);
+          extras.pennant = m;
+        }
+        const seats = L.seats || {};
+        extras.rider = add('limoRider', tilt, seats.rider || [-1.48, 0.62, 0.31]);
+        add('limoDriver', tilt, seats.driver || [-0.36, 0.62, -0.38]);
+        // the right rear door on its hinge, with its pane, shut until the arrival
+        const door = new Group();
+        const hinge = L.door?.hinge || [-1.33, 0, 0.785];
+        door.position.set(hinge[0], hinge[1], hinge[2]);
+        tilt.add(door);
+        add('limoDoor', door, null);
+        add('limoDoorGlass', door, null, true);
+        extras.door = door;
       } else {
         const B = builder();
         const Lf = 2.55, Lr = -2.75; // the nose and the tail, from the middle of the wheelbase
@@ -329,17 +400,25 @@
         wb.quad(p(a1, 0.11), p(a1, 0.11), [0, 0, 0.11], p(a0, 0.11), i % 2 ? chrome : tyre);
         wb.quad(p(a0, -0.11), [0, 0, -0.11], p(a1, -0.11), p(a1, -0.11), i % 2 ? chrome : tyre);
       }
-      const wg = wb.geometry();
+      const wheelPart = part && D.part(L.wheel?.part || 'limoWheel');
+      const wg = wheelPart ? W.partGeometry(wheelPart) : wb.geometry();
       owned.push(wg);
-      for (const [fx, fz] of Phys.WHEELS.map((w) => [w[0], w[1]])) {
+      Phys.WHEELS.forEach(([fx, fz]) => {
         const steer = new Group();
-        steer.position.set(fx - (Phys.CAR.a - Phys.CAR.b) / 2, R, fz * 1.02);
+        // the model's centre on the same corner, when there is one; otherwise the physics' wheel
+        const at = wheelPart && (L.wheel?.at || []).find((a) => Math.sign(a[2]) === Math.sign(fz) && Math.sign(a[0]) === Math.sign(fx));
+        if (at) steer.position.set(at[0], at[1], at[2]);
+        else steer.position.set(fx - (Phys.CAR.a - Phys.CAR.b) / 2, R, fz * 1.02);
+        // the model's wheel has its outer face at +z: on the left it is turned half round, and so turns the other way
+        const flip = new Group();
+        if (wheelPart && fz < 0) flip.rotation.y = Math.PI;
+        steer.add(flip);
         const m = new Mesh(wg, mat);
         m.castShadow = true;
-        steer.add(m);
+        flip.add(m);
         group.add(steer);
-        wheels.push({ steer, m });
-      }
+        wheels.push({ steer, m, sign: wheelPart && fz < 0 ? 1 : -1 });
+      });
       // a soft dark patch under the car
       const shadeCv = paint(64, 64, (c) => {
         const g = c.createRadialGradient(32, 32, 4, 32, 32, 31);
@@ -363,11 +442,18 @@
           group.rotation.set(0, -s.psi, 0);
           tilt.rotation.set(s.roll * 1.6, 0, -s.pitch * 1.4);
           tilt.position.y = (s.bump || 0) * 0.02 * Math.sin(s.t * 60);
+          // the Princess sways with the turns and the braking; the standard flutters with the speed
+          if (extras.rider) extras.rider.rotation.set(clampN((s.ay || 0) * 0.018, -0.18, 0.18), 0, clampN(-(s.ax || 0) * 0.012, -0.12, 0.12));
+          if (extras.pennant) extras.pennant.rotation.y = Math.sin(s.t * (6 + s.speed * 0.4)) * Math.min(0.35, 0.05 + s.speed * 0.012);
           for (let i = 0; i < 4; i++) {
             const w = wheels[i];
             w.steer.rotation.y = i < 2 ? -s.delta : 0;
-            w.m.rotation.z = -s.ang[i];
+            w.m.rotation.z = w.sign * s.ang[i];
           }
+        },
+        /** the right rear door: 0 shut, 1 wide open (the arrival, 8.2) */
+        door(open) {
+          if (extras.door) extras.door.rotation.y = open * (L.door?.open ?? -70) * RAD; // the meta's is signed, in degrees
         },
         dispose() {
           for (const o of owned) o.dispose?.();
