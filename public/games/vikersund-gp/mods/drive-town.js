@@ -851,7 +851,196 @@
     }
   }
 
-  const api = { ROUTE, SECTIONS, BAY, STEP, DRV, DIFF, town, makeLine, speedPlan, Driver, Run };
+  // ---------- where the landmarks stand (7.3, 10.4) ----------
+  /**
+   * The modelled landmarks placed along the route: `L` is `meta.driveLandmarks.parts` of drive-landmarks.vgm. Each is
+   * set where section 4.2 puts it, turned to its street, and moved along (or back) until its outline is clear of every
+   * street by `margin`; one that finds no clear place is left out (the world then draws its stand-in).
+   * A place: { part, x, z, y, phi, mirror, poly }: the part's origin, phi the world heading of its +z (atan2 of z over
+   * x, as psi), mirror: its x turned over, poly: its outline in the world, for keeping fronts and trees out of it.
+   */
+  function landmarks(T, L, margin = 0.8) {
+    const main = T.main;
+    const out = {};
+    const groundAt = (x, z) => {
+      let best = 1e18, h = main.h[0];
+      for (let i = 0; i < main.n; i += 4) {
+        const d2 = (x - main.x[i]) ** 2 + (z - main.z[i]) ** 2;
+        if (d2 < best) {
+          best = d2;
+          h = main.h[i];
+        }
+      }
+      return h - 0.12 - Math.min(2, Math.sqrt(best) / 300);
+    };
+    // the part's frame to the world: +z heads along phi, +x along phi - 90°
+    const world = (ox, oz, phi, mirror) => ([lx, lz]) => {
+      const x = mirror ? -lx : lx;
+      return [ox + x * Math.sin(phi) + lz * Math.cos(phi), oz - x * Math.cos(phi) + lz * Math.sin(phi)];
+    };
+    const inStreet = (x, z) => {
+      const n = T.locateAll(x, z);
+      return n.c >= 0 && n.margin > -margin;
+    };
+    const clearPoly = (poly) => {
+      for (let k = 0; k < poly.length; k++) {
+        const [ax, az] = poly[k], [bx, bz] = poly[(k + 1) % poly.length];
+        const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 1.5));
+        for (let j = 0; j < n; j++) if (inStreet(ax + ((bx - ax) * j) / n, az + ((bz - az) * j) / n)) return false;
+      }
+      return true;
+    };
+    const box = (P) => [[P.min[0], P.max[1]], [P.max[0], P.max[1]], [P.max[0], P.min[1]], [P.min[0], P.min[1]]];
+    const bounds = (name) => {
+      const o = L[name]?.outline || [];
+      const xs = o.map((p) => p[0]), zs = o.map((p) => p[1]);
+      return { min: [Math.min(...xs), Math.min(...zs)], max: [Math.max(...xs), Math.max(...zs)] };
+    };
+    const at = (name, ox, oz, phi, mirror = false, outline = null) => {
+      const f = world(ox, oz, phi, mirror);
+      const poly = (outline || L[name].outline).map(f);
+      return { part: name, x: ox, z: oz, phi, mirror, poly, y: Math.min(...poly.map(([x, z]) => groundAt(x, z)), groundAt(ox, oz)) };
+    };
+    const ok = (...places) => places.every((p) => clearPoly(p.poly));
+    // a place beside the street: s along, `back` metres behind the pavement's back line (4.5 m past the kerb), on `side`
+    const beside = (s, side, back = 0) => {
+      const p = T.pointAt(s);
+      const d = side * (p.w / 2 + 4.5 + back);
+      return { x: p.x - Math.sin(p.psi) * d, z: p.z + Math.cos(p.psi) * d, psi: p.psi, phi: p.psi - side * (Math.PI / 2) };
+    };
+    // the first s (from a list in order of preference) and setback where `make` gives places that are all clear
+    const search = (list, backs, make) => {
+      for (const back of backs) for (const s of list) {
+        const ps = make(s, back);
+        if (ps && ok(...ps)) return ps;
+      }
+      return null;
+    };
+    const near = (s0, span, step = 2) => {
+      const l = [s0];
+      for (let k = step; k <= span; k += step) l.push(s0 + k, s0 - k);
+      return l;
+    };
+    const S = (n) => T.secStart[n - 1];
+
+    // the Palace: its front to the square, the car waiting 10 m before the middle arch, facing down the hill
+    if (L.lmPalace) {
+      const st = T.start;
+      const ps = search([0], [10, 14, 18, 24, 30, 36, 42, 50], (_, back) => [at('lmPalace', st.x - Math.cos(st.psi) * back, st.z - Math.sin(st.psi) * back, st.psi)]);
+      if (ps) out.palace = ps[0];
+    }
+    // Karl Johan's statue in the half ring of the terrace, the steps down along the route, beside the way down
+    if (L.lmPalaceTerrace && L.lmStatue) {
+      const tOut = L.lmPalaceTerrace.outline.concat(L.lmPalaceTerrace.outline.slice().reverse().map(([x, z]) => [-x, z]));
+      const steps = [[-6, 29.4], [6, 29.4], [6, 34], [-6, 34]];
+      const ps = search([40, 50, 35, 60, 30], [0], (s) => {
+        for (let off = 18; off <= 70; off += 2) {
+          for (const side of [-1, 1]) {
+            const p = T.pointAt(s);
+            const d = side * off;
+            const x = p.x - Math.sin(p.psi) * d, z = p.z + Math.cos(p.psi) * d;
+            const pl = [at('lmPalaceTerrace', x, z, p.psi, false, tOut), at('lmPalaceTerrace', x, z, p.psi, false, steps), at('lmStatue', x, z, p.psi)];
+            if (ok(...pl) && !(out.palace && pl.some((q) => q.poly.some(([a, b]) => inPoly(out.palace.poly, a, b))))) return pl;
+          }
+        }
+        return null;
+      });
+      if (ps) {
+        out.terrace = ps[0];
+        out.terrace.poly = ps[0].poly;
+        out.statue = ps[2];
+        out.statue.y = out.terrace.y;
+      }
+    }
+    // the University on the left of Karl Johans gate: the wings' ends on the pavement, the middle building 49 m back
+    if (L.lmUniversity && L.lmUniversityWing) {
+      const ps = search(near(S(2) + 150, 40, 4), [0, 2, 4], (s, back) => {
+        const b = beside(s, -1, back);
+        const f = world(b.x, b.z, b.phi, false);
+        const [ux, uz] = f([0, -49]);
+        const [wx, wz] = f([-47, 0]), [ex, ez] = f([47, 0]);
+        return [at('lmUniversity', ux, uz, b.phi), at('lmUniversityWing', wx, wz, b.phi), at('lmUniversityWing', ex, ez, b.phi, true)];
+      });
+      if (ps) {
+        [out.university, out.wingWest, out.wingEast] = ps;
+        const y = Math.min(...ps.map((p) => p.y));
+        for (const p of ps) p.y = y;
+      }
+    }
+    // Nationaltheatret on the right: its long side to Karl Johans gate, the columns facing on down the street
+    if (L.lmTheatre) {
+      const ps = search(near(S(2) + 60, 30), [1, 3, 5, 8], (s, back) => {
+        const b = beside(s, 1, back);
+        return [at('lmTheatre', b.x, b.z, b.phi, false, box({ min: [-34, -24], max: [23.4, 1.3] }))];
+      });
+      if (ps) out.theatre = ps[0];
+    }
+    // the National Gallery on the left of Universitetsgata
+    if (L.lmGallery) {
+      const ps = search(near(S(3) + 120, 50), [0, 1, 2, 4], (s, back) => {
+        const b = beside(s, -1, back);
+        return [at('lmGallery', b.x, b.z, b.phi)];
+      });
+      if (ps) out.gallery = ps[0];
+    }
+    // the old Rikshospitalet's wall on the right of the lower Pilestredet
+    if (L.lmHospital) {
+      const ps = search(near(S(5) + 60, 40), [0, 1, 2], (s, back) => {
+        const b = beside(s, 1, back);
+        return [at('lmHospital', b.x, b.z, b.phi, false, box(bounds('lmHospital')).map(([x, z]) => [x, Math.max(z, -31)]))];
+      });
+      if (ps) out.hospital = ps[0];
+    }
+    // the brewery on the right of the upper Pilestredet: its gateway where the lorry backs out (6.1)
+    if (L.lmBrewery) {
+      const g = L.lmBrewery.gateway?.at?.[0] ?? -6;
+      const ps = search(near(S(9) + 110 + g, 6), [0, 1, 2], (s, back) => {
+        const b = beside(s, 1, back);
+        return [at('lmBrewery', b.x, b.z, b.phi, false, [[-35, 2.3], [35, 2.3], [35, -12], [-25, -12], [-25, -23], [-21, -23], [-21, -12], [-35, -12]])];
+      });
+      if (ps) out.brewery = ps[0];
+    }
+    // St. Olavs plass: six pieces of the ring round its middle, each where no street leaves the place
+    if (L.lmSquareRing) {
+      const s4 = S(4);
+      const mid = T.pointAt(s4 + 45 * (Math.PI / 180) * 14 + (189 / 2) * (Math.PI / 180) * 17, -17);
+      const R = (L.lmSquareRing.centre?.[2] ?? 26) + 0.5;
+      let best = [];
+      for (let a0 = 0; a0 < 60; a0 += 3) {
+        const kept = [];
+        for (let k = 0; k < 6; k++) {
+          const a = ((a0 + k * 60) * Math.PI) / 180;
+          const pl = at('lmSquareRing', mid.x + Math.cos(a) * R, mid.z + Math.sin(a) * R, a + Math.PI);
+          if (ok(pl)) kept.push(pl);
+        }
+        if (kept.length > best.length) best = kept;
+      }
+      for (const p of best) p.y = Math.min(...best.map((q) => q.y));
+      out.ring = best;
+      out.ringMiddle = { x: mid.x, z: mid.z, y: mid.h };
+    }
+    out.list = [out.palace, out.terrace, out.statue, out.university, out.wingWest, out.wingEast, out.theatre, out.gallery, out.hospital, out.brewery, ...(out.ring || [])].filter(Boolean);
+    out.inside = (x, z, pad = 0) => out.list.some((p) => inPoly(p.poly, x, z, pad));
+    return out;
+  }
+  /** is (x, z) inside the outline (or within `pad` of it)? */
+  function inPoly(poly, x, z, pad = 0) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, zi] = poly[i], [xj, zj] = poly[j];
+      if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    if (inside || pad <= 0) return inside;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [ax, az] = poly[j], [bx, bz] = poly[i];
+      const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < pad) return true;
+    }
+    return false;
+  }
+
+  const api = { ROUTE, SECTIONS, BAY, STEP, DRV, DIFF, town, makeLine, speedPlan, Driver, Run, landmarks, inPoly };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (typeof window !== 'undefined' ? window : globalThis).DriveTown = api;
 })();

@@ -7,6 +7,7 @@
 // Prints every figure against its window and exits with an error if anything is outside it. The windows are the
 // plan's; do not widen them to pass: change the route, then the car (5.3).
 import { loadDrive } from './load.mjs';
+import { readFileSync, existsSync } from 'node:fs';
 
 const { Phys, Town, Traffic } = loadDrive();
 const { DT, RAD, SURF, CAR } = Phys;
@@ -335,6 +336,40 @@ if (only !== 'car' && Town) {
     report('the driver beats the normal clock by 5 to 10 s, every seed', clock - hi >= 5 && clock - lo <= 10, `${(clock - hi).toFixed(1)} to ${(clock - lo).toFixed(1)} s under (${mmss(lo)} to ${mmss(hi)})`);
     report('the times within 3 s of each other', hi - lo <= 3, `${(hi - lo).toFixed(2)} s`);
     report('the driver touches nothing and nobody', touches === 0 && people === 0, `${touches} touches, ${people} people`);
+    console.log('');
+  }
+}
+
+// 10.4: the modelled landmarks, placed by drive-town.js from drive-landmarks.vgm's meta, stand clear of every street
+if ((!only || only === 'landmarks') && Town?.landmarks) {
+  const file = new URL('../../public/games/vikersund-gp/assets/models/drive-landmarks.vgm', import.meta.url);
+  if (existsSync(file)) {
+    console.log('10.4 the landmarks along the route');
+    const b = readFileSync(file);
+    const L = JSON.parse(b.subarray(12, 12 + b.readUInt32LE(8)).toString('utf8')).meta.driveLandmarks.parts;
+    const T = Town.town();
+    const P = Town.landmarks(T, L);
+    const want = ['palace', 'terrace', 'statue', 'university', 'wingWest', 'wingEast', 'theatre', 'gallery', 'hospital', 'brewery'];
+    const missing = want.filter((k) => !P[k]);
+    report('every landmark finds its place beside its street', missing.length === 0, missing.length ? `not placed: ${missing.join(', ')}` : `${want.length} placed, and ${P.ring.length} of 6 pieces of St. Olavs plass's ring`);
+    let worst = Infinity, where = '';
+    for (const p of P.list) {
+      for (let k = 0; k < p.poly.length; k++) {
+        const [ax, az] = p.poly[k], [bx, bz] = p.poly[(k + 1) % p.poly.length];
+        const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5));
+        for (let j = 0; j <= n; j++) {
+          const m = T.locateAll(ax + ((bx - ax) * j) / n, az + ((bz - az) * j) / n);
+          if (m.c >= 0 && -m.margin < worst) {
+            worst = -m.margin;
+            where = p.part;
+          }
+        }
+      }
+    }
+    report('no landmark stands in a street', worst > 0.5, `the nearest is ${worst.toFixed(1)} m from a kerb (${where}; over 0.5)`);
+    const s = (p) => T.locate(p.x, p.z)?.s;
+    const sb = P.brewery && T.locate(...(() => { const f = P.brewery; const g = L.lmBrewery.gateway.at[0]; return [f.x + g * Math.sin(f.phi), f.z - g * Math.cos(f.phi)]; })());
+    report("the brewery's gateway is where its lorry backs out", sb && Math.abs(sb.s - (T.secStart[8] + 110)) < 2, sb ? `at s ${sb.s.toFixed(1)} (${(T.secStart[8] + 110).toFixed(1)})` : 'no brewery');
     console.log('');
   }
 }

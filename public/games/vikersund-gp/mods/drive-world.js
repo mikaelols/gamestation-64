@@ -18,7 +18,7 @@
   const Phys = globalThis.DrivePhysics;
   if (!Town || !Phys) return;
   const useModels = new URLSearchParams(location.search).get('models') !== '0';
-  const FILES = ['drive-cars', 'drive-town', 'drive-people'];
+  const FILES = ['drive-cars', 'drive-town', 'drive-landmarks', 'drive-people'];
   const SKATE = ['skate-venue', 'skate-people'];
   const RAD = Math.PI / 180;
   const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -68,6 +68,7 @@
     D.has = (name) => !!loaded[name];
     D.part = (name) => loaded[name] || null;
 
+    const ONE = [1, 1, 1];
     // ---------- a builder of plain shapes, merged, with colours (and uv where a picture goes on) ----------
     function builder() {
       const pos = [], nrm = [], col = [], uv = [], idx = [];
@@ -113,6 +114,31 @@
             const p = (a, r, h) => [x + Math.cos(a) * r, y + h, z + Math.sin(a) * r];
             B.quad(p(a1, r0, y0), p(a0, r0, y0), p(a0, r1, y1), p(a1, r1, y1), colr);
             if (r1 > 0) B.quad(p(a1, r1, y1), p(a0, r1, y1), [x, y + y1, z], [x, y + y1, z], colr);
+          }
+          return B;
+        },
+        /**
+         * A modelled part merged in: its +z heads along phi in the road's plane (as psi: atan2 of z over x), its +x
+         * along phi − 90°; `mirror` turns its x over. Zones tinted: paint and second are linear [r, g, b].
+         */
+        part(pt, x, y, z, phi, paint = ONE, second = ONE, mirror = false) {
+          const P = pt.position, N = pt.normal, Cc = pt.colour, Z = pt.zone, I = pt.index, U = pt.uv;
+          const sp = Math.sin(phi), cp = Math.cos(phi);
+          const n = P.length / 3, base = pos.length / 3;
+          for (let i = 0; i < n; i++) {
+            const lx = mirror ? -P[i * 3] : P[i * 3], lz = P[i * 3 + 2];
+            pos.push(x + lx * sp + lz * cp, y + P[i * 3 + 1], z - lx * cp + lz * sp);
+            if (N) {
+              const nx = mirror ? -N[i * 3] : N[i * 3], nz = N[i * 3 + 2];
+              nrm.push(nx * sp + nz * cp, N[i * 3 + 1], -nx * cp + nz * sp);
+            } else nrm.push(0, 1, 0);
+            const k = Z[i] === 0 ? paint : Z[i] === 2 ? second : ONE;
+            col.push(Cc[i * 3] * k[0], Cc[i * 3 + 1] * k[1], Cc[i * 3 + 2] * k[2]);
+            uv.push(U ? U[i * 2] : 0, U ? U[i * 2 + 1] : 0);
+          }
+          for (let k = 0; k < I.length; k += 3) {
+            if (mirror) idx.push(base + I[k], base + I[k + 2], base + I[k + 1]);
+            else idx.push(base + I[k], base + I[k + 1], base + I[k + 2]);
           }
           return B;
         },
@@ -287,7 +313,7 @@
       const owned = [mat];
       const part = D.part('limoBody');
       const L = D.meta.driveCars?.limo || {};
-      const extras = { door: null, rider: null, pennant: null };
+      const extras = { door: null, rider: null, pennant: null, driver: null };
       let bodyMesh;
       if (part) {
         // the model (drive-cars.vgm, M1): the A-1 with its top up; black, chrome, canvas and leather take no tint
@@ -350,7 +376,7 @@
         }
         const seats = L.seats || {};
         extras.rider = add('limoRider', tilt, seats.rider || [-1.48, 0.62, 0.31]);
-        add('limoDriver', tilt, seats.driver || [-0.36, 0.62, -0.38]);
+        extras.driver = add('limoDriver', tilt, seats.driver || [-0.36, 0.62, -0.38]);
         // the right rear door on its hinge, with its pane, shut until the arrival
         const door = new Group();
         const hinge = L.door?.hinge || [-1.33, 0, 0.785];
@@ -453,6 +479,7 @@
             w.m.rotation.z = w.sign * s.ang[i];
           }
         },
+        extras,
         /** the right rear door: 0 shut, 1 wide open (the arrival, 8.2) */
         door(open) {
           if (extras.door) extras.door.rotation.y = open * (L.door?.open ?? -70) * RAD; // the meta's is signed, in degrees
@@ -559,28 +586,202 @@
       return B.geometry();
     }
 
-    D.traffic = (tr) => {
+    // a sign painted by the code: light letters on a dark board (no names of makers or firms anywhere)
+    const signTex = (text, bg = '#1c2230', fg = '#f1ecdf', w = 256, h = 64) =>
+      W.texture(
+        paint(w, h, (c) => {
+          c.fillStyle = bg;
+          c.fillRect(0, 0, w, h);
+          c.fillStyle = fg;
+          c.font = `bold ${Math.round(h * 0.62)}px Arial, sans-serif`;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(text, w / 2, h / 2 + 2);
+        }),
+      );
+
+    D.traffic = (tr, town = null) => {
       const group = new Group();
       group.name = 'driveTraffic';
       const mat = W.lambert();
       const owned = [mat];
+      const K = D.meta.driveCars || {}, PP = D.meta.drivePeople || {};
+      const T = town;
+      // the modelled parts' geometry, one per part and tint
+      const cache = new Map();
+      const geo = (name, paintC = ONE, second = ONE) => {
+        const part = D.part(name);
+        if (!part) return null;
+        const key = `${name}|${paintC.join()}|${second.join()}`;
+        let g = cache.get(key);
+        if (!g) {
+          g = W.partGeometry(part, paintC, second);
+          cache.set(key, g);
+          owned.push(g);
+        }
+        return g;
+      };
+      const signs = {};
+      const signMat = (key, text, bg, fg) => {
+        if (!signs[key]) {
+          const tex = signTex(text, bg, fg);
+          signs[key] = new Lambert({ map: tex });
+          owned.push(tex, signs[key]);
+        }
+        return signs[key];
+      };
+      const mesh = (g, parent, at, m = mat) => {
+        if (!g) return null;
+        const x = new Mesh(g, m);
+        if (at) x.position.set(at[0], at[1], at[2]);
+        parent.add(x);
+        return x;
+      };
+
+      /** a vehicle from drive-cars.vgm (10.1), centred on the traffic's box; null when its parts are not there */
+      function vehicle(it, parent) {
+        const tints = K.tints || {};
+        const pickT = (list, f) => lin(list?.length ? list[it.id % list.length] : f || it.paint || '#2b3a4a');
+        let name, pc, sc = ONE;
+        switch (it.kind) {
+          case 'saloon':
+            name = ['carSaloon', 'carRound', 'carUpright'][it.id % 3];
+            pc = pickT(tints.cars);
+            break;
+          case 'small':
+            name = ['carRound', 'carUpright'][it.id % 2];
+            pc = pickT(tints.cars);
+            break;
+          case 'taxi':
+            name = 'carPrewar';
+            pc = lin('#15161a');
+            break;
+          case 'van':
+            name = 'van';
+            pc = pickT(tints.van);
+            break;
+          case 'lorry':
+            name = 'lorry';
+            pc = pickT(tints.lorry);
+            break;
+          case 'bus':
+            name = 'bus';
+            pc = lin(tints.bus?.paint || '#8a2a26');
+            sc = lin(tints.bus?.second || '#e9dfc2');
+            break;
+          case 'tram':
+            // the old motor car: 9.8 m, inside the traffic's 11.5 m box (the new one is 15.4)
+            name = 'tramOld';
+            pc = lin(tints.tram?.paint || '#86aed0');
+            sc = lin(tints.tram?.second || '#efe6c8');
+            break;
+          case 'sledge':
+            name = 'sledge';
+            pc = ONE;
+            break;
+          case 'parked':
+            name = it.id % 3 === 2 ? 'carSnowedB' : 'carSnowed';
+            pc = pickT(tints.cars);
+            break;
+          default:
+            return null;
+        }
+        const E = K[name];
+        const body = geo(name, pc, sc);
+        if (!E || !body) return null;
+        const root = new Group();
+        parent.add(root);
+        // the model's origin is under the middle of its wheelbase: the traffic's box is centred on the whole length
+        const boxes = E.boxes || [E.box];
+        const x0 = Math.min(...boxes.map((b) => b[0][0])), x1 = Math.max(...boxes.map((b) => b[1][0]));
+        root.position.x = -(x0 + x1) / 2;
+        mesh(body, root).castShadow = true;
+        const v = { root, wheels: [], horse: null, dist: 0, lastX: null, lastZ: 0 };
+        const wp = E.wheel?.part && geo(E.wheel.part);
+        if (wp)
+          for (const at of E.wheel.at || []) {
+            const hub = new Group();
+            hub.position.set(at[0], at[1], at[2]);
+            if (at[2] < 0) hub.rotation.y = Math.PI; // the outer face is at +z
+            root.add(hub);
+            v.wheels.push({ m: mesh(wp, hub), r: E.wheel.radius || 0.35, sign: at[2] < 0 ? 1 : -1 });
+          }
+        if (it.kind === 'taxi' && E.taxiSign && D.part('taxiSign')) mesh(geo('taxiSign'), root, E.taxiSign.at, signMat('taxi', 'TAXI', '#e8c84a', '#15161a'));
+        if (it.kind === 'van') mesh(geo(it.doors ? E.parts?.doorsOpen || 'vanDoorsOpen' : E.parts?.doors || 'vanDoors'), root);
+        if (it.kind === 'lorry' && E.bed) {
+          const loads = E.bed.loads || ['loadCrates', 'loadBarrels', 'loadSacks'];
+          mesh(geo(it.backing ? 'loadBarrels' : loads[it.id % loads.length]), root, E.bed.at);
+        }
+        if (it.kind === 'bus' && D.part('busSign')) mesh(geo('busSign'), root, null, signMat('bus', '11  BISLETT'));
+        if (it.kind === 'sledge') {
+          if (E.floor && D.part(E.load || 'sledgeBarrels')) mesh(geo(E.load || 'sledgeBarrels'), root, E.floor.at);
+          const H = E.horse || {};
+          if (D.part('horse')) {
+            const hg = new Group();
+            hg.position.set(...(H.at || [3.45, 0, 0]));
+            root.add(hg);
+            const steps = H.steps || ['horseStepA', 'horseStepB'];
+            v.horse = { stand: mesh(geo('horse'), hg), a: mesh(geo(steps[0]), hg), b: mesh(geo(steps[1]), hg), step: K.horse?.step || 0.85 };
+          }
+        }
+        return v;
+      }
+
+      /** a person from drive-people.vgm (10.3): five poses, the tints of 6.3; null when the parts are not there */
+      function person(it, parent) {
+        const coats = PP.tints?.coats, hats = PP.tints?.hats;
+        const coat = lin(it.paint || (coats?.length ? coats[it.id % coats.length] : '#3b2f28'));
+        const hat = lin(hats?.length ? hats[(it.id * 5) % hats.length] : '#4b3d33');
+        let set, pc = coat, sc = hat, who;
+        if (it.kind === 'kicksled') {
+          set = { stand: 'kickRider', A: 'kickRider', B: 'kickRiderPush', leap: 'pedWomanLeap', down: 'pedWomanDown' };
+          who = 'kick';
+        } else if (it.guard) {
+          set = { stand: 'guardsman', A: 'guardsmanStepA', B: 'guardsmanStepB', leap: 'guardsmanLeap', down: 'guardsmanDown' };
+          pc = sc = ONE; // the uniforms are not tinted
+          who = 'guard';
+        } else {
+          who = it.skis ? 'pedYouth' : it.boy || it.sled ? 'pedBoy' : it.id % 2 ? 'pedMan' : 'pedWoman';
+          set = { stand: `${who}Look`, A: `${who}StepA`, B: `${who}StepB`, leap: `${who}Leap`, down: `${who}Down` };
+        }
+        const geos = {};
+        for (const k of Object.keys(set)) {
+          geos[k] = geo(set[k], pc, sc);
+          if (!geos[k]) return null;
+        }
+        const body = mesh(geos.stand, parent);
+        body.castShadow = true;
+        const v = { body, geos, who, pose: 'stand', dist: 0, lastX: null, lastZ: 0, hat: null, sled: null, kick: null };
+        if (who === 'pedMan' && D.part('pedHat')) v.hat = mesh(geo('pedHat', sc, sc), parent);
+        if (it.sled && D.part('sledSmall')) v.sled = mesh(geo('sledSmall'), parent, [-(PP.sled?.behind || 1.25), 0, 0]);
+        if (who === 'kick' && D.part('kicksled')) {
+          v.kick = mesh(geo('kicksled'), parent);
+          v.kick.visible = false;
+        }
+        return v;
+      }
+
       const views = tr.items.map((it) => {
         const g = new Group();
         const tilt = new Group();
         g.add(tilt);
-        const geo = thingGeometry(it);
-        owned.push(geo);
-        const m = new Mesh(geo, mat);
-        m.castShadow = !it.person;
-        tilt.add(m);
+        const mv = it.person ? person(it, tilt) : vehicle(it, tilt);
+        if (!mv) {
+          const sg = thingGeometry(it);
+          owned.push(sg);
+          const m = new Mesh(sg, mat);
+          m.castShadow = !it.person;
+          tilt.add(m);
+        }
         g.visible = false;
         group.add(g);
-        return { it, g, tilt };
+        return { it, g, tilt, mv };
       });
+      const leapPsi = (it) => (T ? T.pointAt(it.s).psi : it.psi);
       return {
         group,
         tr,
-        update(c) {
+        update(c, dt = 0) {
           for (const v of views) {
             const it = v.it;
             const show = it.state !== 'gone' && Math.abs(it.x - c.x) < 260 && Math.abs(it.z - c.z) < 260;
@@ -588,12 +789,57 @@
             if (!show) continue;
             v.g.position.set(it.x, it.h != null ? it.h : 0, it.z);
             v.g.rotation.set(0, -it.psi, 0);
-            // people: down in the snow, or leaping; things shoved: a little heel
+            const mv = v.mv;
+            // how far it went this frame: the wheels turn by it, the feet step by it
+            let moved = 0;
+            if (mv) {
+              if (mv.lastX != null) moved = Math.hypot(it.x - mv.lastX, it.z - mv.lastZ);
+              if (moved > 5) moved = 0;
+              mv.lastX = it.x;
+              mv.lastZ = it.z;
+              mv.dist += moved;
+            }
             if (it.person) {
-              const down = it.state === 'down' ? 1 : it.state === 'leap' ? 0.35 : 0;
-              v.tilt.rotation.set(down * (Math.PI / 2) * (it.side || 1), 0, 0);
-              v.tilt.position.y = it.state === 'leap' ? 0.25 : 0;
-            } else v.tilt.rotation.set(it.state === 'shoved' ? 0.06 : 0, 0, 0);
+              if (!mv) {
+                // the stand-ins: down in the snow, or leaping
+                const down = it.state === 'down' ? 1 : it.state === 'leap' ? 0.35 : 0;
+                v.tilt.rotation.set(down * (Math.PI / 2) * (it.side || 1), 0, 0);
+                v.tilt.position.y = it.state === 'leap' ? 0.25 : 0;
+                continue;
+              }
+              // the models carry their own lift and lean: a leap is turned so that its left (−z) points where he goes
+              let pose = 'stand';
+              if (it.state === 'leap') pose = 'leap';
+              else if (it.state === 'down') pose = 'down';
+              else if (moved > 0.0015 || (mv.who === 'kick' && it.state === 'go' && Math.abs(it.v) > 0.3)) pose = Math.floor(mv.dist / (mv.who === 'kick' ? 1.6 : 0.75)) % 2 ? 'B' : 'A';
+              if (pose !== mv.pose) {
+                mv.body.geometry = mv.geos[pose] || mv.geos.stand;
+                mv.pose = pose;
+              }
+              if (pose === 'leap') {
+                const ps = leapPsi(it);
+                v.g.rotation.set(0, Math.sign((it.leapTo ?? 0) - it.d) >= 0 ? -Math.PI - ps : -ps, 0);
+              }
+              if (mv.hat) {
+                const H = PP.walkers?.pedMan?.hat?.at || {};
+                const key = pose === 'A' ? 'StepA' : pose === 'B' ? 'StepB' : pose === 'leap' ? 'Leap' : pose === 'down' ? 'Down' : 'Look';
+                if (pose === 'down') mv.hat.position.set(0.95, 0.02, 0.55); // it flew: on the snow beside him
+                else if (H[key]) mv.hat.position.set(H[key][0], H[key][1], H[key][2]);
+              }
+              if (mv.kick) mv.kick.visible = pose === 'leap' || pose === 'down';
+              if (mv.sled) mv.sled.visible = pose !== 'leap';
+            } else {
+              v.tilt.rotation.set(it.state === 'shoved' ? 0.06 : 0, 0, 0);
+              if (!mv) continue;
+              for (const w of mv.wheels) w.m.rotation.z += (w.sign * moved) / w.r;
+              if (mv.horse) {
+                const walking = moved > 0.002;
+                const k = Math.floor(mv.dist / mv.horse.step) % 2;
+                mv.horse.stand.visible = !walking;
+                if (mv.horse.a) mv.horse.a.visible = walking && !k;
+                if (mv.horse.b) mv.horse.b.visible = walking && !!k;
+              }
+            }
           }
         },
         dispose() {
@@ -726,12 +972,20 @@
         return n.c >= 0 && n.margin > -m;
       };
 
+      // the modelled kit (10.2) and landmarks (10.4) where their files are there, the stand-ins where not
+      const KT = D.meta.driveTown || {};
+      const kit = (n) => D.part(n);
+      const LM = D.part('lmPalace') && D.meta.driveLandmarks?.parts ? Town.landmarks(T, D.meta.driveLandmarks.parts) : null;
+      const blocked = (x, z, pad = 0) => !!LM && LM.inside(x, z, pad);
+      const pick = (list, f = '#ffffff') => lin(list?.length ? list[Math.floor(r() * list.length)] : f);
+      const clocks = []; // the watchmaker's clocks hung on fronts: { x, y, z, phi }
+
       // chunks along the route, shown near the car only (7.3)
       const CH = 60;
       const chunks = [];
       const chunkOf = (s) => {
         const k = Math.max(0, Math.floor(s / CH));
-        while (chunks.length <= k) chunks.push({ fronts: builder(), roofs: builder(), things: builder(), group: null });
+        while (chunks.length <= k) chunks.push({ fronts: builder(), roofs: builder(), things: builder(), models: builder(), models2: builder(), group: null });
         return chunks[k];
       };
 
@@ -840,6 +1094,88 @@
         owned.push(g, m);
       }
 
+      // the fronts of the street kit: each picked at random, placed with its foot on the pavement's back line
+      const FRONTS = ['frontA', 'frontB', 'frontC', 'frontD', 'frontE', 'frontFunkA', 'frontFunkB'].filter((n) => kit(n) && KT.fronts?.[n]);
+      const SHOPS = { 2: 1, 3: 1, 6: 1, 7: 1, 9: 1 };
+      /** a modelled front at s on `side`: returns the length used */
+      function modelFront(s, side, sec, set) {
+        const name = FRONTS[Math.floor(r() * FRONTS.length)];
+        const F = KT.fronts[name];
+        const len = F.width;
+        const q = T.pointAt(s + len / 2);
+        const cx = q.x - Math.sin(q.psi) * side * set, cz = q.z + Math.cos(q.psi) * side * set;
+        const phi = q.psi - side * (Math.PI / 2); // its +z to the street
+        const fw = (lx, lz) => [cx + lx * Math.sin(phi) + lz * Math.cos(phi), cz - lx * Math.cos(phi) + lz * Math.sin(phi)];
+        const pts = [];
+        for (const a of [-len / 2, -len / 4, 0, len / 4, len / 2]) for (const b of [1.4, -5, -11]) pts.push([a, b]);
+        const ok = pts.every(([a, b]) => {
+          const [x, z] = fw(a, b);
+          return !insideAny(x, z, 1.5) && !blocked(x, z, 1);
+        });
+        if (ok) {
+          const ch = chunkOf(s);
+          const y = q.h - 0.3;
+          ch.models.part(kit(name), cx, y, cz, phi, pick(KT.tints?.fronts), pick(KT.tints?.blinds));
+          // shops on the ground floors of the busy streets
+          if (SHOPS[sec])
+            for (const sp of F.shops || []) {
+              const sn = ['shopA', 'shopB', 'shopC'][Math.floor(r() * 3)];
+              if (r() < 0.35 || !kit(sn)) continue;
+              const [x, z] = fw(sp.at[0], sp.at[2]);
+              ch.models.part(kit(sn), x, y + sp.at[1], z, phi - (sp.turn || 0) * RAD, ONE, pick(KT.tints?.woodwork));
+            }
+          // a watchmaker's clock now and then (not on frontB and frontE: a balcony is in the way of their places)
+          if (F.clock && name !== 'frontB' && name !== 'frontE' && kit('clockBracket') && SHOPS[sec] && clocks.length < 5 && r() < 0.3) {
+            const [x, z] = fw(F.clock.at[0], F.clock.at[2]);
+            const c = { x, y: y + F.clock.at[1], z, phi: phi - (F.clock.turn || 0) * RAD };
+            clocks.push(c);
+            ch.models.part(kit('clockBracket'), c.x, c.y, c.z, c.phi);
+          }
+        }
+        return len + 0.2;
+      }
+      /** a villa in its garden behind a picket fence on the pavement's back line: returns the length used */
+      function modelVilla(s, side, set) {
+        const name = r() < 0.5 || !kit('villaB') ? 'villa' : 'villaB';
+        const V = KT.villas[name];
+        const G = V?.garden;
+        if (!G) return 12;
+        const len = G.width;
+        const q = T.pointAt(s + len / 2);
+        const phi = q.psi - side * (Math.PI / 2);
+        const back = set + G.fence; // the house's wall stands `fence` metres behind the fence
+        const mx = (G.from[0] + G.to[0]) / 2; // the plot's middle, along
+        const ox = q.x - Math.sin(q.psi) * side * back - mx * Math.sin(phi), oz = q.z + Math.cos(q.psi) * side * back + mx * Math.cos(phi);
+        const fw = (lx, lz) => [ox + lx * Math.sin(phi) + lz * Math.cos(phi), oz - lx * Math.cos(phi) + lz * Math.sin(phi)];
+        const pts = [];
+        for (const a of [G.from[0], mx, G.to[0]]) for (const b of [G.to[1], -5, G.from[1]]) pts.push([a, b]);
+        const ok = pts.every(([a, b]) => {
+          const [x, z] = fw(a, b);
+          return !insideAny(x, z, 1) && !blocked(x, z, 1);
+        });
+        if (ok) {
+          const ch = chunkOf(s);
+          const y = q.h - 0.25;
+          ch.models.part(kit(name), ox, y, oz, phi, pick(KT.tints?.villas), pick(KT.tints?.blinds));
+          const fence = pick(KT.tints?.fences);
+          if (kit('fencePicket'))
+            for (const f of G.sections || []) {
+              const [x, z] = fw(f.at[0], f.at[2]);
+              ch.models2.part(kit('fencePicket'), x, y, z, phi - (f.turn || 0) * RAD, ONE, fence);
+            }
+          if (kit('gatePost') && G.gate) {
+            const [x, z] = fw(G.gate.at[0], G.gate.at[2]);
+            ch.models2.part(kit('gatePost'), x, y, z, phi - (G.gate.turn || 0) * RAD);
+          }
+          // a park tree in the garden behind
+          if (kit('treePark') && r() < 0.6) {
+            const [x, z] = fw(G.from[0] + 4 + r() * 4, G.from[1] + 4);
+            ch.models2.part(kit('treePark'), x, y, z, r() * Math.PI * 2);
+          }
+        }
+        return len + 0.5 + r() * 3;
+      }
+
       // what stands beside each section: 'fronts', 'park' (bare trees), 'villas', 'open'
       const SIDES = {
         1: ['park', 'park'],
@@ -861,6 +1197,28 @@
           const kind = SIDES[sec][side < 0 ? 0 : 1];
           const p = T.pointAt(s);
           const set = p.w / 2 + 4.5;
+          // the modelled fronts, villas and trees (10.2)
+          if (kind === 'fronts' && FRONTS.length) {
+            s += modelFront(s, side, sec, set);
+            continue;
+          }
+          if (kind === 'villas' && kit('villa') && KT.villas) {
+            s += modelVilla(s, side, set);
+            continue;
+          }
+          if (kind === 'park' && kit('treeLinden')) {
+            const ch = chunkOf(s);
+            for (const extra of [0, 7]) {
+              const q = T.pointAt(s + extra * 0.4);
+              const d = set + extra;
+              const x = q.x - Math.sin(q.psi) * side * d, z = q.z + Math.cos(q.psi) * side * d;
+              if (insideAny(x, z, 2) || blocked(x, z, 3)) continue;
+              const name = extra && sec !== 1 && kit('treePark') ? 'treePark' : 'treeLinden';
+              ch.models2.part(kit(name), x, q.h - 0.15, z, r() * Math.PI * 2); // each turned its own way
+            }
+            s += 11;
+            continue;
+          }
           if (kind === 'fronts' || kind === 'villas' || kind === 'wall') {
             const villa = kind === 'villas';
             const len = villa ? 11 + r() * 4 : kind === 'wall' ? 24 : 14 + r() * 8;
@@ -872,7 +1230,7 @@
             const corner = (a, b) => [cx + a * c - b * sn * side, cz + a * sn + b * c * side];
             const ok = [[-len / 2, 0], [len / 2, 0], [-len / 2, 12], [len / 2, 12]].every(([a, b]) => {
               const [x, z] = corner(a, b);
-              return !insideAny(x, z, 1.5);
+              return !insideAny(x, z, 1.5) && !blocked(x, z, 1);
             });
             if (ok) {
               const ch = chunkOf(s);
@@ -909,8 +1267,15 @@
         const p = T.pointAt(s);
         const d = side * (p.w / 2 + 2.4);
         const x = p.x - Math.sin(p.psi) * d, z = p.z + Math.cos(p.psi) * d;
-        if (insideAny(x, z, 0.6)) continue;
+        if (insideAny(x, z, 0.6) || blocked(x, z, 0.5)) continue;
         const ch = chunkOf(s);
+        if (kit('lampPost')) {
+          // its neck over the street (−z to the street)
+          const phi = p.psi + side * (Math.PI / 2);
+          ch.models.part(kit('lampPost'), x, p.h, z, phi);
+          if (kit('lampGlobe')) ch.models.part(kit('lampGlobe'), x, p.h, z, phi);
+          continue;
+        }
         ch.things.tube(x, p.h, z, 0, 5.0, 0.09, 0.06, C.lamp).box(x, p.h, z, p.psi, -0.25, 0.25, -0.25, 0.25, 5.0, 5.5, C.lamp).box(x, p.h, z, p.psi, -0.15, 0.15, -0.15, 0.15, 4.75, 5.0, C.glass);
       }
       // St. Olavs plass: the heaps of cleared snow in the middle of the ring, beside the way across
@@ -922,7 +1287,8 @@
           const a = (i / 6) * Math.PI * 2 + 0.3;
           const x = mid.x + Math.cos(a) * 7, z = mid.z + Math.sin(a) * 7;
           if (insideAny(x, z, 1.5)) continue;
-          ch.things.tube(x, mid.h - 0.2, z, 0, 2.2, 2.6, 0.4, C.bank, 7);
+          if (kit('snowHeap')) ch.models.part(kit('snowHeap'), x, mid.h - 0.2, z, r() * Math.PI * 2);
+          else ch.things.tube(x, mid.h - 0.2, z, 0, 2.2, 2.6, 0.4, C.bank, 7);
         }
       }
 
@@ -935,8 +1301,25 @@
         lmRoof.box(x, p.h - 0.5, z, p.psi, -len / 2 - 0.3, len / 2 + 0.3, -depth / 2 - 0.3, depth / 2 + 0.3, h, h + 0.8, roofColr);
         return { x, z, h: p.h - 0.5 + h, psi: p.psi };
       };
+      // the modelled landmarks (drive-landmarks.vgm), placed by drive-town.js's landmarks(): one mesh
+      if (LM) {
+        const lmB = builder();
+        const tintsL = D.meta.driveLandmarks.tints || {};
+        for (const pl of LM.list) {
+          const pt = D.part(pl.part);
+          if (pt) lmB.part(pt, pl.x, pl.y, pl.z, pl.phi, tintsL[pl.part] ? lin(tintsL[pl.part]) : ONE, ONE, pl.mirror);
+        }
+        if (lmB.size()) {
+          const g = lmB.geometry();
+          const m = W.lambert();
+          const mesh = new Mesh(g, m);
+          mesh.castShadow = mesh.receiveShadow = true;
+          group.add(mesh);
+          owned.push(g, m);
+        }
+      }
       // the Palace behind the start: long, cream, three floors and a portico
-      {
+      if (!LM?.palace) {
         const st = T.start;
         const bx = st.x - Math.cos(st.psi) * 38, bz = st.z - Math.sin(st.psi) * 38;
         const h0 = main.h[0] - 0.5;
@@ -945,33 +1328,50 @@
         lm.box(bx + Math.cos(st.psi) * 9.5, h0, bz + Math.sin(st.psi) * 9.5, st.psi + Math.PI / 2, -9, 9, -1.5, 1.5, 0, 12, C.stone, C.roof);
         // Karl Johan's statue on the square: a plinth and the rider
         const sx = st.x + Math.cos(st.psi) * 34 - Math.sin(st.psi) * -16, sz = st.z + Math.sin(st.psi) * 34 + Math.cos(st.psi) * -16;
-        if (!insideAny(sx, sz, 2)) lm.box(sx, h0, sz, st.psi, -3, 3, -1.5, 1.5, 0, 5, C.stone).box(sx, h0, sz, st.psi, -1.8, 1.8, -0.5, 0.5, 5, 8.5, lin('#3f4a44'));
+        if (!insideAny(sx, sz, 2) && !LM?.statue) lm.box(sx, h0, sz, st.psi, -3, 3, -1.5, 1.5, 0, 5, C.stone).box(sx, h0, sz, st.psi, -1.8, 1.8, -0.5, 0.5, 5, 8.5, lin('#3f4a44'));
       }
       // the University's three buildings on the left of Karl Johans gate, Nationaltheatret on the right
       const s2 = T.secStart[1];
-      const uni = mark(s2 + 150, -(T.pointAt(s2 + 150).w / 2 + 14), 54, 18, 16, C.cream);
-      mark(s2 + 95, -(T.pointAt(s2 + 95).w / 2 + 16), 30, 20, 14, C.cream);
-      mark(s2 + 205, -(T.pointAt(s2 + 205).w / 2 + 16), 30, 20, 14, C.cream);
-      mark(s2 + 60, T.pointAt(s2 + 60).w / 2 + 40, 40, 26, 18, lin('#d9c9a3'));
+      let uni = null;
+      if (!LM?.university) {
+        uni = mark(s2 + 150, -(T.pointAt(s2 + 150).w / 2 + 14), 54, 18, 16, C.cream);
+        mark(s2 + 95, -(T.pointAt(s2 + 95).w / 2 + 16), 30, 20, 14, C.cream);
+        mark(s2 + 205, -(T.pointAt(s2 + 205).w / 2 + 16), 30, 20, 14, C.cream);
+      }
+      if (!LM?.theatre) mark(s2 + 60, T.pointAt(s2 + 60).w / 2 + 40, 40, 26, 18, lin('#d9c9a3'));
       // the National Gallery, red brick, on the left of Universitetsgata; Rikshospitalet's wall, the brewery's chimney
-      mark(T.secStart[2] + 120, -(9 / 2 + 16), 40, 22, 13, C.brick);
+      if (!LM?.gallery) mark(T.secStart[2] + 120, -(9 / 2 + 16), 40, 22, 13, C.brick);
       const brew = T.pointAt(T.secStart[8] + 110);
-      lm.tube(brew.x - Math.sin(brew.psi) * 22, brew.h, brew.z + Math.cos(brew.psi) * 22, 0, 34, 1.6, 1.0, C.brick, 10);
+      if (!LM?.brewery) lm.tube(brew.x - Math.sin(brew.psi) * 22, brew.h, brew.z + Math.cos(brew.psi) * 22, 0, 34, 1.6, 1.0, C.brick, 10);
       // the University's clock over its middle building (every clock tells the game's time: drawn by update)
       const clockFace = paint(128, 128, () => {});
       const clockTex = W.texture(clockFace);
       const clockMat = new Basic({ map: clockTex });
-      const clockG = builder().quad([0, 0, -1.2], [0, 0, 1.2], [0, 2.4, 1.2], [0, 2.4, -1.2], [1, 1, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]).geometry();
-      const clock = new Mesh(clockG, clockMat);
-      clock.position.set(uni.x, uni.h - 4.5, uni.z);
-      // on the street's side of the front (to the right of the route, the building being on its left), facing it
-      clock.position.x -= Math.sin(uni.psi) * 9.1;
-      clock.position.z += Math.cos(uni.psi) * 9.1;
-      clock.rotation.y = Math.PI / 2 - uni.psi;
-      group.add(clock);
-      owned.push(clockTex, clockMat, clockG);
+      owned.push(clockTex, clockMat);
+      if (LM?.wingWest && D.part('lmClockFace')) {
+        // the University's clock in a window of the west building's end (DRIVE-LANDMARKS.md)
+        const w = LM.wingWest;
+        const g = W.partGeometry(D.part('lmClockFace'));
+        const m = new Mesh(g, clockMat);
+        m.position.set(w.x, w.y, w.z);
+        m.rotation.y = Math.PI / 2 - w.phi;
+        group.add(m);
+        owned.push(g);
+      } else if (uni) {
+        const clockG = builder().quad([0, 0, -1.2], [0, 0, 1.2], [0, 2.4, 1.2], [0, 2.4, -1.2], [1, 1, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]).geometry();
+        const clock = new Mesh(clockG, clockMat);
+        clock.position.set(uni.x, uni.h - 4.5, uni.z);
+        // on the street's side of the front (to the right of the route, the building being on its left), facing it
+        clock.position.x -= Math.sin(uni.psi) * 9.1;
+        clock.position.z += Math.cos(uni.psi) * 9.1;
+        clock.rotation.y = Math.PI / 2 - uni.psi;
+        group.add(clock);
+        owned.push(clockG);
+      }
       function drawClock(sec) {
         const c = clockFace.getContext('2d');
+        c.fillStyle = '#f1ecdf'; // the paper out to the square's corners (the bracket clock's drum is that colour)
+        c.fillRect(0, 0, 128, 128);
         c.fillStyle = '#f4efe2';
         c.beginPath();
         c.arc(64, 64, 60, 0, Math.PI * 2);
@@ -1003,6 +1403,7 @@
 
       // Bislett at the end: the corner building of the skating's sizes (seven fronts of 18.1 m, 10.7 m high, round the
       // corner, SKATE-MODELS.md), the finish banner over the line, the runner at the door
+      let runnerAt = null;
       const fin = T.pointAt(T.finish);
       const bay = T.pointAt(T.finish + Town.BAY - 2);
       {
@@ -1017,7 +1418,8 @@
         }
         // the runner, red, at the stadium's door at the end of the bay
         const rx = bay.x - Math.sin(bay.psi) * (bay.w / 2 - 1.2), rz = bay.z + Math.cos(bay.psi) * (bay.w / 2 - 1.2);
-        lm.box(rx, bay.h, rz, bay.psi, -4.5, 4.5, -0.9, 0.9, 0.01, 0.04, lin('#a3141c'));
+        if (kit('runner')) runnerAt = { x: rx, y: bay.h, z: rz, phi: bay.psi + Math.PI / 2 };
+        else lm.box(rx, bay.h, rz, bay.psi, -4.5, 4.5, -0.9, 0.9, 0.01, 0.04, lin('#a3141c'));
         // the door the runner leads to: a stone frame in the corner building
         lm.box(rx - Math.sin(bay.psi) * 3, bay.h, rz + Math.cos(bay.psi) * 3, bay.psi, -2, 2, -0.4, 0.4, 0, 4, C.stone);
       }
@@ -1055,11 +1457,22 @@
 
       // the chunks to meshes
       const thingMat = W.lambert();
-      owned.push(thingMat);
+      const modelMat = W.lambert();
+      const bothMat = W.lambert({ side: 2 }); // the kit's flat pieces (meta.driveTown.bothSides)
+      owned.push(thingMat, modelMat, bothMat);
+      // the bracket clocks' dials, the runner: in the first chunk that is near
+      if (clocks.length && kit('clockFace')) {
+        const cb = builder();
+        for (const c of clocks) cb.part(kit('clockFace'), c.x, c.y, c.z, c.phi);
+        const g = cb.geometry();
+        group.add(new Mesh(g, clockMat));
+        owned.push(g);
+      }
+      if (runnerAt) chunkOf(T.finish).models.part(kit('runner'), runnerAt.x, runnerAt.y, runnerAt.z, runnerAt.phi);
       for (let k = 0; k < chunks.length; k++) {
         const ch = chunks[k];
         const g = new Group();
-        for (const [b, m, shadow] of [[ch.fronts, frontMat, true], [ch.roofs, roofMat, false], [ch.things, thingMat, true]]) {
+        for (const [b, m, shadow] of [[ch.fronts, frontMat, true], [ch.roofs, roofMat, false], [ch.things, thingMat, true], [ch.models, modelMat, true], [ch.models2, bothMat, true]]) {
           if (!b.size()) continue;
           const geo = b.geometry();
           const mesh = new Mesh(geo, m);
@@ -1075,6 +1488,129 @@
       const car = D.car(o);
       group.add(car.group);
 
+      // ---------- the figures that are not traffic (10.3): two constables, the chauffeur at the door, the Princess ----------
+      const PP = D.meta.drivePeople || {};
+      const figMat = W.lambert();
+      owned.push(figMat);
+      const fig = (name, parent, at) => {
+        const pt = D.part(name);
+        if (!pt) return null;
+        const g = W.partGeometry(pt);
+        owned.push(g);
+        const m = new Mesh(g, figMat);
+        m.castShadow = true;
+        if (at) m.position.set(at[0], at[1], at[2]);
+        parent.add(m);
+        return m;
+      };
+      /** a constable on his stand (or standing), facing along `head`: his arms on their shoulders, the salute hidden */
+      function constable(x, y, z, head, onStand) {
+        const Cn = PP.constable || {};
+        if (!D.part('constable')) return null;
+        const g = new Group();
+        g.position.set(x, y, z);
+        g.rotation.y = -head;
+        group.add(g);
+        const deck = onStand && D.part('constableStand') ? (fig('constableStand', g), Cn.stand?.deck ?? 0.3) : 0;
+        const body = new Group();
+        body.position.y = deck;
+        g.add(body);
+        fig('constable', body);
+        const sh = Cn.shoulders || [[0, 1.437, 0.213], [0, 1.437, -0.213]];
+        const arm = (i) => {
+          const a = new Group();
+          a.position.set(sh[i][0], sh[i][1], sh[i][2]);
+          body.add(a);
+          fig('constableArm', a);
+          return a;
+        };
+        const right = arm(0), left = arm(1);
+        const salute = D.part('constableArmSalute') ? new Group() : null;
+        if (salute) {
+          salute.position.set(sh[0][0], sh[0][1], sh[0][2]);
+          body.add(salute);
+          fig('constableArmSalute', salute);
+          salute.visible = false;
+        }
+        const sign = (a, name) => {
+          const s = Cn.arm?.signs?.[name]?.turn || [0, 0, 0];
+          a.rotation.set(s[0] * RAD, s[1] * RAD, s[2] * RAD);
+        };
+        return { g, right, left, salute, sign };
+      }
+      // Holbergs plass (6.1): on his stand at the corner, facing the car as it comes
+      const X2 = T.crossings[1]?.s;
+      let copX = null;
+      if (X2 != null) {
+        // the corner pavement nearest the crossing that is clear of every street (the square's paving reaches wide)
+        search: for (const back of [16, 20, 12, 25, 30])
+          for (const side of [1, -1])
+            for (const out of [1.6, 2.4, 3.2, 4]) {
+              const q = T.pointAt(X2 - back);
+              const d = side * (q.w / 2 + out);
+              const x = q.x - Math.sin(q.psi) * d, z = q.z + Math.cos(q.psi) * d;
+              if (insideAny(x, z, 0.8) || LM?.inside(x, z, 0.8)) continue;
+              copX = constable(x, q.h, z, q.psi + Math.PI, true);
+              break search;
+            }
+      }
+      // Bislett: by the stadium's door at the runner's far end, facing the kerb; he salutes as the Princess steps out
+      let copB = null;
+      {
+        const bay2 = T.pointAt(T.finish + Town.BAY - 2);
+        const along = 5.6, d = bay2.w / 2 - 0.2;
+        const x = bay2.x + Math.cos(bay2.psi) * along - Math.sin(bay2.psi) * d, z = bay2.z + Math.sin(bay2.psi) * along + Math.cos(bay2.psi) * d;
+        copB = constable(x, bay2.h, z, bay2.psi - Math.PI / 2, false);
+      }
+      // the chauffeur at the rear door (in the limousine's frame), and the Princess when the skating's model of her is
+      // there (skPrincess, skate-people.vgm): without it she stays in her seat
+      const Ch = PP.chauffeur || {};
+      let chauffeur = null;
+      if (D.part('chauffeur') && car.extras?.door) {
+        const g = new Group();
+        const at = Ch.door?.at || [-1.36, 0, 1.97];
+        g.position.set(at[0], at[1], at[2]);
+        g.rotation.y = (Ch.door?.turn ?? 45) * RAD; // turned to his left
+        fig('chauffeur', g);
+        const a = new Group();
+        const sh = Ch.shoulder || [0, 1.427, 0.21];
+        a.position.set(sh[0], sh[1], sh[2]);
+        const turn = Ch.arm?.door || [0, 0, 60];
+        a.rotation.set(turn[0] * RAD, turn[1] * RAD, turn[2] * RAD);
+        g.add(a);
+        fig('chauffeurArm', a);
+        g.visible = false;
+        car.group.add(g);
+        chauffeur = g;
+      }
+      let princess = null;
+      if (D.part('skPrincess') && car.extras?.rider) {
+        princess = new Group();
+        fig('skPrincess', princess);
+        princess.visible = false;
+        car.group.add(princess);
+      }
+      /** the arrival (8.2): t seconds since the car stood at the door; below 0, everything as it was */
+      function arrive(tA) {
+        const on = tA >= 0;
+        if (chauffeur) chauffeur.visible = on && tA > 0.4;
+        if (car.extras?.driver && chauffeur) car.extras.driver.visible = !(on && tA > 0.4);
+        if (princess) {
+          const k = clampN((tA - 1.9) / 1.4, 0, 1);
+          princess.visible = on && tA > 1.9;
+          if (car.extras.rider) car.extras.rider.visible = !(on && tA > 1.9);
+          // out of the door and onto the runner, turned to the stadium
+          princess.position.set(-1.5 + k * 0.6, 0, 1.05 + k * 1.4);
+          princess.rotation.y = -Math.PI / 2 + k * (Math.PI / 2 - 0.2);
+        }
+        if (copB) {
+          const sal = on && tA > 1.6 && !!copB.salute;
+          if (copB.salute) copB.salute.visible = sal;
+          copB.right.visible = !sal;
+        }
+      }
+      arrive(-1);
+
       let clockT = -1;
       let traffic = null;
       const snowAir = spray(group, owned);
@@ -1084,6 +1620,8 @@
         group,
         car,
         chunks,
+        landmarks: LM,
+        arrive,
         // February midday at 60° north: the sun 15° up in the south, thin cloud, haze closing the views at 400 m
         fog: 0.0042,
         light: { dir: [0.18, 0.27, 0.95], sunColor: '#ffe6c4', sunInt: 4.6, hemiSky: '#b4c4dc', hemiGround: '#e2dccf', hemiInt: 1.45, top: '#8ea8c8', mid: '#c3cfdc', horizon: '#e9e4da', fog: '#dcdfe2', bg: '#dcdfe2' },
@@ -1100,14 +1638,33 @@
           // the run's traffic, drawn; a new run brings new traffic
           if ((traffic && traffic.tr) !== (run.traffic || null)) {
             traffic?.dispose();
-            traffic = run.traffic ? D.traffic(run.traffic) : null;
+            traffic = run.traffic ? D.traffic(run.traffic, T) : null;
             if (traffic) group.add(traffic.group);
           }
-          traffic?.update(c);
-          // a new run: the old tracks go
+          traffic?.update(c, dt);
+          // a new run: the old tracks go, the figures of the last arrival go back
           if (lastRun !== run) {
             lastRun = run;
             trk.clear();
+            arrive(-1);
+          }
+          // the constable at Holbergs plass: a hand up to the cross traffic when the horn has asked him, then he waves
+          // the car through
+          if (copX) {
+            const trf = run.traffic;
+            if (trf?.constableStop) {
+              copX.stopT = (copX.stopT || 0) + dt;
+              if (copX.stopT < 2.5) copX.sign(copX.right, 'stop');
+              else {
+                copX.sign(copX.right, 'ahead');
+                copX.right.rotation.z += Math.sin(copX.stopT * 7) * 0.25;
+              }
+              copX.sign(copX.left, 'pointLeft');
+            } else {
+              copX.stopT = 0;
+              copX.right.rotation.set(0, 0, 0);
+              copX.left.rotation.set(0, 0, 0);
+            }
           }
           // the wheels: tracks in the snow, and snow thrown up behind in two plumes that fan out in a slide
           const cs = Math.cos(c.psi), sn = Math.sin(c.psi);

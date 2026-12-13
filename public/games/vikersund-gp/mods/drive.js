@@ -658,7 +658,7 @@
       if (v === 'bonnet') camera.rotateZ(c.roll * 0.6);
       r.fov += (fov - r.fov) * Math.min(1, dt * 3);
       camera.fov = r.fov;
-      camera.near = 0.1;
+      camera.near = 0.3; // the models' layers lie 5 cm apart: a nearer plane makes them fight in the distance
       camera.far = 1400;
       camera.updateProjectionMatrix();
     }
@@ -879,6 +879,7 @@
         }
         r.arriveT += dt;
         r.street.car.door?.(clamp((r.arriveT - 0.7) / 1.1, 0, 1));
+        r.street.arrive?.(r.arriveT); // the chauffeur at the door, the constable's salute (and the Princess, 10.3)
         if (r.phase === 'arrive' && r.arriveT > 3.4) {
           r.phase = 'held';
           snd.quiet();
