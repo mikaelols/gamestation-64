@@ -7,8 +7,9 @@
 # and z = +28 (the back straight); the turns are half circles of radius 28 round (50, 0) and (-50, 0). A place on
 # the oval is a phase p (0 to 400: 0 is the finish line at (50, -28), then turn 1, the back straight, turn 2, the
 # home straight) and an offset d outwards from that centre line. `at` is the same function as the code's.
-# The ice, its lines and its snowbanks (d from -4.8 to 4.8) are drawn by the code: nothing here comes nearer than
-# d = 4.9.
+# The ice and its lines are drawn by the code. The snow is here, in skTerraces: the banks along the lanes (rounded,
+# uneven, and big enough to hold the flat strips the code used to draw in their place), the snow of the infield,
+# and the bank round the inner rink.
 #
 # The layout, from the owner's photographs: the roofed stand along the home straight, open terraces along the back
 # straight with a small roofed stand mid-way, the corner building wrapped round turn 1 (its middle faces +x), open
@@ -24,7 +25,7 @@ import vgpm
 import alpine_venue as venue
 from vgpm import Builder, Kit, shade
 
-BUDGET = {'skTerraces': 1100, 'skCrowd': 400, 'skCrowdRim': 280, 'skRoofs': 1500, 'skBuilding': 2600, 'skRings': 660,
+BUDGET = {'skTerraces': 4200, 'skCrowd': 400, 'skCrowdRim': 280, 'skRoofs': 2400, 'skBuilding': 5200, 'skRings': 660,
           'skLettering': 2200, 'skPavilion': 160, 'skMasts': 500, 'skMastLamps': 140, 'skLamps': 320, 'skLampGlobes': 540,
           'skFlags': 2000}
 
@@ -50,6 +51,12 @@ OUTER = 33.5  # the outer wall
 PARAPET_Y = 10.7
 STAND_WALL_Y = 12.6  # the roofed stand's back wall
 CROWD_UP = (0.9, 1.3)  # the crowd's heads over the terrace: at the front, at the back
+CROWD_FROM = 10.3  # where the crowd's sheet starts: in front of it the code stands two rows of people (skFanA, B, C)
+FRONT_ROWS = (9.25, 9.85)  # where those rows stand
+FAN_SPACING = 0.6
+# the snowbanks along the lanes: (inner edge, outer edge, least height) of the flat strip each must hold
+BANKS = {'inner': (-4.72, -4.28, 0.37), 'middle': (-0.22, 0.22, 0.32), 'outer': (4.28, 4.82, 0.42)}
+RINK = (28.0, 13.2)  # the inner rink: half its length and width, to the inside of its bank
 TURN_SEG = 24  # pieces in a turn
 BAYS_TURN, BAYS_STRAIGHT = 6, 5  # the crowd's picture repeats this many times round a turn, along a straight
 # the roofed stand along the home straight
@@ -210,6 +217,53 @@ B_TO = 100.0 * (B_FACETS[-1] + B_HALF + 90) / 180
 
 # ---------- the bowl ----------
 
+def wobble(p, k=0.0):
+    """0 to 1, slowly changing along the oval, and the same at p and p + 400."""
+    t = 2 * math.pi * p / 400
+    return 0.5 + 0.2 * math.sin(7 * t + k) + 0.17 * math.sin(17 * t + 2.3 * k + 1.0) + 0.13 * math.sin(41 * t + 4.1 * k + 2.0)
+
+
+def fine_stations(p0, p1, step=5.0):
+    """As `stations`, with an edge every `step` metres of a straight. p1 may be past 400."""
+    out = []
+    for lap in (0.0, 400.0):
+        for q in range(4):
+            a = lap + 100.0 * q
+            n = TURN_SEG if q % 2 == 0 else int(round(100.0 / step))
+            out += [a + 100.0 * k / n for k in range(n)]
+    out.append(800.0)
+    return [p for p in out if p0 - 1e-6 <= p <= p1 + 1e-6]
+
+
+def build_snow(b):
+    """The snow on and round the ice: the infield, the banks along the lanes, the bank round the inner rink."""
+    snow, side, blue = S('#f4f6f9'), S('#e6ebf1'), S('#dbe3ec')
+    # the infield, from its middle out to the inner bank (a little under the ice, over the code's ground)
+    sweep(b, stations(), [(-R0, -0.02), (BANKS['inner'][0] - 0.2, -0.02)], S('#eef1f5'))
+
+    def bank(ps, d0, d1, low, k, ends=False):
+        rows = []
+        for j, p in enumerate(ps):
+            h = low + 0.02 + 0.12 * wobble(p, k)
+            lean = 0.06 * (wobble(p, k + 5.0) - 0.5)
+            mid = (d0 + d1) / 2 + lean
+            prof = [(d0 - 0.26, -0.02), (d0 - 0.1, h * 0.55), (d0 - 0.01, h), (mid, h + 0.05), (d1 + 0.01, h), (d1 + 0.1, h * 0.55), (d1 + 0.26, -0.02)]
+            if ends and j in (0, len(ps) - 1):  # the bank runs out on the ice
+                prof = [(d, -0.02) for d, _ in prof]
+            rows.append([pt(p, d, y) for d, y in prof])
+        b.grid(rows, lambda r, c: (side, snow, snow, snow, snow, blue)[c], closed=False)
+
+    bank(fine_stations(0.0, 400.0), *BANKS['inner'], 1.0)
+    bank(fine_stations(0.0, 400.0), *BANKS['outer'], 2.0)
+    # between the lanes: not on the back straight, where the skaters change lanes
+    bank([198.8] + fine_stations(200.0, 500.0) + [501.2], *BANKS['middle'], 3.0, ends=True)
+    # round the inner rink (the corners in the order the oval runs)
+    hx, hz = RINK
+    prof = [(-0.14, 0.0), (-0.06, 0.3), (-0.01, 0.5), (0.4, 0.56), (0.82, 0.5), (0.92, 0.3), (1.1, -0.02)]
+    corners = [(1, -1), (1, 1), (-1, 1), (-1, -1), (1, -1)]
+    b.grid([[(sx * (hx + t), y, sz * (hz + t)) for t, y in prof] for sx, sz in corners], lambda r, c: (side, snow, snow, snow, snow, blue)[c], closed=False)
+
+
 def build_terraces():
     b = Builder()
     wall, snow, step, walk, apron = S(WALL), S(SNOW), S('#d3d1ca'), S('#e9edf1'), S('#e2e6ea')
@@ -223,7 +277,12 @@ def build_terraces():
     sweep(b, stations(B_FROM, B_TO), front + [(OUTER, RIM_Y)], mats + [walk])
     # the roofed stand: its back wall goes up to the roof
     sweep(b, stations(300.0, 400.0), front + back(STAND_WALL_Y), mats + [walk, wall, snow, wall])
-    return b.to_object('skTerraces', sharp=30, fix_normals=False)
+    soft = Builder()
+    build_snow(soft)
+    kit = Kit()
+    kit.built(b, sharp=30, fix_normals=False)
+    kit.built(soft, sharp=62, fix_normals=False)
+    return kit.done('skTerraces')
 
 
 def uv_part(name, quads):
@@ -249,7 +308,8 @@ CROWD_V = 0.08  # the picture's lowest part is the front row, upright behind the
 def build_crowd():
     """The crowd on the terraces, all the way round: a sheet over the heads. The picture is on every bay once:
     u from left to right as seen from the ice, v from the front row (0) to the back row (1)."""
-    profile = [(SLOPE[0], FRONT_H, 0.0), (SLOPE[0], FRONT_H + CROWD_UP[0], CROWD_V), (SLOPE[1], RIM_Y + CROWD_UP[1], 1.0), (SLOPE[1], RIM_Y, 1.0)]
+    c0 = CROWD_FROM
+    profile = [(c0, slope_y(c0), 0.0), (c0, slope_y(c0) + CROWD_UP[0], CROWD_V), (SLOPE[1], RIM_Y + CROWD_UP[1], 1.0), (SLOPE[1], RIM_Y, 1.0)]
     quads = []
     for p0, p1 in bays():
         ps = stations(p0, p1)
@@ -258,6 +318,63 @@ def build_crowd():
             for (d0, y0, v0), (d1, y1, v1) in zip(profile, profile[1:]):
                 quads.append(([pt(a, d0, y0), pt(c, d0, y0), pt(c, d1, y1), pt(a, d1, y1)], [(ua, v0), (uc, v0), (uc, v1), (ua, v1)]))
     return uv_part('skCrowd', quads)
+
+
+# ---------- people, a few triangles each ----------
+
+COATS = ['#2b2a2c', '#3b3632', '#4d4136', '#24283a', '#5a4a3a', '#38322e', '#6b5b4a', '#1f1f22', '#3a3f48', '#5a5148',
+         '#2e3a34', '#7a6a58', '#6a2a2e', '#2f4a5a', '#8a7f6c', '#44403a']
+LEGS = ['#1e1e22', '#2a2622', '#33302c']
+SKIN = ['#dcb49a', '#cfa588', '#e0bfa6']
+HATS = ['#1a1a1a', '#2a2522', '#4a3c30', '#3a3a3e', '#5b4c3e', '#23262e']
+CAPS = ['#8e2a22', '#d8d0c0', '#2a4f8a', '#b9a15a', '#e8e2d6']
+HAIR = ['#3a2a1c', '#6a5030', '#b9a070', '#1e1a18']
+
+
+def rnd(i, k=0):
+    """A number from 0 to 1 that is the same every time."""
+    v = math.sin(i * 12.9898 + k * 78.233) * 43758.5453
+    return v - math.floor(v)
+
+
+def shell(b, rings, mats, back=True, top=None):
+    """An upright box of four sides through `rings` (y, half depth, half width), in the frame `b` is in: +x the
+    way the person faces. `back`: with the side nobody sees. `top`: a lid."""
+    ids = [[b.vert(q) for q in ((dp, y, -w), (dp, y, w), (-dp, y, w), (-dp, y, -w))] for y, dp, w in rings]
+    for r in range(len(rings) - 1):
+        lo, hi = ids[r], ids[r + 1]
+        for k, (a, c) in enumerate(((0, 1), (1, 2), (2, 3), (3, 0))):
+            if k != 2 or back:
+                b.face((lo[a], hi[a], hi[c], lo[c]), mats[r] if isinstance(mats, (list, tuple)) else mats)
+    if top is not None:
+        b.face(ids[-1][::-1], top)
+
+
+def person(b, c, n, y, i, legs=True, back=True, fine=True):
+    """Someone in a winter coat and a hat at c = (x, z), standing on y, facing n. `b` is a Placed. i picks who."""
+    pick = lambda a, k: S(a[int(rnd(i, k) * len(a)) % len(a)])
+    turn = (rnd(i, 1) - 0.5) * 0.9
+    ca, sa = math.cos(turn), math.sin(turn)
+    b.frame(c, (n[0] * ca - n[1] * sa, n[0] * sa + n[1] * ca), y)
+    tall = 1.60 + 0.26 * rnd(i, 2) if rnd(i, 3) > 0.05 else 1.18 + 0.22 * rnd(i, 2)
+    k = tall / 1.75
+    w, dp = (0.2 + 0.05 * rnd(i, 4)) * k, 0.125 * k
+    coat = pick(COATS, 5)
+    hem = 0.36 * k if rnd(i, 6) < 0.7 else 0.62 * k
+    if legs:
+        shell(b, [(0.0, dp * 0.75, w * 0.62), (hem + 0.02, dp * 0.75, w * 0.62)], pick(LEGS, 7), back)
+    sh = tall - 0.33 * k
+    if fine:
+        shell(b, [(hem, dp * 1.08, w * 0.95), (sh, dp, w), (sh + 0.07 * k, dp * 0.55, w * 0.42)], coat, back)
+    else:
+        shell(b, [(hem, dp * 1.05, w * 0.92), (sh + 0.04 * k, dp * 0.95, w * 0.96)], coat, back, top=coat)
+    hd = 0.092 * k
+    shell(b, [(tall - 0.27 * k, hd, hd * 0.92), (tall - 0.07 * k, hd, hd * 0.92)], pick(SKIN, 8), back)
+    r = rnd(i, 9)
+    hat = pick(HATS, 10) if r < 0.68 else pick(CAPS, 10) if r < 0.84 else pick(HAIR, 10)
+    g = 1.2 if r < 0.68 else 1.1
+    shell(b, [(tall - 0.095 * k, hd * g, hd * g), (tall + 0.01 * k, hd * g * 0.92, hd * g * 0.92)], hat, True, top=hat)
+    b.world()
 
 
 RIM_CROWD = (32.0, 1.75)  # the people along the top: where they stand, how tall the picture is
@@ -299,24 +416,56 @@ def roof_slab(b, side, x0, x1, loop, mats):
 
 
 def build_roofs():
-    """The long stand's roof along the home straight with its ribs, columns, end walls and windows; and the small
+    """The long stand's roof along the home straight: boards on beams that reach out from a row of columns, a
+    painted fascia, ribs under snow on top, glazed ends, the windows of the boxes at the back; and the small
     roofed stand in the middle of the back straight."""
     b = Placed()
     o = Placed()
-    snow, pale, wall, rib, dark, glass = S(SNOW), S(PALE), S(WALL), S('#8d877c'), S('#a39d92'), S(GLASS)
+    snow, pale, wall, rib, glass = S(SNOW), S(PALE), S(WALL), S('#8d877c'), S(GLASS)
+    boards, beam, paint, post = S('#cdc6b6'), S('#9a917f'), S('#ece7da'), S('#d9d3c4')
     d0, y0, d1, y1 = ROOF
-    # the slab: snow on top, a pale edge towards the ice
-    roof_slab(b, -1, -HALF - 1.5, HALF + 1.5, [(d0, y0), (d1, y1), (d1, y1 - 0.3), (d0, y0 - 0.3)], [snow, pale, dark, pale, pale])
+    # the slab: snow on top, boards underneath
+    roof_slab(b, -1, -HALF - 1.5, HALF + 1.5, [(d0, y0), (d1, y1), (d1, y1 - 0.3), (d0, y0 - 0.3)], [snow, pale, boards, pale, pale])
+    # the fascia along the front edge, painted, the snow lying on it
+    roof_slab(b, -1, -HALF - 1.7, HALF + 1.7, [(d0 - 0.2, y0 + 0.1), (d0 + 0.12, y0 + 0.1), (d0 + 0.12, y0 - 1.0), (d0 - 0.2, y0 - 1.0)], paint)
+    roof_slab(b, -1, -HALF - 1.75, HALF + 1.75, [(d0 - 0.26, y0 + 0.24), (d0 + 0.3, y0 + 0.2), (d0 + 0.3, y0 + 0.1), (d0 - 0.26, y0 + 0.1)], snow)
     for k in range(34):  # the ribs across it
         x = -49.5 + 3.0 * k
-        a, c = d0 + 0.25, d1 - 0.25
+        a, c = d0 + 0.45, d1 - 0.25
         roof_slab(b, -1, x - 0.2, x + 0.2, [(a, roof_y(a) + 0.5), (c, roof_y(c) + 0.5), (c, roof_y(c)), (a, roof_y(a))], [snow, rib, rib, rib, rib])
-    for k in range(11):  # the columns, up through the crowd
+    col = 24.0  # the row of columns, up through the crowd
+    for k in range(11):
         x = -HALF + 10.0 * k
-        b.bx(x - 0.22, x + 0.22, slope_y(24.0) - 0.2, roof_y(24.2, True) + 0.02, -(R0 + 23.8), -(R0 + 24.25), pale)
-    for x in (-HALF - 0.3, HALF + 0.3):  # the end walls, from the terrace up to the roof
-        loop = [(21.0, roof_y(21.0, True)), (OUTER, roof_y(OUTER, True)), (OUTER, RIM_Y), (SLOPE[1], RIM_Y), (21.0, slope_y(21.0))]
+        b.bx(x - 0.26, x + 0.26, slope_y(col) - 0.2, roof_y(col, True) - 1.0, -(R0 + col - 0.26), -(R0 + col + 0.26), post)
+        # the beam over it: deep at the column, slim at the fascia and at the back wall
+        u = lambda d: roof_y(d, True)
+        loop = [(d0 + 0.2, u(d0 + 0.2)), (d1 - 0.3, u(d1 - 0.3)), (d1 - 0.3, u(d1 - 0.3) - 0.5), (col + 0.5, u(col + 0.5) - 1.15),
+                (col - 0.5, u(col - 0.5) - 1.15), (d0 + 0.2, u(d0 + 0.2) - 0.42)]
+        roof_slab(b, -1, x - 0.17, x + 0.17, loop, beam)
+        # a strut each way along the stand, from the column up to the purlin
+        for sgn in (-1, 1):
+            a0 = (x + sgn * 0.2, u(col) - 2.6, -(R0 + col))
+            a1 = (x + sgn * 2.2, u(col) - 0.5, -(R0 + col))
+            ids = [b.vert(q) for q in ((a0[0], a0[1] - 0.14, a0[2] - 0.1), (a0[0], a0[1] + 0.14, a0[2] - 0.1), (a0[0], a0[1] + 0.14, a0[2] + 0.1), (a0[0], a0[1] - 0.14, a0[2] + 0.1))]
+            ids2 = [b.vert(q) for q in ((a1[0], a1[1] - 0.14, a1[2] - 0.1), (a1[0], a1[1] + 0.14, a1[2] - 0.1), (a1[0], a1[1] + 0.14, a1[2] + 0.1), (a1[0], a1[1] - 0.14, a1[2] + 0.1))]
+            for j in range(4):
+                b.face((ids[j], ids[(j + 1) % 4], ids2[(j + 1) % 4], ids2[j]), beam)
+    for d in (19.0, col, 29.0, 33.0):  # the purlins, the length of the stand
+        roof_slab(b, -1, -HALF - 1.2, HALF + 1.2, [(d - 0.12, roof_y(d - 0.12, True)), (d + 0.12, roof_y(d + 0.12, True)), (d + 0.12, roof_y(d + 0.12, True) - 0.42), (d - 0.12, roof_y(d - 0.12, True) - 0.42)], beam)
+    for x in (-HALF - 0.3, HALF + 0.3):  # the ends: a wall behind, glass in a frame towards the ice
+        loop = [(27.0, roof_y(27.0, True)), (OUTER, roof_y(OUTER, True)), (OUTER, RIM_Y), (SLOPE[1], RIM_Y), (27.0, slope_y(27.0))]
         roof_slab(b, -1, x - 0.14, x + 0.14, loop, pale)
+        for sgn in (-1, 1):
+            g = [straight(-1, x + sgn * 0.03, d, y) for d, y in ((21.0, slope_y(21.0) + 1.2), (27.0, slope_y(27.0) + 1.2), (27.0, roof_y(27.0, True)), (21.0, roof_y(21.0, True)))]
+            o.face([o.vert(q) for q in (g if sgn > 0 else g[::-1])], S('#7d8f9c'))
+        b.bx(x - 0.1, x + 0.1, slope_y(21.0) - 0.2, roof_y(21.0, True), -(R0 + 20.9), -(R0 + 21.1), paint)
+        roof_slab(b, -1, x - 0.1, x + 0.1, [(21.0, slope_y(21.0) + 1.3), (27.0, slope_y(27.0) + 1.3), (27.0, slope_y(27.0) + 1.1), (21.0, slope_y(21.0) + 1.1)], paint)
+    # the boxes at the back, under the roof: a band of windows towards the ice, a pale sill
+    zi = -(R0 + RIM)
+    for k in range(20):
+        x = -47.5 + 5.0 * k
+        o.qz(zi + 0.03, x - 2.1, x + 2.1, RIM_Y + 1.15, RIM_Y + 2.45, glass)
+    b.bx(-HALF, HALF, RIM_Y + 0.98, RIM_Y + 1.12, zi, zi + 0.2, paint)
     # the back, to the street: a band of windows between piers, and doors below
     z = -(R0 + OUTER)
     for k in range(20):
@@ -330,7 +479,7 @@ def build_roofs():
     # the small roofed stand: a roof on posts, a box with a pale front in the crowd, a wall behind
     half = 11.0
     r0, r1 = (21.5, 13.3), (34.2, 12.3)
-    roof_slab(b, 1, -half - 0.6, half + 0.6, [r0, r1, (r1[0], r1[1] - 0.25), (r0[0], r0[1] - 0.25)], [snow, pale, dark, pale, pale])
+    roof_slab(b, 1, -half - 0.6, half + 0.6, [r0, r1, (r1[0], r1[1] - 0.25), (r0[0], r0[1] - 0.25)], [snow, pale, boards, pale, pale])
     for x in (-10.5, -3.5, 3.5, 10.5):
         b.bx(x - 0.14, x + 0.14, slope_y(22.3) - 0.2, r0[1] - 0.3, R0 + 22.15, R0 + 22.45, pale)
     b.bx(-half, half, PARAPET_Y, r1[1] - 0.2, R0 + RIM, R0 + OUTER, wall)
@@ -352,6 +501,7 @@ def build_building():
     b = Placed()  # closed shapes
     o = Placed()  # open faces
     wall, pale, snow, dark, glass, frame = S('#d9d3c6'), S('#e3ded2'), S(SNOW), S(DARK), S(GLASS), S('#efeadf')
+    iron = S('#4c5054')
     w = B_WIDTH / 2
     ow, oh = OPENING
     for i in range(len(B_FACETS)):
@@ -368,8 +518,15 @@ def build_building():
             o.qy(oh, -3.2, 0.0, -ow, ow, S('#55524d'), sign=-1)
             o.qz(-ow, -3.2, 0.0, 0.0, oh, S('#4a4744'))
             o.qz(ow, -3.2, 0.0, 0.0, oh, S('#4a4744'), sign=-1)
-            for k in range(-2, 3):
-                b.bx(-0.52, -0.04, 0.0, oh, k * 2.4 - 0.24, k * 2.4 + 0.24, pale)
+            for k in (-1, 0, 1):  # square piers, the dark hall behind them
+                b.bx(-0.62, -0.02, 0.0, oh, k * 3.6 - 0.34, k * 3.6 + 0.34, pale)
+            for z0, z1 in ((-ow, -3.94), (3.94, ow)):  # two of the four openings are shut with wire gates
+                for y in (0.06, 1.3, 2.55):
+                    b.bx(-0.4, -0.34, y, y + 0.07, z0, z1, iron)
+                bars = 9
+                for j in range(1, bars):
+                    zb = z0 + (z1 - z0) * j / bars
+                    o.qx(-0.36, 0.06, 2.62, zb - 0.03, zb + 0.03, iron)
             b.bx(0.0, 0.5, oh, oh + 0.18, -ow - 0.4, ow + 0.4, pale)  # the ledge over the entrance, snow on it
             b.bx(0.0, 0.52, oh + 0.18, oh + 0.27, -ow - 0.42, ow + 0.42, snow)
         else:
@@ -406,7 +563,67 @@ def build_building():
         n = (math.cos(a), math.sin(a))
         o.frame((B_CENTRE[0] + (R0 + RIM) * n[0], B_CENTRE[1] + (R0 + RIM) * n[1]), n)
         o.qz(0.0, 0.0, B_OUT - R0 - RIM, 0.0, B_TOP, wall, sign=sign)
+    street(b, o)
     return done('skBuilding', b, o)
+
+
+def street(b, o):
+    """What stands in front of the entrance: the people on their way in, a rope on posts, a street lamp with two
+    arms, the snow shovelled into heaps."""
+    c, n = facet(3)
+    t = (-n[1], n[0])
+    spot = lambda x, z: (c[0] + n[0] * x + t[0] * z, c[1] + n[1] * x + t[1] * z)
+    i = 5000
+    # a crowd thickest at the open doors, thinning out into the street; most of them face the doors
+    for k in range(46):
+        x = 0.9 + 9.5 * rnd(k, 31) ** 1.6
+        z = (rnd(k, 32) - 0.5) * (9.0 + 1.2 * x)
+        away = rnd(k, 33) < 0.22
+        face = (-n[0], -n[1]) if not away else (t[0] if rnd(k, 34) < 0.5 else -t[0], t[1] if rnd(k, 34) < 0.5 else -t[1])
+        person(b, spot(x, z), face, 0.0, i + k)
+    for fi, zs in ((2, (-4.0, 1.5, 5.0)), (4, (-5.0, -1.0, 3.5))):  # a few at the side doors
+        cc, nn = facet(fi)
+        tt = (-nn[1], nn[0])
+        for j, z in enumerate(zs):
+            x = 1.2 + 2.5 * rnd(fi * 7 + j, 35)
+            person(b, (cc[0] + nn[0] * x + tt[0] * z, cc[1] + nn[1] * x + tt[1] * z), (-nn[0], -nn[1]), 0.0, i + 100 + fi * 7 + j)
+    # the rope on its posts, in front of the gates that are shut
+    b.frame(c, n)
+    iron, rope = S('#3f4246'), S('#b9a678')
+    posts = [(-6.9 + 1.7 * k) for k in range(3)] + [(3.9 + 1.5 * k) for k in range(3)]
+    for z in posts:
+        b.bx(1.55, 1.65, 0.0, 0.95, z - 0.05, z + 0.05, iron)
+    for z0, z1 in list(zip(posts[:2], posts[1:3])) + list(zip(posts[3:5], posts[4:6])):
+        zm = (z0 + z1) / 2
+        for (za, ya), (zb, yb) in (((z0, 0.9), (zm, 0.7)), ((zm, 0.7), (z1, 0.9))):
+            ids = [b.vert(q) for q in ((1.57, ya - 0.025, za), (1.63, ya - 0.025, za), (1.63, ya + 0.025, za), (1.57, ya + 0.025, za))]
+            ids2 = [b.vert(q) for q in ((1.57, yb - 0.025, zb), (1.63, yb - 0.025, zb), (1.63, yb + 0.025, zb), (1.57, yb + 0.025, zb))]
+            for j in range(4):
+                b.face((ids[j], ids[(j + 1) % 4], ids2[(j + 1) % 4], ids2[j]), rope)
+    # the street lamp: a tall post, two arms, two lamps
+    lx, lz = 7.0, 9.5  # (clear of the walk-up shot's camera, which passes on the other side)
+    venue.stack(b, [(lx, 0.0, lz, 0.14, 0.14), (lx, 1.2, lz, 0.1, 0.1), (lx, 7.6, lz, 0.07, 0.07)], 6, iron, top=iron)
+    for sgn in (-1, 1):
+        b.bx(lx - 0.04, lx + 0.04, 7.3, 7.38, lz, lz + sgn * 1.1, iron)
+        b.bx(lx - 0.04, lx + 0.04, 6.95, 7.38, lz + sgn * 1.06, lz + sgn * 1.14, iron)
+        b.bx(lx - 0.17, lx + 0.17, 6.62, 6.95, lz + sgn * 1.1 - 0.17, lz + sgn * 1.1 + 0.17, S('#f3ecd2'))
+        b.bx(lx - 0.2, lx + 0.2, 6.95, 7.0, lz + sgn * 1.1 - 0.2, lz + sgn * 1.1 + 0.2, S(SNOW))
+    b.world()
+    # snow shovelled off the pavement: long low heaps along the kerb
+    soft = S('#eef1f5')
+    for hx, hz, lx_, wz, hh, sd in ((13.5, 6.5, 2.2, 7.5, 0.75, 1), (12.8, -19.0, 1.8, 5.0, 0.6, 2), (15.5, 21.0, 2.0, 6.0, 0.7, 3)):
+        rows = []
+        for a in range(7):
+            u = a / 6
+            row = []
+            for q in range(9):
+                v = q / 8
+                bump = math.sin(math.pi * u) ** 0.7 * math.sin(math.pi * v) ** 0.6
+                x, z = spot(hx + (u - 0.5) * 2 * lx_, hz + (v - 0.5) * 2 * wz)
+                row.append((x, 0.0 + hh * bump * (0.75 + 0.25 * rnd(a * 9 + q, 40 + sd)), z))
+            rows.append(row)
+        o.world()
+        o.grid(rows, soft, closed=False, flip=True)
 
 
 def build_rings():
@@ -571,7 +788,9 @@ META = {'skateVenue': {
     'oval': {'radius': R0, 'half': HALF},
     'bowl': {'apron': APRON, 'front': [FRONT, FRONT_H], 'slope': list(SLOPE), 'rim': [SLOPE[1], RIM, RIM_Y], 'outer': [OUTER, PARAPET_Y]},
     'bays': [[round(a, 4), round(c, 4)] for a, c in bays()],
-    'crowd': {'frontV': CROWD_V, 'up': list(CROWD_UP), 'rim': list(RIM_CROWD)},
+    'crowd': {'frontV': CROWD_V, 'up': list(CROWD_UP), 'rim': list(RIM_CROWD), 'from': CROWD_FROM,
+              'frontRows': [[d, round(slope_y(d), 3)] for d in FRONT_ROWS], 'spacing': FAN_SPACING},
+    'snow': {'banks': {k: list(v) for k, v in BANKS.items()}, 'rink': list(RINK)},
     'stand': {'roof': list(ROOF), 'wall': STAND_WALL_Y},
     'building': {'centre': list(B_CENTRE), 'fronts': B_FACETS, 'dist': round(B_DIST, 3), 'width': round(B_WIDTH, 3), 'top': B_TOP,
                  'rings': [round(B_CENTRE[0] + B_DIST, 3), RINGS_Y, 0.0], 'sign': [round(B_CENTRE[0] + B_DIST, 3), SIGN_Y, 0.0]},
@@ -609,13 +828,12 @@ def build():
 def scenery():
     """What the code draws itself, roughly, for the check pictures only: the ground, the ice, the snowbanks."""
     b = Builder()
-    ground, ice, bank = S('#e8ecef'), S('#bcd3df'), S('#f6f8fa')
-    ids = [b.vert(q) for q in [(-400, -0.03, -400), (-400, -0.03, 400), (400, -0.03, 400), (400, -0.03, -400)]]
+    ground, ice = S('#e8ecef'), S('#bcd3df')
+    ids = [b.vert(q) for q in [(-400, -0.06, -400), (-400, -0.06, 400), (400, -0.06, 400), (400, -0.06, -400)]]
     b.face(ids, ground)
     ps = [400.0 * k / 160 for k in range(161)]
     sweep(b, ps, [(-4.4, 0.01), (4.4, 0.01)], ice)
-    for d0, d1, y in ((-4.7, -4.3, 0.35), (4.3, 4.8, 0.4)):
-        sweep(b, ps, [(d0, 0.0), (d0, y), (d1, y), (d1, 0.0)], bank)
+    b.box((-RINK[0], 0.0, -RINK[1]), (RINK[0], 0.015, RINK[1]), S('#c5d9e3'))
     return b.to_object('scenery', sharp=30, fix_normals=False)
 
 

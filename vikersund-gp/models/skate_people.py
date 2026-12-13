@@ -15,10 +15,12 @@ import bpy
 import vgpm
 import alpine_venue as venue
 import alpine_1952 as a52
+import skate_venue as sv
 from vgpm import Builder, Kit, shade
 
 BUDGET = {'skStarter': 460, 'skLapMan': 520, 'skLapBoard': 2, 'skBellMan': 380, 'skBellArm': 140, 'skPrincess': 460,
-          'skPodium': 800, 'skFlagPole': 90, 'skFlagCloth': 48, 'skFlameTower': 320, 'skFlame': 150, 'skFlameCard': 4}
+          'skPodium': 800, 'skFlagPole': 90, 'skFlagCloth': 48, 'skFlameTower': 320, 'skFlame': 150, 'skFlameCard': 4,
+          'skFanA': 48, 'skFanB': 40, 'skFanC': 44}
 
 S = lambda colour: shade('solid', colour)
 SKIN = '#e2b294'
@@ -349,6 +351,38 @@ def build_flame_card():
     return obj
 
 
+FANS = {  # the spectators of the front rows: how tall, half the shoulders' width, where the coat's hem is
+    'A': (1.78, 0.235, 0.36),  # a man in an overcoat and a felt hat
+    'B': (1.66, 0.2, 0.3),  # a woman in a long coat and a knitted cap
+    'C': (1.72, 0.215, 0.66),  # a youth in a short jacket, bare-headed, a scarf round the neck
+}
+
+
+def build_fan(kind):
+    """One of the crowd's front rows, a few boxes: the code stands some 1,450 of them along the wall (W.merged),
+    each with a coat of its own colour (`paint`) and a hat, cap or scarf of its own (`second`). No backs: they are
+    seen from the ice. It faces +x; its origin is between its feet."""
+    b = sv.Placed()
+    coat, hat = shade('paint'), shade('second')
+    legs, skin, hair = S('#24221f'), S('#dcb49a'), S('#4a3a28')
+    tall, w, hem = FANS[kind]
+    k = tall / 1.75
+    dp, hd = 0.125 * k, 0.092 * k
+    sh = tall - 0.33 * k
+    sv.shell(b, [(0.0, dp * 0.75, w * 0.62), (hem + 0.02, dp * 0.75, w * 0.62)], legs, False)
+    sv.shell(b, [(hem, dp * 1.08, w * 0.95), (sh, dp, w), (sh + 0.07 * k, dp * 0.55, w * 0.42)], coat, False)
+    sv.shell(b, [(tall - 0.27 * k, hd, hd * 0.92), (tall - 0.07 * k, hd, hd * 0.92)], skin, False)
+    if kind == 'A':
+        sv.shell(b, [(tall - 0.105 * k, hd * 1.55, hd * 1.55), (tall - 0.085 * k, hd * 1.55, hd * 1.55)], hat, True, top=hat)
+        sv.shell(b, [(tall - 0.085 * k, hd * 1.14, hd * 1.14), (tall + 0.03 * k, hd * 1.0, hd * 1.0)], hat, True, top=hat)
+    elif kind == 'B':
+        sv.shell(b, [(tall - 0.115 * k, hd * 1.14, hd * 1.14), (tall + 0.005 * k, hd * 0.96, hd * 0.96)], hat, True, top=hat)
+    else:
+        sv.shell(b, [(tall - 0.1 * k, hd * 1.07, hd * 1.07), (tall, hd * 0.97, hd * 0.97)], hair, True, top=hair)
+        sv.shell(b, [(sh + 0.01 * k, dp * 0.8, w * 0.6), (sh + 0.1 * k, dp * 0.72, w * 0.5)], hat, False)
+    return b.to_object('skFan' + kind, sharp=180, merge=0, fix_normals=False)
+
+
 def build():
     parts = {
         'skStarter': build_starter(),
@@ -363,6 +397,9 @@ def build():
         'skFlameTower': build_flame_tower(),
         'skFlame': build_flame(),
         'skFlameCard': build_flame_card(),
+        'skFanA': build_fan('A'),
+        'skFanB': build_fan('B'),
+        'skFanC': build_fan('C'),
     }
     return parts, META
 
@@ -391,6 +428,8 @@ def check_pictures(parts, folder):
     put('skBellMan', (0, 0, 1.2))
     put('skBellArm', (SHOULDER[0], SHOULDER[1], 1.2 + SHOULDER[2]))
     put('skPrincess', (0, 0, 2.4))
+    for j, kind in enumerate('ABC'):
+        put('skFan' + kind, (0, 0, 3.4 + 0.7 * j))
     P('people-officials.png', shown, (1, 0.15, 0.3), width=1400)
     P('people-officials-back.png', shown, (-1, 0.3, 0.6), width=1400)
     P('people-officials-side.png', shown, (0.15, 0.1, 1), width=1400)

@@ -16,6 +16,7 @@ import math
 import os
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 import vgpm
 import body
 import alpine_body as ab
@@ -41,23 +42,37 @@ del RIG['grip']
 
 def M():
     return dict(
-        suit=shade('paint'), fold=shade('paint', '#d2d2d2'), tights=shade('paint', '#8e8e8e'),
-        cap=shade('second'), cap_edge=shade('second', '#c6c6c6'),
+        suit=shade('paint'), fold=shade('paint', '#d2d2d2'), tights=shade('paint', '#c2c2c2'),
+        cap=shade('second'), cap_edge=shade('second', '#c6c6c6'), band=shade('second'), piping=S('#ece6d6'),
         skin=S('#e2b294'), mitten=S('#8a8478'), sock=S('#d8d1bd'), leather=S('#1d1814'), welt=S('#3a2a1c'),
-        lace=S('#b9b2a2'), steel=S('#c8ccd2'), tube=S('#8f969e'),
+        eye=S('#2a2018'), eye_white=S('#efe6dc'), brow=S('#5a3f28'), lip=S('#b06a5c'),
+        lace=S('#b9b2a2'), steel=S('#e6eaf0'), tube=S('#8f969e'),
     )
 
 
 # ---------- body ----------
 
+BAND = (0.238, 0.302)  # on the chest: the knitted band across it, which goes on round the sleeves
+ARM_BAND = (BAND[0] - ab.SHOULDER_Y, BAND[1] - ab.SHOULDER_Y)  # the same band on the upper arm, from the shoulder
+
 def build_chest(m):
-    ys = [-0.02, 0.035, 0.105, 0.16, 0.22, 0.27, 0.31, 0.34, 0.36, 0.378, 0.393, 0.405, 0.415, 0.425, 0.447]
-    mat = lambda c, y: m['fold'] if y > 0.41 or y < 0.035 else m['suit']  # the roll neck and the hem
+    ys = [-0.02, 0.035, 0.105, 0.16, 0.205, BAND[0] - 0.014, BAND[0], BAND[1], BAND[1] + 0.014, 0.34, 0.36, 0.378, 0.393, 0.405,
+          0.415, 0.425, 0.447]
+
+    def mat(c, y):
+        if y > 0.41 or y < 0.035:
+            return m['fold']  # the roll neck and the hem
+        if BAND[0] < y < BAND[1]:
+            return m['band']  # the band across the chest, in the cap's colour
+        if BAND[0] - 0.014 < y < BAND[1] + 0.014:
+            return m['piping']  # a pale line over and under it
+        return m['suit']
+
     return ab.tube(a52.sweater_keys(), 24, ys, mat, bottom=0.05, top=0, name='skChest')
 
 
 def build_head(m):
-    """The face, and a knitted cap pulled down over the ears with its edge turned up."""
+    """The face with eyes, brows and a mouth, and a knitted cap pulled down over the ears with its edge turned up."""
     b = Builder()
     ab.build_face(b, m)
     n = 20
@@ -70,7 +85,32 @@ def build_head(m):
     b.fan(ids[-1], (HC, 0.2035, 0), m['cap'])
     edge = [[a52.on_cap(t, rim(t) + dy, g) for t in thetas] for dy, g in ((-0.006, 0.0), (-0.004, 0.007), (0.026, 0.007), (0.03, 0.001))]
     b.grid(edge, m['cap_edge'], closed=True)
-    return b.to_object('skHead', sharp=48, fix_normals=False)
+    head = b.to_object('skHead', sharp=48, fix_normals=False)
+    # the features lie on the face: each a small flat patch just off the skin, found by looking at the face from in
+    # front (x is forward, y up, z to his right)
+    tree = BVHTree.FromObject(head, bpy.context.evaluated_depsgraph_get())
+
+    def skin(y, z):
+        hit = tree.ray_cast(Vector(vgpm.g2b((0.4, y, z))), Vector(vgpm.g2b((-1, 0, 0))))[0]
+        return vgpm.b2g(hit)[0] if hit else 0.08
+
+    f = Builder()
+
+    def patch(points, mat, lift=0.0016):
+        f.face([f.vert((skin(y, z) + lift, y, z)) for y, z in points], mat)
+
+    def oval(cy, cz, ry, rz, mat, k=6, lift=0.0016):
+        patch([(cy + ry * math.sin(2 * math.pi * i / k), cz + rz * math.cos(2 * math.pi * i / k)) for i in range(k)][::-1], mat, lift)
+
+    for sd in (1, -1):
+        oval(0.036, sd * 0.031, 0.0065, 0.0115, m['eye_white'])
+        oval(0.036, sd * 0.030, 0.0058, 0.0058, m['eye'], lift=0.0024)
+        patch([(0.050, sd * 0.016), (0.0535, sd * 0.030), (0.051, sd * 0.046), (0.0465, sd * 0.045), (0.048, sd * 0.030), (0.0455, sd * 0.017)][::sd], m['brow'])
+    patch([(-0.0185, 0.021), (-0.0165, 0.0), (-0.0185, -0.021), (-0.0225, -0.012), (-0.0235, 0.0), (-0.0225, 0.012)][::-1], m['lip'])
+    kit = Kit()
+    kit.add(head)
+    kit.built(f, sharp=48, fix_normals=False)
+    return kit.done('skHead', sharp=48)
 
 
 # ---------- arms ----------
@@ -80,10 +120,13 @@ def build_upper_arm(m):
         ring(-ab.UPPER_ARM, f=0.054, b=0.058, o=0.054, i=0.054),  # the elbow
         ring(-0.24, f=0.056, b=0.058, o=0.055, i=0.054),
         ring(-0.15, f=0.063, b=0.063, o=0.060, i=0.057),
-        ring(-0.07, f=0.068, b=0.069, o=0.069, i=0.061),
-        ring(0.0, f=0.067, b=0.069, o=0.068, i=0.062),  # the shoulder
+        ring(-0.07, f=0.066, b=0.067, o=0.065, i=0.061),
+        ring(0.0, f=0.063, b=0.065, o=0.060, i=0.062),  # the shoulder
     ]
-    return ab.tube(keys, 10, 8, m['suit'], bottom=0.054, top=0.058, name='skUpperArm')
+    a0, a1 = ARM_BAND
+    ys = [-ab.UPPER_ARM, -0.24, -0.185, a0 - 0.014, a0, a1, a1 + 0.014, 0.0]
+    mat = lambda c, y: m['band'] if a0 < y < a1 else m['piping'] if a0 - 0.014 < y < a1 + 0.014 else m['suit']
+    return ab.tube(keys, 10, ys, mat, bottom=0.054, top=0.058, name='skUpperArm')
 
 
 CUFF = -0.235  # on the forearm: where the sleeve's ribbed cuff starts
@@ -172,7 +215,7 @@ def build_skate(m):
     h = 0.021
     outline = [(tail, 0.003), (tail + 0.012, 0.0), (tip - 0.04, 0.0), (tip - 0.014, 0.005), (tip, 0.014), (tip - 0.004, h), (tail, h)]
     p = Builder()
-    half = 0.0022
+    half = 0.004  # thicker than the steel was: it must show from the race camera
     for z, flip in ((-half, False), (half, True)):
         ids = [p.vert((x, y, z)) for x, y in outline]
         p.face(ids if flip else ids[::-1], m['steel'])
