@@ -349,6 +349,15 @@
     const oppAt = (r, time) => P.paceAt(r.D, r.oppT, Math.max(0, time - r.oppDelay));
     const crossings = (D, s) => Math.floor((P.startPhase(D) + s - 200) / 400) - Math.floor((P.startPhase(D) - 200) / 400);
 
+    // the race camera (vgp.skate.CAM, for trying others): metres behind the skater, outside him and over the ice, how
+    // far down the track it looks and at what height, and its angle of view at a standstill. It looks down enough to
+    // keep his skates clear of the stride gates at the foot of the picture. `tall` is the same for a picture taller
+    // than it is wide (a phone held upright), where he would be out of the side of the picture: straight behind him.
+    const CAM = (S.CAM = {
+      back: 6.5, out: 2.2, up: 2.0, ahead: 12, lookY: 0.3, fov: 48, lane: 0.5,
+      tall: { out: 0.5, ahead: 8, fov: 56, lane: 1 },
+    });
+    const mix = (a, b, k) => a + (b - a) * k;
     vgp.beforeRender((dt) => {
       const r = R;
       if (!r || r.paused) return;
@@ -399,15 +408,18 @@
       const beat = P.beatOf(st);
       const swing = st.s < 40 || st.sprint || r.D - st.s < 400 || w.turn;
       r.me.pose({ crouch: st.done ? 0.35 : r.started ? 0.85 : 0.6, stroke: Math.min(1, st.sinceStroke / beat), foot: st.lastFoot, arms: swing ? 'swing' : 'back', t: r.clock });
-      // the camera: low, behind and outside, looking down the track
-      const back = P.where(r.D, Math.max(0, st.s - 9)).phase;
-      const ahead = (w.phase + 14) % 400;
-      const [cx, cz] = SW.at(st.s < 9 ? (r.sp - 9 + 400) % 400 : back, d + 3.2);
-      const [lx, lz] = SW.at(ahead, d * 0.5);
-      const want = { from: [cx, 3 + Math.min(1.5, st.v * 0.08), cz], look: [lx, 0.9, lz] };
+      // the camera: low and close, behind and outside, looking down the track (the skater a good sixth of the
+      // picture's height, the front rows of the crowd passing near)
+      // wide 1 on a wide picture, 0 on an upright one
+      const wide = Math.max(0, Math.min(1, ((game.camera?.aspect || 1.78) - 0.6) / 0.9));
+      // (the camera eases after him, a quarter of a second behind: at speed it is set that much nearer, most of it)
+      const behind = CAM.back - Math.min(CAM.back - 3.5, st.v * 0.17);
+      const [cx, cz] = SW.at((((r.sp + st.s - behind) % 400) + 400) % 400, d + mix(CAM.tall.out, CAM.out, wide));
+      const [lx, lz] = SW.at((w.phase + mix(CAM.tall.ahead, CAM.ahead, wide)) % 400, d * mix(CAM.tall.lane, CAM.lane, wide));
+      const want = { from: [cx, CAM.up + Math.min(1, st.v * 0.07), cz], look: [lx, CAM.lookY, lz] };
       if (!r.cam) r.cam = want;
       const k = Math.min(1, dt * 4);
-      r.cam = { from: r.cam.from.map((v, i) => v + (want.from[i] - v) * k), look: r.cam.look.map((v, i) => v + (want.look[i] - v) * k), fov: 58 + Math.min(10, st.v) };
+      r.cam = { from: r.cam.from.map((v, i) => v + (want.from[i] - v) * k), look: r.cam.look.map((v, i) => v + (want.look[i] - v) * k), fov: mix(CAM.tall.fov, CAM.fov, wide) + Math.min(8, st.v * 0.6) };
       SW.shot(r.cam);
       r.hud.update(r, dt);
       // the end: both over the line, or two seconds after the player if the other is far behind

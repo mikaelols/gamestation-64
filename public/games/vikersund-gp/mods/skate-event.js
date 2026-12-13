@@ -114,7 +114,8 @@
     /** The banner before the race: the records, the pair, the board of those who have skated. */
     function before() {
       const k = kit();
-      SW.shot({ from: [-60, 20, -48], look: [10, 0, 0], fov: 52 });
+      // (clear of the ribs on the roofed stand's roof)
+      SW.shot({ from: [-58, 24, -41], look: [10, 0, 0], fov: 50 });
       const done = E.pairs.slice(0, E.pi).flat().filter((a) => a && !a.me);
       const ranked = places(done);
       const lane = vgp.t(vgp.skate.TX[E.inner ? 'inner' : 'outer']);

@@ -1,8 +1,8 @@
 // Vikersund GP mods: Bislett stadion, Oslo 1952, for the speed skating. See vikersund-gp/SKATING.md, steps S2 and S6.
 //
 // The stadium, the town, the skater and the people are models (assets/models/skate-*.vgm, made by
-// vikersund-gp/models/, described in vikersund-gp/models/SKATE-MODELS.md); the ice, its lines and snowbanks, the
-// crowd's pictures and the lap-board are drawn here. A model file that does not load (or `?models=0`) leaves the
+// vikersund-gp/models/, described in vikersund-gp/models/SKATE-MODELS.md); the ice and its lines, the crowd's
+// pictures and the lap-board are drawn here, and the crowd's two front rows are stood here from three model people. A model file that does not load (or `?models=0`) leaves the
 // stand-in shapes in its place: boxes, a painted crowd band, painted bygård fronts. The whole goes up through
 // vgp.alpineWorld.enter(), which hides the jumping world and gives it back on leave().
 //   vgp.skateWorld.models()                   -> Promise: the model files are read (or found missing)
@@ -14,6 +14,8 @@
 //   vgp.skateWorld.ceremony({ title, podium })-> Promise: the medals on the infield
 //   vgp.skateWorld.closing({ lines })         -> Promise: dusk, the flame, the emblem
 //   vgp.skateWorld.shot({ from, look, fov })  the camera while the world is up (the race sets it every frame)
+//   vgp.skateWorld.fans                       (read) { tier, people, triangles }: the front rows as they stand.
+//                                             `?fans=0|1|2` sets the tier: none, every other one, all of both rows
 (() => {
   'use strict';
   const vgp = window.__vgp;
@@ -91,9 +93,13 @@
       if (mirror) p = SK.mirror[name] ||= W.mirrored(p);
       return W.partGeometry(p, paint ? lin(paint) : undefined, second ? lin(second) : undefined);
     };
+    // the parts that throw no shadow: pictures, lamps and windows on a wall, and what is too far off
+    const NO_SHADOW = new Set(['skCrowd', 'skCrowdRim', 'skHills', 'skCityWindows', 'skCityLit', 'skMastLamps', 'skLampGlobes', 'skLettering', 'skLapBoard']);
     const solid = (name, mat) => {
       const m = new Mesh(partGeo(name), mat || W.lambert());
       m.frustumCulled = false;
+      m.castShadow = !NO_SHADOW.has(name);
+      m.receiveShadow = true;
       return m;
     };
 
@@ -108,7 +114,8 @@
       const quad = (a, b, c, d, color) => {
         const n0 = pos.length / 3;
         const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
-        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        // (v × u: the side the triangles below are wound to face)
+        let nx = uz * vy - uy * vz, ny = ux * vz - uz * vx, nz = uy * vx - ux * vy;
         const l = Math.hypot(nx, ny, nz) || 1;
         nx /= l; ny /= l; nz /= l;
         const c3 = typeof color === 'string' ? hex(color) : color;
@@ -136,6 +143,8 @@
         g.setIndex(idx);
         const m = new Mesh(g, opts.basic ? new Basic({ vertexColors: true, side: 2 }) : new Lambert({ vertexColors: true, side: 2 }));
         m.frustumCulled = false;
+        m.receiveShadow = !opts.basic;
+        m.castShadow = !!opts.cast;
         return m;
       };
       return { quad, box, mesh };
@@ -169,13 +178,15 @@
       g.setIndex(idx);
       g.computeVertexNormals();
       let mat;
-      if (opts.map) {
+      if (opts.mat) mat = opts.mat;
+      else if (opts.map) {
         const tex = new CanvasTexture(opts.map);
         tex.wrapS = tex.wrapT = 1000;
         mat = new Basic({ map: tex, side: 2 });
       } else mat = new Lambert({ color, side: 2 });
       const m = new Mesh(g, mat);
       m.frustumCulled = false;
+      m.receiveShadow = true;
       return m;
     }
     const canvas = (w, h, draw) => {
@@ -218,43 +229,108 @@
     const HATS = ['#1a1a1a', '#2a2522', '#4a3c30', '#3a3a3e', '#5b4c3e'];
     const FACE = ['#d9b49a', '#cfa588', '#e0bfa6', '#c4977c'];
     const pick = (a) => a[(Math.random() * a.length) | 0];
-    const crowdSheet = () => canvas(1024, 512, (c, w, h) => {
-      c.fillStyle = '#26231f';
+    /** a number from 0 to 1 that is the same every time (the same crowd on every visit) */
+    const rnd = (i, k = 0) => {
+      const q = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
+      return q - Math.floor(q);
+    };
+    const pickAt = (a, i, k) => a[Math.floor(rnd(i, k) * a.length) % a.length];
+    const SHEET = {
+      coats: ['#232224', '#2e2b29', '#3a332d', '#1f2330', '#463a30', '#2a2724', '#54493d', '#19191b', '#30343a', '#3b2f2a', '#2c3530'],
+      hats: ['#141414', '#221e1c', '#3e3228', '#2e2e32', '#4c4034'],
+      face: ['#c9a48c', '#bf987f', '#d2ae96', '#b58c74'],
+      colour: ['#7e2a24', '#c8c0b0', '#2a4878', '#6a5a2a', '#35553c'],
+      hair: ['#3a2a1c', '#5a4630', '#8a7450'],
+    };
+    // square, as the bay is (about 20 m wide and 22 m up the slope): 54 rows of round shoulders, faces and hats, each
+    // drawn again a picture's width to either side so the bays join
+    const crowdSheet = () => canvas(1024, 1024, (c, w, h) => {
+      c.fillStyle = '#191715';
       c.fillRect(0, 0, w, h);
-      const front = h * 0.08;
-      // the slope: rows of heads and shoulders, the far rows smaller
-      const rows = 54;
+      const front = h * 0.08, rows = 54;
+      let i = 0;
+      const one = (x, y, s) => {
+        i++;
+        const coat = rnd(i, 1) < 0.033 ? pickAt(SHEET.colour, i, 2) : pickAt(SHEET.coats, i, 2);
+        const face = pickAt(SHEET.face, i, 3);
+        const r = rnd(i, 4);
+        const hat = r < 0.7 ? pickAt(SHEET.hats, i, 5) : r < 0.82 ? pickAt(SHEET.colour, i, 5) : pickAt(SHEET.hair, i, 5);
+        for (const dx of [-w, 0, w]) {
+          c.fillStyle = coat;
+          c.beginPath();
+          c.ellipse(x + dx, y + 11 * s, 12.5 * s, 9.5 * s, 0, 0, 7);
+          c.fill();
+          c.fillStyle = face;
+          c.beginPath();
+          c.arc(x + dx, y, 5.4 * s, 0, 7);
+          c.fill();
+          c.fillStyle = hat;
+          c.beginPath();
+          c.ellipse(x + dx, y - 2.2 * s, 6.4 * s, 4.6 * s, 0, Math.PI, 2 * Math.PI);
+          c.fill();
+          if (r < 0.7) c.fillRect(x + dx - 8 * s, y - 2.8 * s, 16 * s, 1.8 * s); // a felt hat's brim
+        }
+      };
       for (let row = rows - 1; row >= 0; row--) {
-        const y = h - front - ((row + 0.7) / rows) * (h - front);
-        const n = 42 + ((row * 7) % 5);
-        const s = 1 - row / (rows * 2.2);
-        for (let i = 0; i < n; i++) {
-          const x = ((i + (row % 2) * 0.5 + (Math.random() - 0.5) * 0.35) / n) * w;
-          c.fillStyle = pick(COATS);
-          c.fillRect(x - 9 * s, y - 2, 18 * s, 9);
-          c.fillStyle = pick(FACE);
-          c.fillRect(x - 3.5 * s, y - 6, 7 * s, 5);
-          if (Math.random() < 0.7) {
-            c.fillStyle = pick(HATS);
-            c.fillRect(x - 5 * s, y - 8, 10 * s, 3);
-          }
-          if (Math.random() < 0.05) {
-            c.fillStyle = pick(['#8e2a22', '#d8d0c0', '#2a4f8a', '#6a5a2a']);
-            c.fillRect(x - 6 * s, y - 1.5, 12 * s, 2.2);
+        const y = h - front - ((row + 0.8) / rows) * (h - front);
+        const n = 43 + ((row * 7) % 4);
+        for (let k = 0; k < n; k++) one(((k + (row % 2) * 0.5 + (rnd(i, 6) - 0.5) * 0.4) / n) * w, y + (rnd(i, 7) - 0.5) * 3, 1);
+      }
+      // the lowest band stands upright behind the two rows of model people: one more row, nearer and larger
+      c.fillStyle = '#191715';
+      c.fillRect(0, h - front, w, front);
+      for (let k = 0; k < 44; k++) one(((k + 0.5 + (rnd(i, 6) - 0.5) * 0.3) / 44) * w, h - front + 18, 1.9);
+    });
+    // the ice: 25 m of both lanes (u along the track, v across its 8.8 m). Natural ice, scraped and swept by hand:
+    // cloudy patches, a paler swept band down each lane, the long shallow marks of the strokes, frost along the banks
+    const iceCanvas = () => canvas(1024, 256, (c, w, h) => {
+      c.fillStyle = '#b4cfde';
+      c.fillRect(0, 0, w, h);
+      let i = 0;
+      const r = (k = 0) => rnd(++i, k);
+      for (let n = 0; n < 90; n++) {
+        const x = r() * w, y = r() * h, rad = 30 + r() * 90, pale = r() < 0.55;
+        for (const dx of [-w, 0, w]) {
+          const g = c.createRadialGradient(x + dx, y, 0, x + dx, y, rad);
+          g.addColorStop(0, pale ? 'rgba(226,238,245,0.22)' : 'rgba(128,160,182,0.2)');
+          g.addColorStop(1, pale ? 'rgba(226,238,245,0)' : 'rgba(128,160,182,0)');
+          c.fillStyle = g;
+          c.fillRect(x + dx - rad, y - rad, rad * 2, rad * 2);
+        }
+      }
+      for (const lane of [0.27, 0.73]) {
+        const y = lane * h;
+        const g = c.createLinearGradient(0, y - 40, 0, y + 40);
+        g.addColorStop(0, 'rgba(232,242,248,0)');
+        g.addColorStop(0.5, 'rgba(232,242,248,0.3)');
+        g.addColorStop(1, 'rgba(232,242,248,0)');
+        c.fillStyle = g;
+        c.fillRect(0, y - 40, w, 80);
+        // the strokes: each skate glides out from under the skater and back, six or seven metres a time
+        for (let n = 0; n < 46; n++) {
+          const x = r() * w, len = 220 + r() * 140, side = r() < 0.5 ? -1 : 1, out = (6 + r() * 12) * side, y0 = y + (r() - 0.5) * 34;
+          c.strokeStyle = r() < 0.86 ? `rgba(240,247,251,${0.14 + r() * 0.22})` : `rgba(108,142,166,${0.08 + r() * 0.12})`;
+          c.lineWidth = 0.8 + r() * 0.6;
+          for (const dx of [-w, 0, w]) {
+            c.beginPath();
+            c.moveTo(x + dx, y0);
+            c.quadraticCurveTo(x + dx + len * 0.6, y0 + out * 0.5, x + dx + len, y0 + out);
+            c.stroke();
           }
         }
       }
-      // the front row, nearer and upright: coats, collars, faces, hats
-      c.fillStyle = '#1c1a18';
-      c.fillRect(0, h - front, w, front);
-      for (let i = 0; i < 44; i++) {
-        const x = ((i + 0.5 + (Math.random() - 0.5) * 0.3) / 44) * w;
-        c.fillStyle = pick(COATS);
-        c.fillRect(x - 10, h - front + 14, 20, front - 14);
-        c.fillStyle = pick(FACE);
-        c.fillRect(x - 5, h - front + 4, 10, 11);
-        c.fillStyle = pick(HATS);
-        c.fillRect(x - 7, h - front + 1, 14, 5);
+      // fine grain: frost and scrapings
+      for (let n = 0; n < 5200; n++) {
+        c.fillStyle = r() < 0.6 ? `rgba(244,249,252,${0.12 + r() * 0.3})` : `rgba(110,140,165,${0.08 + r() * 0.16})`;
+        c.fillRect(r() * w, r() * h, 1 + (r() < 0.3 ? 2 : 0), 1);
+      }
+      // frost and swept snow along the banks, and a little along the middle
+      for (const [y0, y1, a] of [[0, 26, 0.75], [h, h - 26, 0.75], [h / 2 - 9, h / 2, 0], [h / 2 + 9, h / 2, 0]]) {
+        const g = c.createLinearGradient(0, y0, 0, y1);
+        g.addColorStop(0, `rgba(244,248,251,${a})`);
+        g.addColorStop(1, `rgba(244,248,251,${a ? 0 : 0.3})`);
+        c.fillStyle = g;
+        c.fillRect(0, Math.min(y0, y1), w, Math.abs(y1 - y0));
       }
     });
     // the row standing along the rim: feet (bottom) to hats (top), 1.75 m, on a clear ground; the code draws it with
@@ -290,7 +366,7 @@
     function part(sx, sy, sz, color, y0 = 0) {
       const b = Builder();
       b.box(0, y0, 0, sx, sy, sz, color);
-      return b.mesh();
+      return b.mesh({ cast: true });
     }
     /** a skater: the modelled one when skate-skater.vgm is read, else boxes. { group, pose(o), dispose() } */
     S.figure = (o = {}) => (!o.boxes && S.has('skHips', 'skChest', 'skHead', 'skUpperArm', 'skForeArm', 'skThigh', 'skShin', 'skSkate') && SK.meta.skateRig ? modelFigure(o) : boxFigure(o));
@@ -343,6 +419,7 @@
         const m = new Mesh(partGeo(name, paint, cap, mirror), mat);
         m.matrixAutoUpdate = false;
         m.frustumCulled = false;
+        m.castShadow = m.receiveShadow = true;
         root.add(m);
         return m;
       };
@@ -524,27 +601,32 @@
       const B = Builder();
       // the snow round about, the infield, and the ground outside the stadium
       B.quad([-400, -0.06, -400], [400, -0.06, -400], [400, -0.06, 400], [-400, -0.06, 400], '#e8ecef');
-      // the ice: both lanes, all the way round
-      group.add(strip(-4.4, 4.4, 0.01, 0.01, '#bcd3df', 0, 400, 160));
+      const venue = S.has('skTerraces', 'skCrowd', 'skRoofs', 'skBuilding');
+      const town = venue && S.has('skCity');
+      const mv = SK.meta.skateVenue || {};
+      // the ice: both lanes, all the way round, its picture once every 25 m
+      group.add(strip(-4.4, 4.4, 0.01, 0.01, null, 0, 400, 160, { rep: 16, mat: new Lambert({ map: W.texture(iceCanvas(), true), side: 2 }) }));
       // the inner rink behind its snowbank, where the figure skaters practise
       B.box(0, 0, 0, 56, 0.015, 26, '#c5d9e3');
-      for (const [x, z, sx, sz] of [[0, -13.6, 57, 0.8], [0, 13.6, 57, 0.8], [-28.4, 0, 0.8, 28], [28.4, 0, 0.8, 28]]) B.box(x, 0, z, sx, 0.45, sz, '#f4f6f8');
+      // the snowbanks are in the stadium's model (skTerraces, with the infield's snow); without it, flat ones here:
+      // round the inner rink, inside the inner lane, between the lanes (not on the crossing straight), outside the outer
+      if (!(venue && mv.snow)) {
+        for (const [x, z, sx, sz] of [[0, -13.6, 57, 0.8], [0, 13.6, 57, 0.8], [-28.4, 0, 0.8, 28], [28.4, 0, 0.8, 28]]) B.box(x, 0, z, sx, 0.45, sz, '#f4f6f8');
+        group.add(strip(-4.7, -4.3, 0.35, 0.35, '#f6f8fa', 0, 400, 160));
+        group.add(strip(-0.2, 0.2, 0.3, 0.3, '#f6f8fa', 200, 500, 120));
+        group.add(strip(4.3, 4.8, 0.4, 0.4, '#f6f8fa', 0, 400, 160));
+      }
       group.add(B.mesh());
-      // the low snowbanks: inside the inner lane, between the lanes (not on the crossing straight), outside the outer
-      group.add(strip(-4.7, -4.3, 0.35, 0.35, '#f6f8fa', 0, 400, 160));
-      group.add(strip(-0.2, 0.2, 0.3, 0.3, '#f6f8fa', 200, 500, 120));
-      group.add(strip(4.3, 4.8, 0.4, 0.4, '#f6f8fa', 0, 400, 160));
-      // a white finish line and a start line for each distance (painted across the ice)
+      // a finish line and a start line for each distance, painted 5 cm wide across the ice
       const F = Builder();
       for (const p of [0, 100, 200, 300]) {
         const a = at(p, -4.3), b = at(p, 4.3);
-        F.quad([a[0] - 0.08, 0.03, a[1]], [a[0] + 0.08, 0.03, a[1]], [b[0] + 0.08, 0.03, b[1]], [b[0] - 0.08, 0.03, b[1]], p === 0 ? '#202020' : '#8a3030');
+        F.quad([a[0] - 0.025, 0.03, a[1]], [a[0] + 0.025, 0.03, a[1]], [b[0] + 0.025, 0.03, b[1]], [b[0] - 0.025, 0.03, b[1]], p === 0 ? '#202020' : '#8a3030');
       }
       group.add(F.mesh());
       // the modelled stadium and town (SKATE-MODELS.md, sections 3 and 4), in the oval's own frame: add at (0, 0, 0)
-      const venue = S.has('skTerraces', 'skCrowd', 'skRoofs', 'skBuilding');
-      const town = venue && S.has('skCity');
       const glows = [];
+      let fans = null;
       const lam = W.lambert();
       /** a part drawn lit by day and unlit and bright at dusk (lamps, lit windows) */
       const glow = (name, k) => {
@@ -557,7 +639,12 @@
         for (const n of ['skTerraces', 'skRoofs', 'skBuilding', 'skRings', 'skLettering', 'skPavilion', 'skMasts', 'skLamps', 'skFlags']) if (SK.parts[n]) group.add(solid(n, lam));
         // the crowd's two sheets take the painted winter crowd, once to a bay
         group.add(solid('skCrowd', W.lambert({ map: W.texture(crowdSheet()) })));
-        if (SK.parts.skCrowdRim) group.add(solid('skCrowdRim', W.lambert({ map: W.texture(rimSheet()), alphaTest: 0.5, side: 2 })));
+        const rim = W.texture(rimSheet(), true);
+        if (SK.parts.skCrowdRim) group.add(solid('skCrowdRim', W.lambert({ map: rim, alphaTest: 0.5, side: 2 })));
+        // the two rows nearest the ice are people (the sheet starts behind them); without them, a painted row
+        // stands at the wall in their place
+        fans = buildFans(group, mv.crowd);
+        if (!fans && mv.crowd?.from > 9.5) group.add(strip(9.15, 9.15, 1.18, 2.93, null, 0, 400, 160, { rep: 22, mat: W.lambert({ vertexColors: false, map: rim, alphaTest: 0.5, side: 2 }) }));
         if (SK.parts.skMastLamps) glow('skMastLamps', [1.8, 1.7, 1.5]);
         if (SK.parts.skLampGlobes) glow('skLampGlobes', [1.9, 1.6, 1.1]);
       }
@@ -566,10 +653,13 @@
         if (SK.parts.skCityWindows) group.add(solid('skCityWindows', lam));
         if (SK.parts.skCityLit) glow('skCityLit', [1.9, 1.5, 0.9]);
       }
+      for (const m of glows) m.castShadow = false;
       if (!venue) buildBowl(group);
       if (!town) buildTown(group);
 
-      // the snowy hills behind (Holmenkollen's ridge), and others round the bowl
+      // the wooded hills round the town (the town's model); without them, five white cones
+      const hills = town && S.has('skHills');
+      if (hills) group.add(solid('skHills', lam));
       const H = Builder();
       const hill = (cx, cz, r, h) => {
         const n = 10;
@@ -578,19 +668,116 @@
           H.quad([cx + r * Math.cos(a0), 0, cz + r * Math.sin(a0)], [cx + r * Math.cos(a1), 0, cz + r * Math.sin(a1)], [cx, h, cz], [cx, h, cz], '#f0f2f4');
         }
       };
-      hill(-160, -420, 260, 120);
-      hill(140, -460, 300, 150);
-      hill(420, 120, 260, 90);
-      hill(-420, 200, 300, 110);
-      hill(60, 420, 280, 95);
-      group.add(H.mesh());
-      const dispose = () => group.traverse((o) => {
-        o.geometry?.dispose?.();
-        o.material?.map?.dispose?.();
-        o.material?.dispose?.();
-        o.userData.glow?.dusk.dispose();
+      if (!hills) {
+        hill(-160, -420, 260, 120);
+        hill(140, -460, 300, 150);
+        hill(420, 120, 260, 90);
+        hill(-420, 200, 300, 110);
+        hill(60, 420, 280, 95);
+        group.add(H.mesh());
+      }
+      const dispose = () => {
+        group.traverse((o) => {
+          o.geometry?.dispose?.();
+          o.material?.map?.dispose?.();
+          o.material?.dispose?.();
+          o.userData.glow?.dusk.dispose();
+        });
+        // (out of the scene too: it stood on in the jump world and on the alpine slopes after the skating)
+        group.removeFromParent();
+      };
+      return { group, glows, venue, town, fans, dispose, light: LIGHT.day, ...buildPeople(group) };
+    }
+
+    // ---------- the crowd's front rows ----------
+    // Two rows of people along the wall, all the way round: skFanA, B and C (a few boxes each, SKATE-MODELS.md,
+    // section 2) with a coat and a hat of their own, merged into a few meshes: each row in two halves (every other
+    // person) and twelve lengths of the oval, so the lengths behind the camera are not drawn. About 1,450 people and
+    // 59,000 triangles in all, which is more than the stadium and the town together: tier 2 is all of them, throwing
+    // shadows; tier 1 every other one of both rows (staggered, so the wall is still lined), without shadows; tier 0
+    // none. A touch screen starts on tier 1; a machine that does not hold its frame rate on tier 2 goes to tier 1 and
+    // stays there. `?fans=` decides instead. SKATE-MODELS.md, section 8, has what each costs.
+    const FAN = {
+      coats: ['#2b2a2c', '#3b3632', '#4d4136', '#24283a', '#5a4a3a', '#38322e', '#6b5b4a', '#1f1f22', '#3a3f48', '#5a5148', '#2e3a34', '#7a6a58', '#6a2a2e', '#2f4a5a', '#8a7f6c', '#44403a'],
+      hats: ['#1a1a1a', '#2a2522', '#4a3c30', '#3a3a3e', '#5b4c3e', '#23262e'],
+      caps: ['#8e2a22', '#d8d0c0', '#2a4f8a', '#b9a15a', '#e8e2d6', '#3a5a40'],
+      lengths: 12,
+    };
+    const fanAsked = /[?&]fans=([012])\b/.exec(location.search);
+    let fanSlow = false;
+    const fanTier = () => (fanAsked ? +fanAsked[1] : fanSlow || window.matchMedia?.('(pointer: coarse)').matches ? 1 : 2);
+    function buildFans(group, cr) {
+      const tier = fanTier();
+      if (!tier || !cr?.frontRows || !S.has('skFanA', 'skFanB', 'skFanC')) return null;
+      const sets = new Map(); // row, half, length -> items
+      let i = 0;
+      cr.frontRows.forEach(([d, y], row) => {
+        for (let p = 0.31 * row, n = 0; p < 400; n++, i++) {
+          const half = n % 2;
+          if (tier === 2 || half === row % 2) {
+            const [x, z, , , ix, iz] = at(p, d + 0.16 * (rnd(i, 11) - 0.5));
+            // facing the ice, give or take a quarter turn
+            const yaw = Math.atan2(-iz, ix) + (rnd(i, 1) - 0.5) * 0.9;
+            const r = rnd(i, 3);
+            const kind = r < 0.58 ? 'A' : r < 0.82 ? 'B' : 'C';
+            // three of the youths in ten are children
+            const s = kind === 'C' && rnd(i, 4) < 0.3 ? 0.7 + 0.1 * rnd(i, 5) : 0.93 + 0.13 * rnd(i, 5);
+            const key = `${row} ${half} ${Math.min(FAN.lengths - 1, Math.floor((p / 400) * FAN.lengths))}`;
+            if (!sets.has(key)) sets.set(key, []);
+            sets.get(key).push({ part: SK.parts['skFan' + kind], m: W.place(x, y, z, yaw, s), paint: W.lin(pickAt(FAN.coats, i, 6)), second: W.lin(pickAt(kind === 'A' ? FAN.hats : FAN.caps, i, 7)) });
+          }
+          const turn = p < 100 || (p >= 200 && p < 300);
+          p += ((cr.spacing || 0.6) + 0.14 * (rnd(i, 12) - 0.5)) / (turn ? (Math.PI * (R + d)) / 100 : 1);
+        }
       });
-      return { group, glows, venue, town, dispose, light: LIGHT.day, ...buildPeople(group) };
+      const mat = W.lambert();
+      const meshes = [];
+      let people = 0, triangles = 0;
+      for (const [key, items] of sets) {
+        const [row, half] = key.split(' ').map(Number);
+        const m = new Mesh(W.merged(items).geometry, mat);
+        m.userData.fan = { row, half, people: items.length };
+        m.receiveShadow = true;
+        group.add(m);
+        meshes.push(m);
+        people += items.length;
+        triangles += m.geometry.index.count / 3;
+      }
+      const fans = { tier, meshes, people, triangles, frames: 0, ms: 0, last: 0, warm: 0 };
+      setFans(fans, tier);
+      return fans;
+    }
+    function setFans(fans, tier) {
+      fans.tier = tier;
+      fans.people = fans.triangles = 0;
+      for (const m of fans.meshes) {
+        const f = m.userData.fan;
+        m.visible = tier === 2 || (tier === 1 && f.half === f.row % 2);
+        // their shadows fall on the terrace behind them or on the snow at the wall: only where it is cheap
+        m.castShadow = tier === 2;
+        if (m.visible) fans.people += f.people, (fans.triangles += m.geometry.index.count / 3);
+      }
+      S.fans = { tier, people: fans.people, triangles: fans.triangles };
+    }
+    /** every frame: on tier 2, two seconds at under 42 pictures a second sends the rows down to tier 1 for good */
+    function watchFans(fans) {
+      const now = performance.now(), ms = now - fans.last;
+      fans.last = now;
+      if (fans.tier !== 2 || fanAsked || ms > 200 || ++fans.warm < 90) return;
+      fans.frames++;
+      fans.ms += ms;
+      if (fans.frames < 120) return;
+      if (fans.ms / fans.frames > 24) {
+        fanSlow = true;
+        setFans(fans, 1);
+        rinkShadows();
+      }
+      fans.frames = fans.ms = 0;
+    }
+    /** the five on the inner rink are a long way off and a third of the triangles in the shadows: theirs on tier 2 only */
+    function rinkShadows() {
+      const on = (world?.fans?.tier ?? fanTier()) === 2;
+      world?.rink.forEach((k) => k.f.group.traverse((m) => m.isMesh && (m.castShadow = on)));
     }
 
     /** the box bowl, when the stadium's model file is missing: painted terraces, the roof, the front on Sofies gate */
@@ -727,15 +914,19 @@
       return { board, boardCanvas, starter, smoke, rink, bellMan, bellArm };
     }
     const LIGHT = {
-      day: { dir: [0.4, 0.45, -0.8], sunColor: '#fff1dc', sunInt: 4.6, hemiSky: '#b3c6e0', hemiGround: '#e8e2d6', hemiInt: 1.4, top: '#7d9cc4', mid: '#b5c6da', horizon: '#e6e3da', fog: '#dfe2e4', bg: '#dfe2e4' },
-      grey: { dir: [0.3, 0.6, -0.7], sunColor: '#e9e4dc', sunInt: 2.6, hemiSky: '#c2c8d0', hemiGround: '#dcd8d0', hemiInt: 1.8, top: '#9aa4b0', mid: '#bcc2c8', horizon: '#d6d6d2', fog: '#d4d6d6', bg: '#d4d6d6' },
-      dusk: { dir: [-0.6, 0.08, -0.8], sunColor: '#ff9a5a', sunInt: 1.6, hemiSky: '#4b4a78', hemiGround: '#6a5a6a', hemiInt: 0.9, top: '#1d2548', mid: '#5a4a72', horizon: '#e0866a', fog: '#5a5068', bg: '#3a3550' },
+      // the sun stands over the back straight: the home straight, the roofed stand's crowd and the skaters coming down
+      // it are in the sun, the shadows fall towards the stand, and the stand's own shadow stays off the ice
+      day: { dir: [0.5, 0.52, 0.7], sunColor: '#fff1dc', sunInt: 3.9, hemiSky: '#b3c6e0', hemiGround: '#e8e2d6', hemiInt: 1.9, top: '#7d9cc4', mid: '#b5c6da', horizon: '#e6e3da', fog: '#dfe2e4', bg: '#dfe2e4' },
+      grey: { dir: [0.5, 0.52, 0.7], sunColor: '#e9e4dc', sunInt: 2.6, hemiSky: '#c2c8d0', hemiGround: '#dcd8d0', hemiInt: 1.8, top: '#9aa4b0', mid: '#bcc2c8', horizon: '#d6d6d2', fog: '#d4d6d6', bg: '#d4d6d6' },
+      // dusk is the floodlights: the ice and the snow lit from above, the crowd dark
+      dusk: { dir: [0.2, 0.85, -0.4], sunColor: '#ffe6bd', sunInt: 2.3, hemiSky: '#4b4a78', hemiGround: '#6a5a6a', hemiInt: 0.75, top: '#1d2548', mid: '#5a4a72', horizon: '#e0866a', fog: '#5a5068', bg: '#3a3550' },
     };
 
     S.enter = (opts = {}) => {
       if (S.active) S.light(opts.light);
       else {
         world = build();
+        rinkShadows();
         world.light = LIGHT[opts.light || 'day'];
         lamps(opts.light);
         W.enter(world);
@@ -764,6 +955,7 @@
       world = null;
       S.world = null;
       S.cam = null;
+      S.fans = null;
       cardOff();
       vgp.alpine?.film?.off?.();
       S.filmFull = false;
@@ -869,6 +1061,10 @@
           camera.updateProjectionMatrix();
         }
       }
+      // the sun where the light says (it stays where the ski jump left it otherwise), its shadows round what the
+      // camera looks at
+      if (c) W.sunOn(c.look[0], 0, c.look[2]);
+      if (world.fans) watchFans(world.fans);
       // (the film look itself runs in alpine.js, which reads S.filmFull)
     });
     // the broadcast cards (here) and the race HUD (skate.js) are styled in mods.css (layout) and theme.css (the look),
