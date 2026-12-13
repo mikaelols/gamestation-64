@@ -49,7 +49,7 @@ function circleSteer(s, cx, cz, R, dir) {
 if (only !== 'route') {
   console.log('The car alone, on a flat plain (5.1): the open-road car\n');
   // what each difficulty gives the hands (drive-town.js, DIFF); the figures below are for normal unless they say so
-  const NORMAL = { help: 0.75, tc: 2.5, abs: true }, HARD = { help: 0.45, tc: 4, abs: true };
+  const EASY = { help: 1, tc: 3, abs: true }, NORMAL = { help: 0.75, tc: 4, abs: true }, HARD = { help: 0.45, tc: 6, abs: true };
 
   // 1. 0 to 100 km/h, and the squat
   function accel(tc) {
@@ -144,7 +144,7 @@ if (only !== 'route') {
       }
       least = Math.min(least, ay / n / 9.81);
     }
-    report('a key held at 40 to 130 km/h: a firm turn, no spin', worst < 30 * RAD && least > 0.7, `at least ${least.toFixed(2)} g (over 0.7), the slide never past ${deg(worst)}° (30)`);
+    report('a key held at 40 to 130 km/h: a firm turn, no spin', worst < 50 * RAD && least > 0.7, `at least ${least.toFixed(2)} g (over 0.7), the slide never past ${deg(worst)}° (50)`);
   }
 
   // 5. The handbrake turn: full lock, the handbrake held, then let go with the throttle down
@@ -154,7 +154,7 @@ if (only !== 'route') {
     for (let i = 0; i < 120 * 5; i++) {
       const hb = t > 0.3 && t < 0.3 + pull;
       const st = t > 0.2 && t < 0.6 + pull;
-      Phys.step(s, { steer: st ? 1 : 0, hands: st, handbrake: hb, throttle: hb ? 0 : 0.9, help, tc: 2.5, abs: true }, plain());
+      Phys.step(s, { steer: st ? 1 : 0, hands: st, handbrake: hb, throttle: hb ? 0 : 0.9, help, tc: 4, abs: true }, plain());
       t += DT;
       maxB = Math.max(maxB, Math.abs(s.beta));
       if (s.u < 0) back = true;
@@ -163,7 +163,7 @@ if (only !== 'route') {
   }
   {
     const tap = handbrake(70, 0.3, 0.75), hold = handbrake(70, 1.0, 0.75);
-    report('a tap of the handbrake at 70 km/h', !tap.back && tap.maxB >= 18 * RAD && tap.maxB <= 40 * RAD && tap.beta < 5 * RAD, `the tail out to ${deg(tap.maxB)}° (18 to 40), caught, ${kmh(tap.v)} km/h five seconds on`);
+    report('a tap of the handbrake at 70 km/h', !tap.back && tap.maxB >= 28 * RAD && tap.maxB <= 50 * RAD && tap.beta < 5 * RAD, `the tail out to ${deg(tap.maxB)}° (28 to 50), caught, ${kmh(tap.v)} km/h five seconds on`);
     report('the handbrake held a second at 70 km/h', !hold.back && hold.maxB >= 45 * RAD && hold.maxB <= 75 * RAD && hold.beta < 5 * RAD && hold.v > 40 / 3.6, `the tail out to ${deg(hold.maxB)}° (45 to 75), caught, never backwards, ${kmh(hold.v)} km/h five seconds on`);
     let spun = 0;
     for (const v of [50, 70, 100]) for (const pull of [0.3, 0.6, 1.0]) for (const help of [1, 0.75]) if (handbrake(v, pull, help).back) spun++;
@@ -185,8 +185,45 @@ if (only !== 'route') {
   }
   {
     const n = power(NORMAL), h = power(HARD);
-    report('full throttle on full lock, normal', !n.back && n.maxB < 25 * RAD, `the slide to ${deg(n.maxB)}° (under 25), ${kmh(n.v)} km/h`);
+    report('full throttle on full lock, normal', !n.back && n.maxB >= 30 * RAD && n.maxB < 55 * RAD, `the slide to ${deg(n.maxB)}° (30 to 55), no spin, ${kmh(n.v)} km/h`);
     report('full throttle on full lock, hard', !h.back && h.maxB >= 8 * RAD && h.maxB < 60 * RAD, `the slide to ${deg(h.maxB)}° (8 to 60), no spin, ${kmh(h.v)} km/h`);
+  }
+
+  // 6b. The drift (the user, 2026-12-13: "I want more drift"): a key and the throttle held through a quarter turn, with
+  // and without a pull of the handbrake to start it. The tail goes out past 35° and stays out, and when the key is let
+  // go the car is straight within 1.2 s and does not swing back the other way.
+  function drift(v0, pull, o) {
+    const s = Phys.create({ speed: v0 / 3.6 });
+    let t = 0, maxB = 0, sum = 0, n = 0, tTurn = null, rec = null, past = 0, back = false;
+    for (let i = 0; i < 120 * 10; i++) {
+      const turning = tTurn == null, hb = t > 0.15 && t < 0.15 + pull;
+      Phys.step(s, Object.assign({ steer: turning ? 1 : 0, hands: turning, handbrake: hb, throttle: hb ? 0 : 1 }, o), plain());
+      t += DT;
+      const b = Math.abs(s.beta);
+      if (s.u < 0) back = true;
+      if (turning) {
+        maxB = Math.max(maxB, b);
+        sum += b;
+        n++;
+        if (Math.abs(s.psi) > 90 * RAD) tTurn = t;
+      } else {
+        if (rec == null && b < 5 * RAD) rec = t - tTurn;
+        if (s.beta > 0) past = Math.max(past, s.beta);
+      }
+    }
+    return { maxB, mean: sum / n, rec, past, back };
+  }
+  {
+    const all = [];
+    for (const v0 of [50, 70, 100]) for (const pull of [0, 0.35]) all.push(drift(v0, pull, NORMAL));
+    const lo = Math.min(...all.map((d) => d.maxB)), hi = Math.max(...all.map((d) => d.maxB));
+    const mean = Math.min(...all.map((d) => d.mean)), rec = Math.max(...all.map((d) => (d.rec == null ? 9 : d.rec))), past = Math.max(...all.map((d) => d.past));
+    report('a drift through a quarter turn, normal', all.every((d) => !d.back) && lo >= 35 * RAD && hi <= 55 * RAD && mean >= 20 * RAD, `the tail out to ${deg(lo)}° to ${deg(hi)}° (35 to 55), ${deg(mean)}° or more on average (over 20), at 50, 70 and 100 km/h, on the throttle alone and off the handbrake`);
+    report('the drift ends when the key is let go', rec <= 1.2 && past <= 8 * RAD, `straight within ${rec.toFixed(2)} s (1.2), ${deg(past)}° the other way (8)`);
+    const e = [];
+    for (const v0 of [50, 70, 100]) for (const pull of [0, 0.35]) e.push(drift(v0, pull, EASY));
+    const eh = Math.max(...e.map((d) => d.maxB));
+    report('on easy the same turns are tidier', e.every((d) => !d.back) && eh >= 15 * RAD && eh <= 45 * RAD, `the tail out to ${deg(eh)}° at most (15 to 45)`);
   }
 
   // 7. Hands off in a slide of 25° at 80 km/h: the slide falls under 5° within 1.5 s, swinging no more than 8° past

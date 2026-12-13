@@ -73,7 +73,7 @@ For each wheel: a slip angle and a slip ratio, one force curve for both, and a f
 
 - **The curve** rises to its peak at a slip angle of 7.5° on packed snow, then falls gently to 88 % of the peak at 30° and stays there: a slide keeps its speed and can be held. A wheel that is locked, or spinning many times faster than the road, lets go further (to about two thirds).
 - **The rear axle has a spin of its own**: full throttle in first spins the wheels and in second breaks them loose in a corner. The front wheels lock when the brake asks for more than the snow gives: locked wheels do not steer.
-- **The character:** it turns in at once, grips like a road car on a wet road (0.9 g round a 30 m circle), steps its tail out under power in first and second, swings it round on the handbrake, and comes back when the handbrake is let go.
+- **The character:** it turns in at once, grips like a road car on a wet road (0.9 g round a 30 m circle), drifts when a key and the throttle are held together (3.5), swings its tail round on the handbrake, and comes back when the key is let go.
 
 ### 3.3 Hitting things
 
@@ -108,15 +108,17 @@ Three helps are not physics and are named as what they are:
 
 - **The limiter.** Above a walk the front wheels are never turned further past where they roll freely than 1.2 times the peak of their grip, on whatever they stand on. A key asks for all of the lock and gets the lock that the speed and the road can use, so a key at 130 km/h is a firm turn (0.9 g) and not a spin, and the wheel never scrubs.
 - **Opposite lock.** In a slide the game turns the wheel towards the slide by a share of what the slide needs, and takes away the side of the limiter that would turn the nose further in. With the keys let go the tyres' own pull does most of it.
-- **The catch.** A slide past 15° is pulled back and its growth damped by a yaw moment no larger than the tyres could give (18 kNm at full help); a slide's angle never grows faster than 65° a second. While the handbrake is held the slide is the player's own and the catch waits until 46°, so a handbrake turn swings out and holds at about 60° instead of spinning; 0.15 s after the handbrake is let go the catch is back.
+- **The catch.** A slide past 28° is pulled back, fully from 55° (it was 15° and 32° until the user asked for more drift, 2026-12-13), so a drift of 25° to 45° is the player's to hold. Past that it is pulled back and its growth damped by a yaw moment no larger than the tyres could give (18 kNm at full help); a slide's angle never grows faster than 65° a second. While the handbrake is held the slide is the player's own and the catch waits until 46°, so a handbrake turn swings out and holds at about 60° instead of spinning; 0.15 s after the handbrake is let go the catch is back.
 
-The brake help holds each wheel's brake to what its tyre can take on what it stands on (less what its cornering already uses), so the car stops at its limit and steers while it does. The throttle help eases the throttle when the rear wheels spin past a set share of their grip's peak, and further as a slide grows.
+The brake help holds each wheel's brake to what its tyre can take on what it stands on (less what its cornering already uses), so the car stops at its limit and steers while it does. The throttle help eases the throttle when the rear wheels spin past a set multiple of their grip's peak, the same in a corner as on a straight, and a little further as a slide nears the catch's edge.
+
+**The drift.** A key and the throttle held through a bend put the tail out to about 45° and hold it at 25° to 30°, with or without a pull of the handbrake to start it; the game's opposite lock holds the angle, and when the key is let go the car is straight in under a second without swinging back. A quarter turn taken this way is quicker than one taken tidily at the same entry speed, and wider on the way out.
 
 | | Easy | Normal | Hard |
 | --- | --- | --- | --- |
 | The clock | 1:45 | 1:30 | 1:23 |
 | The game's hand (opposite lock and the catch) | all of it | three quarters | under a half |
-| The rear wheels may spin | to the peak of their grip | to 2.5 times it (a power slide of 20°) | to 4 times it |
+| The rear wheels may spin | to 3 times the peak of their grip (a power slide of 25°) | to 4 times it (45°) | to 6 times it (50°) |
 | Brake help | yes | yes | yes |
 | Ice | a warning sign on the HUD 40 m before | none | none |
 | Traffic | two thirds | all of it | all, and two more oncoming on Karl Johans gate and Parkveien |
@@ -204,14 +206,17 @@ The windows of the open-road car (2026-12-13). The first plan's windows (0 to 80
 | The same on ice | 110 to 150 m | 133 m |
 | The fastest steady circle of 30 m radius | 55 to 64 km/h | 58.3 km/h, 0.89 g |
 | The lean out of that turn | 3° to 6.5° | 4.2° |
-| A key held at 40 to 130 km/h (normal) | at least 0.7 g, the slide never past 30° | 0.88 g, 22.6° |
-| A tap of the handbrake at 70 km/h, full lock (normal) | the tail out 18° to 40°, caught | 28° |
+| A key held at 40 to 130 km/h (normal) | at least 0.7 g, the slide never past 50° | 0.84 g, 41° |
+| A tap of the handbrake at 70 km/h, full lock (normal) | the tail out 28° to 50°, caught | 43° |
 | The handbrake held a second at 70 km/h (normal) | the tail out 45° to 75°, caught, never backwards | 62° |
 | Handbrake turns at 50, 70 and 100 km/h, held 0.3, 0.6 and 1 s, easy and normal | none spins | 0 of 18 |
-| A tap at 100 km/h on hard | caught | 37° |
-| Full throttle on full lock from 55 km/h | normal: a slide under 25°; hard: 8° to 60°, no spin | 21.7°, 28.8° |
-| Hands off in a slide of 25° at 80 km/h | under 5° within 1.5 s, no more than 8° the other way | 0.53 s, 2.6° |
-| A lane change over 10 m of ice at 100 km/h, on the keys | no spin, the slide under 30° | 18.7° |
+| A tap at 100 km/h on hard | caught | 48° |
+| Full throttle on full lock from 55 km/h | normal: a slide of 30° to 55°, no spin; hard: 8° to 60°, no spin | 44°, 50° |
+| A drift through a quarter turn at 50, 70 and 100 km/h, on the throttle alone and off the handbrake (normal) | the tail out 35° to 55°, 20° or more on average, no spin | 43° to 46°, 25° |
+| The key let go at the end of that turn | straight within 1.2 s, no more than 8° the other way | 0.87 s, 3.5° |
+| The same turns on easy | the tail out 15° to 45° at most | 41° |
+| Hands off in a slide of 25° at 80 km/h | under 5° within 1.5 s, no more than 8° the other way | 0.55 s, 2.7° |
+| A lane change over 10 m of ice at 100 km/h, on the keys | no spin, the slide under 30° | 18.8° |
 | Top speed on packed snow | 158 to 176 km/h | 167.8 km/h |
 | At 100 km/h on packed snow | the body floats 0.8 to 5 cm, no wheel off the road | 2.0 cm |
 | Standing | the springs carry the weight, 53 % in front, and the car sits still | |
@@ -573,3 +578,4 @@ Chosen by the plan and kept by the user, but for the tenth, which is new:
 | 2026-12-13 | **D6 built**: `drive-event.js` (the errand's card, the run, the arrival, the opening's card or "the ceremony waited" with Try again and Go on, the three achievements); the drive first in Oslo's events (`olympics.js`), in Practice and on the Leaderboard (`menu.js`), the achievements in `game.json`, the script tags, the top comment of `vgp.js` and the README's table. A saved run that already has an Oslo result goes on without it; one that has not starts Oslo with it. The scripted driver's runs no longer set the best time. Changed in 8.2: the arrival is a door opening and a cheer, without the Princess stepping out or the constable (no figures for them yet). |
 | 2026-12-13 | **The clocks are the user's** ("Full length, 1:55"): easy 2:05, normal 1:55, hard 1:47, with the 1,550 m route and the 5.1 car kept. Why: the nine turns alone take about a minute on snow, so 1:30 could only be had by halving the town or giving the car more grip, and the user kept the town and the sliding car. Sections 2, 3.5, 4.2, 5.2, 11 and 12 follow. The windows of 5.2 stay relative to the normal clock (now 1:45 to 1:49 without traffic, 1:47 to 1:51 with it); the average's window (50 to 60 km/h) holds at 53 km/h. |
 | 2026-12-13 | **The open-road car** (the user, after driving D6 by hand: "It should feel more like a normal racing game", like a modern open-world game's driving, "with incredible physics engine"). `drive-physics.js`: the body now rides on four springs with dampers, bump stops and a roll bar, and each wheel's load is what its spring carries (dive, squat, lean and float are simulated and drawn); grip on packed snow 0.55 to 1.05 and on ice 0.12 to 0.32; 141 to about 300 hp; brakes that stop from 100 km/h in 37 m with a brake help that holds each wheel at its grip; 48° of lock; and the game's hand, named as such in 3.5: the limiter, opposite lock, the catch. Sections 3, 5.1 and 5.2 are rewritten for it; the parent session's earlier ruling that the 5.1 windows stay is overtaken by the user's words. What follows from it: the scripted driver (`DRV` in `drive-town.js`) takes 1:14.6 instead of 1:45.3; **the clocks are 1:45, 1:30 and 1:23** (the user's 1:55 was for the slower car and would leave half a minute spare); the traffic keeps pace (`PACE` 1.4 in `drive-traffic.js`: every vehicle and person 1.4 times as fast, so each meeting happens where it was drawn), the driver looks as far ahead as it needs to stop, never stays in the way of what is coming when no line is clear, and the saloon on the last street sets off when the car is past the tram; the keys ask for full lock and the camera sits closer and lower (`drive.js`); the body's motion is drawn from the springs (`drive-world.js`). A key-only stand-in (keys on or off, a tap of the handbrake into the tight bends) gets round in 1:14 to 1:22 on every difficulty without a reset. Not done: nobody has driven this car by hand yet. |
+| 2026-12-13 | **More drift** (the user, after driving the open-road car: "I want more drift"). Nothing in the tyres or the grip changed; the game's hand lets go further. The catch comes in at 28° and is full at 55° (was 15° and 32°); the throttle help allows the same wheelspin in a corner as on a straight (it allowed 0.6 of it) and takes back less as a slide grows; the rear wheels may spin to 3, 4 and 6 times their grip's peak on easy, normal and hard (were 1, 2.5 and 4). On normal a key and the throttle held through a quarter turn now put the tail out to 43° to 46° and hold 25° or more (was 17° to 25° and 9° to 16°), and the car is straight 0.9 s after the key is let go. Three windows of 5.1 moved with it (a key held: under 50°, was 30°; a tap of the handbrake: 28° to 50°, was 18° to 40°; full throttle on full lock: 30° to 55°, was under 25°) and three were added for the drift. No handbrake turn spins the car on easy or normal, as before. The scripted driver's run and the clocks are unchanged (it does not slide). The key-only stand-in at full pace: 1:15 to 1:19 on every difficulty, no reset, three or four brushes of a bank on normal and hard (none before): a drift uses the road's width. |

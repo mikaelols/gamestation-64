@@ -738,9 +738,9 @@
     // 1:15 without traffic and 1:21 to 1:23 with it. Normal is 1:30, the "about a minute and a half" first asked for;
     // hard is about the driver's own time in traffic. (With the car of the first plan they were 2:05, 1:55 and 1:47.)
     // help: the game's hand on a slide; tc: how far past the grip's peak the rear wheels may spin (drive-physics.js)
-    easy: { clock: 105, help: 1, tc: 1, abs: true, penalty: 3 },
-    normal: { clock: 90, help: 0.75, tc: 2.5, abs: true, penalty: 5 },
-    hard: { clock: 83, help: 0.45, tc: 4, abs: true, penalty: 5 },
+    easy: { clock: 105, help: 1, tc: 3, abs: true, penalty: 3 },
+    normal: { clock: 90, help: 0.75, tc: 4, abs: true, penalty: 5 },
+    hard: { clock: 83, help: 0.45, tc: 6, abs: true, penalty: 5 },
   };
 
   class Run {

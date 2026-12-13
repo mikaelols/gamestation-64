@@ -11,7 +11,7 @@
 // It is tuned as an open-road racer, not as a 1939 saloon (the user, 2026-12-13: "more like a normal racing game"):
 // far more grip, power and brake than the car of the first plan, quick steering, and three helps that are the game's
 // hand on the car and are named as such: the steering never turns the front wheels past their grip (the limiter),
-// opposite lock is added in a slide, and a slide past about 15° is caught by a yaw moment (the catch).
+// opposite lock is added in a slide, and a slide past about 28° is caught by a yaw moment (the catch).
 //
 // Pure numbers: no DOM, no three.js, no vgp, no Math.random, a fixed step. 1 unit is 1 metre; the road's plane is x, z
 // with +y up; a car at heading psi faces (cos psi, sin psi) and its right is (−sin psi, cos psi), so psi grows as the
@@ -75,6 +75,7 @@
     steerG: 11.5, // m/s²: the lock for the speed is what this cornering asks, and the peak's angle
     cda: 1.6,
     rho: 1.25,
+    spinFall: 0.24, // what a locked or wildly spinning wheel loses of its grip, on top of the 12 % of any slide
     loadSens: 0.15, // a tyre with more load grips a little less for each newton of it
     lag: 0.09, // s: the felt accelerations (the passenger, the camera)
     // the springs (3.1): a soft, heavy car, 1.4 Hz at the front, 1.5 at the rear, damped to about 0.4
@@ -89,13 +90,15 @@
     kStop: 240000,
     tyreT: 0.025, // s: the tyre rounds the road's edges off
     // the catch (3.5): a slide past catch0 is pulled back, fully from catch1; rad, 1/s², 1/s, Nm
-    catch0: 15 * RAD,
-    catch1: 32 * RAD,
+    catch0: 28 * RAD,
+    catch1: 55 * RAD,
     catchHand0: 46 * RAD, // on the handbrake the slide is the player's own: the hand comes in only out here
     catchHand1: 68 * RAD,
     catchK: 8,
     catchD: 9,
     catchMax: 18000,
+    tcTurn: 1, // in a corner the rear wheels may spin this share of what they may on a straight
+    tcRein: 0.3, // how much of the wheelspin the throttle help takes back as a slide grows to the catch's edge
     swing: 65 * RAD, // rad/s: a slide's angle grows no faster than this under the game's hand (a handbrake turn swings, it does not snap)
     swingD: 22,
   };
@@ -136,7 +139,7 @@
     if (s <= 1) return Math.sin(s * Math.PI * 0.5);
     const s30 = Math.tan(30 * RAD) / Math.tan(ap * RAD);
     const f = 1 - 0.12 * sstep(1, s30, s);
-    return s <= s30 + 1 ? f : f - 0.24 * sstep(s30 + 1, s30 + 9, s);
+    return s <= s30 + 1 ? f : f - CAR.spinFall * sstep(s30 + 1, s30 + 9, s);
   }
 
   /** The torque of the engine at full throttle, Nm (about 300 hp at 4,400 rpm). */
@@ -300,9 +303,9 @@
       // the wheel that spins first (the inside one, light) decides; `tc` is how far past the peak it may spin
       // and in a corner, where the tyre is past its grip with the sideways slip already, a little spin is too much
       // (and with the game's hand on the car, less the further the slide has gone)
-      const allow = (inp.tc === true ? 1 : +inp.tc || 1) * (1 - 0.75 * clamp(inp.help || 0, 0, 1) * sstep(C.catch0, C.catch1 + 10 * RAD, Math.abs(s.beta)));
+      const allow = (inp.tc === true ? 1 : +inp.tc || 1) * (1 - C.tcRein * clamp(inp.help || 0, 0, 1) * sstep(C.catch0, C.catch1 + 10 * RAD, Math.abs(s.beta)));
       let over = 0;
-      for (let i = 2; i < 4; i++) over = Math.max(over, s.kap[i] / s.surf[i].kp - allow * (Math.abs(s.alpha[i]) > s.surf[i].ap * RAD * 0.6 ? 0.6 : 1.0));
+      for (let i = 2; i < 4; i++) over = Math.max(over, s.kap[i] / s.surf[i].kp - allow * (Math.abs(s.alpha[i]) > s.surf[i].ap * RAD * 0.6 ? C.tcTurn : 1.0));
       // (a car that stands, or goes backwards after a spin, keeps half its throttle to get going)
       s.tcCut = clamp((s.tcCut || 0) + (over > 0 ? h * 12 * over : -h * 6), 0, s.u < 3 ? 0.5 : 0.85);
       thr *= 1 - s.tcCut;
