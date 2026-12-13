@@ -1599,12 +1599,33 @@
         lmRoof.box(x, p.h - 0.5, z, p.psi, -len / 2 - 0.3, len / 2 + 0.3, -depth / 2 - 0.3, depth / 2 + 0.3, h, h + 0.8, roofColr);
         return { x, z, h: p.h - 0.5 + h, psi: p.psi };
       };
+      // the Palace's two sentry boxes and two lamp standards stand in its part before the arcade, where the car now
+      // waits and turns out (drive_landmarks.py puts them at z 8.6 and 9.4, in the porch's lane): the drive moves them
+      // against the main wall beyond the arcade's ends, clear of the lane, the cameras and the Princess's walk. Nothing
+      // else of the part comes past z 7, so every vertex beyond it is one of the four, moved whole with its nearest place.
+      const PAL_MOVE = { sentries: [[-14.3, 0.9], [14.3, 0.9]], lamps: [[-17.2, 1.3], [17.2, 1.3]] };
+      const palaceMoved = (pt) => {
+        const Lp = D.meta.driveLandmarks?.parts?.lmPalace || {};
+        const from = [], to = [];
+        (Lp.sentries || []).forEach((s, i) => (from.push([s[0], s[2]]), to.push(PAL_MOVE.sentries[i] || [s[0], s[2]])));
+        (Lp.lamps || []).forEach((s, i) => (from.push([s[0], s[2]]), to.push(PAL_MOVE.lamps[i] || [s[0], s[2]])));
+        if (!from.length) return pt;
+        const P = Float32Array.from(pt.position);
+        for (let i = 0; i < P.length; i += 3) {
+          if (P[i + 2] <= 7) continue;
+          let k = 0;
+          for (let j = 1; j < from.length; j++) if (Math.hypot(P[i] - from[j][0], P[i + 2] - from[j][1]) < Math.hypot(P[i] - from[k][0], P[i + 2] - from[k][1])) k = j;
+          P[i] += to[k][0] - from[k][0];
+          P[i + 2] += to[k][1] - from[k][1];
+        }
+        return { ...pt, position: P };
+      };
       // the modelled landmarks (drive-landmarks.vgm), placed by drive-town.js's landmarks(): one mesh
       if (LM) {
         const lmB = builder();
         const tintsL = D.meta.driveLandmarks.tints || {};
         for (const pl of LM.list) {
-          const pt = D.part(pl.part);
+          const pt = pl.part === 'lmPalace' && D.part('lmPalace') ? palaceMoved(D.part('lmPalace')) : D.part(pl.part);
           if (pt) lmB.part(pt, pl.x, pl.y, pl.z, pl.phi, tintsL[pl.part] ? lin(tintsL[pl.part]) : ONE, ONE, pl.mirror);
         }
         if (lmB.size()) {
@@ -1981,10 +2002,10 @@
         car.group.add(g);
         chauffeur = g;
       }
-      // two guardsmen at their posts in the porch, under the outer arches, facing the square
-      for (const gx of [-9.2, 9.2]) {
+      // two guardsmen at their posts, each before his sentry box against the wall beyond the arcade, facing the square
+      for (const [gx, gz] of PAL_MOVE.sentries) {
         const g = new Group();
-        const [x, y, z] = palaceAt(gx, 0, 5.7);
+        const [x, y, z] = palaceAt(gx, 0, gz + 1.25);
         g.position.set(x, y, z);
         g.rotation.y = -palPhi;
         if (fig('guardsman', g)) group.add(g);
