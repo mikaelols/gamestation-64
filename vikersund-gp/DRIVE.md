@@ -1,6 +1,6 @@
 # Vikersund GP: the drive to Bislett, Oslo 1952
 
-A plan for the opening of the Oslo 1952 Games in Vikersund GP: a driving game. The player is the court's chauffeur and has just under two minutes (1:55 on normal) to get Princess Ragnhild from the Royal Palace to Bislett stadion before the opening ceremony starts, through a snowed-in Oslo with trams, traffic and people in the streets. It follows the pattern of `vikersund-gp/DOWNHILL.md` and `vikersund-gp/SLALOM.md`: numbers first and checked in Node, stand-ins before models, the Games' own pieces reused. Two sessions build from this file: a **coding session** and a **modelling session** (Blender). Section 11 says who owns which files.
+A plan for the opening of the Oslo 1952 Games in Vikersund GP: a driving game. The player is the court's chauffeur and has a minute and a half to get Princess Ragnhild from the Royal Palace to Bislett stadion before the opening ceremony starts, through a snowed-in Oslo with trams, traffic and people in the streets. It follows the pattern of `vikersund-gp/DOWNHILL.md` and `vikersund-gp/SLALOM.md`: numbers first and checked in Node, stand-ins before models, the Games' own pieces reused. Two sessions build from this file: a **coding session** and a **modelling session** (Blender). Section 11 says who owns which files.
 
 Nothing here is built yet. All numbers are start values, to be tuned inside the windows of section 5.3.
 
@@ -23,69 +23,69 @@ Oslo in February 1952, for the look: about 430,000 people and few private cars (
 
 | Question | Decision |
 | --- | --- |
-| What it is | A point-to-point sprint against a clock, in the open-road style: a fast heavy car, a street route with traffic, slides, near misses. Not a medal event. |
+| What it is | A point-to-point sprint against a clock, in the open-road style: a fast heavy car that drives like a modern open-world racer's, a street route with traffic, handbrake slides, near misses. Not a medal event. |
 | Id | Event `oslo52-drive`, `kind: 'drive'`. Mods `drive-*.js`. Test with `?drive=1` (`&auto=1` the scripted driver, `&seed=n` the traffic). |
 | Start and finish | **The Royal Palace** (the user's word): Slottsplassen, under Karl Johan's statue. Finish at Bislett's corner building. |
-| The clock | **1:55.0** on normal, counting down; 2:05 on easy, 1:47 on hard. The scripted driver takes 1:45 without traffic and 1:48 to 1:50 with it. Decided by the user on 2026-12-13 ("Full length, 1:55"), in place of the first plan's 1:30. |
+| The clock | **1:30.0** on normal, counting down; 1:45 on easy, 1:23 on hard. The scripted driver takes 1:15 without traffic and 1:21 to 1:23 with it. Set from the run with the open-road car (the user, 2026-12-13: "more like a normal racing game"); with the car of the first plan the user had chosen 1:55 ("Full length, 1:55"). |
 | The route | **The user's own line**, drawn on an aerial photograph (`vikersund-gp/drive/route.webp`): Karl Johans gate, Universitetsgata, St. Olavs plass, St. Olavs gate, Pilestredet, Edvard Storms gate, Holbergs plass, Welhavens gate, Parkveien, Pilestredet to Bislett. 2.3 km on the ground, **drawn at two thirds of its length** so the run is a minute and a half: about 1,550 m, nine sections, two shortcuts (section 4). |
-| The car | The court's black limousine, after the 1939 Buick Roadmaster, plate A-1: 2,000 kg, a straight-eight of 141 hp, rear drive, narrow tyres (section 3). No make's badge on any car. |
-| Snow and ice | Packed snow everywhere (it slides, and it is meant to), loose snow by the banks, sand at some crossings, **ice patches** with a fifth of the grip, tram rails (section 3.4). |
+| The car | The court's black limousine in looks, after the 1939 Buick Roadmaster, plate A-1; **an open-road racer underneath**: 2,000 kg, about 300 hp, rear drive, on four sprung wheels (section 3). No make's badge on any car. |
+| Snow and ice | Packed snow everywhere, with the grip of a wet road (it slides when it is made to: the handbrake, the throttle), loose snow by the banks, sand at some crossings, **ice patches** with a third of the grip, tram rails (section 3.4). |
 | People | They jump for it. One who is hit tumbles into the snowbank, gets up and shakes a fist: **+5 s** on the clock. Nobody is hurt, ever. |
 | Traffic | Cars, taxis, vans, lorries, a bus, trams, horse sledges, kicksleds. Set off by the car's progress, the same each attempt but for a little chance. The horn clears the way. |
 | Too late | The ceremony waited. "Try again" or "Go on": the Games go on either way. |
-| Physics | A car model of its own in `drive-physics.js`, fixed step of 1/120 s, deterministic, no graphics, runs in Node with a check (`vikersund-gp/drive/check.mjs`). |
+| Physics | A car model of its own in `drive-physics.js`: a body on four springs and four tyres, a fixed step of 1/120 s, deterministic, no graphics, runs in Node with a check (`vikersund-gp/drive/check.mjs`). |
 | New bundle hook | None. The drive hides the jumping world and brings it back, as the alpine events do. |
 | Film look | The 1952 film look of `alpine.js`, full in the opening and arrival shots, a quarter in play. |
 | Base | `main`. The speed skating (Bislett's stadium, town and Princess in `skate-*.vgm`) is on a branch that is not merged: the drive uses those files when they are there and stand-ins when not (section 7.4). |
 
 ## 3. The car
 
-Everything in this section lives in `drive-physics.js`: no graphics, no `Math.random`, a fixed step of 1/120 s, loadable in Node. The feel is the product. The car must be fun to slide, and a good run must feel earned: this milestone gets the time it needs.
+Everything in this section lives in `drive-physics.js`: no graphics, no `Math.random`, a fixed step of 1/120 s, loadable in Node. The feel is the product.
+
+**Changed by the user on 2026-12-13, after the first drive by hand: "It should feel more like a normal racing game", like the driving of a modern open-world game, "with incredible physics engine".** The first plan's car was a 1939 saloon on glare snow (141 hp, a grip of 0.55, 0 to 80 km/h in 10 s, 113 km/h flat out) and asked for a rally driver's hands. This section now describes the car as built after that: the same body and the same kind of model, with far more grip, power and brake, quick steering, a sprung body, and three helps that are the game's hand on the car. What is simulated and what is the game's hand is kept apart below.
 
 ### 3.1 The body
 
-A rigid body in the road's plane: place (x, z), heading, speed along and across the body, yaw rate. Four wheels, each with its own load and its own patch of road under it. The road's slope adds gravity along and across.
+A rigid body that moves in the road's plane (along, across, yaw) and rides on its springs (heave, pitch, roll). Four wheels, each with its own spring, damper and bump stop, its own patch of road under it and its own spin. The road's slope adds gravity along and across.
 
-| | Start value |
+| | As built |
 | --- | --- |
 | Mass with three aboard | 2,000 kg |
 | Wheelbase, track | 3.35 m, 1.50 m |
-| Length, width, height | 5.45, 1.95, 1.70 m |
+| Length, width | 5.45, 1.95 m |
 | Weight on the front axle | 53 % |
-| Centre of mass above the road | 0.62 m |
-| Yaw inertia | 4,200 kg m² |
-| Engine | 141 hp, 380 Nm from 1,200 to 2,400 rpm, falling to 300 Nm at 3,400 and 250 at 3,800 (as built: the plan's 300 Nm at 3,800 would be 160 hp); a governor at 3,900; a heavy flywheel (it revs up slowly, and it brakes on a closed throttle) |
-| Gears | three, 2.39, 1.53 and 1.00, final 4.1; shifted by the game by the road's speed (up at 3,750 rpm, down at 1,350), as a chauffeur would, not by a wheel that spins; reverse 2.39, by holding the brake for a moment when standing |
-| Wheels | radius 0.37 m, rear drive, an open differential with the friction of a worn one (it holds back the wheel that spins away with 35 % of the drive): a truly open one gives the light inside wheel all the power in a slide, and no slide can then be held on the throttle |
-| Brakes | drums, 66 % front (62 locked the rears first and spun the car); the handbrake holds the rear wheels and takes the clutch out |
-| Steering | 34° at the wheels; the hand turns them at 110°/s at a walk and 45°/s at 100 km/h |
-| Drag | `CdA` 1.25 m², rolling 0.016 on packed snow, and the snow's own drag, growing with the square of the speed (1.1·10⁻⁴ of the load per (m/s)²) |
-| Top speed | 133 km/h on bare road (the governor); the snow's drag holds it at 113 |
+| Centre of mass above the road | 0.58 m |
+| Inertia in yaw, pitch, roll | 3,400, 2,900 and 620 kg m² |
+| Engine | about 300 hp: 520 Nm from 1,400 to 3,400 rpm, 480 at 4,400, 400 at the governor (5,200) |
+| Gears | three, 2.60, 1.55 and 1.00, final 3.9; shifted by the game by the road's speed (up at 4,900 rpm, down at 2,100, and down at once with the throttle floored); a shift takes 0.12 s; reverse by holding the brake for a moment when standing |
+| Wheels | radius 0.37 m, rear drive, a differential that holds back the wheel that spins away with 45 % of the drive |
+| Brakes | 72 % front (the fronts must lock first: at 1 g the rears carry a third); the handbrake locks the rear wheels and takes the clutch out |
+| Steering | 48° at the wheels at a walk (a slide can be caught for as long as the fronts can still point along it); turned at 200°/s at a walk and 70°/s at 100 km/h |
+| Springs | 41 and 42 kN/m (1.4 Hz at the front, 1.5 at the rear), dampers of 3.4 and 3.3 kNs/m (about 0.4 of critical) that blow off at 5.2 kN, a front roll bar, 10 cm of bump travel and then the stop |
+| Drag | `CdA` 1.6 m², rolling 0.014 on packed snow, and the snow's own drag (0.5·10⁻⁴ of the load per (m/s)²) |
+| Top speed | 168 km/h on packed snow |
 
-As built (D1): the roll stiffness is 66 % at the front and a tyre with more load grips a little less (a fifth less grip per unit of its static load added), so the nose-heavy car runs wide at the limit rather than spinning, and the fastest circle is a grip circle.
-
-Load moves between the wheels with acceleration, braking and cornering (the body's pitch and roll in the picture are read from the same numbers: this is a soft, tall car and it should heel).
+Each wheel's load is what its spring carries. So the dive under the brakes (1.8°), the squat under power (1.4°), the lean out of a turn (4° at the limit) and the float over the road's swells (2 cm at 100 km/h) are the same numbers that move the grip from wheel to wheel, and the picture is drawn from them. The road has bumps by what it is made of (long swells, bumps, a ripple; cobbles are short and sharp), the same at the same place every time; a tyre rounds their edges off. A wheel whose spring is fully out is off the road and carries nothing.
 
 ### 3.2 The tyres
 
-Narrow cross-ply tyres on snow. For each wheel: a slip angle and a slip ratio, one force curve for both, and a friction circle so that braking or driving force uses up cornering force.
+For each wheel: a slip angle and a slip ratio, one force curve for both, and a friction circle so that braking or driving force uses up cornering force.
 
-- **The curve** rises to its peak at a slip angle of about 9° (on snow; 5° on sand, 12° on ice), then falls gently to 82 % of the peak at 30° and stays there. That gentle fall is what makes a slide holdable. A cliff there would make the car a spinner.
-- **The rear axle has a spin of its own**: full throttle from a standstill spins the wheels, the revs flare, and the car goes nowhere fast. The front wheels lock when the brake asks for more than the snow gives: locked wheels do not steer.
-- **The character:** nose-heavy and slow to turn in on the brakes; the tail steps out under power in first and second; lifting off mid-corner tucks the nose in; the handbrake swings the tail round for the tight ones; opposite lock and a steady throttle hold a slide.
-- **Steering feel:** the front tyres' self-aligning pull turns the wheel towards the slide when the hands are off it (keys let go), so a slide nearly catches itself (as built: 85 % of the opposite lock it needs; at half the slide grew). The game's own help comes on top of that (3.5).
+- **The curve** rises to its peak at a slip angle of 7.5° on packed snow, then falls gently to 88 % of the peak at 30° and stays there: a slide keeps its speed and can be held. A wheel that is locked, or spinning many times faster than the road, lets go further (to about two thirds).
+- **The rear axle has a spin of its own**: full throttle in first spins the wheels and in second breaks them loose in a corner. The front wheels lock when the brake asks for more than the snow gives: locked wheels do not steer.
+- **The character:** it turns in at once, grips like a road car on a wet road (0.9 g round a 30 m circle), steps its tail out under power in first and second, swings it round on the handbrake, and comes back when the handbrake is let go.
 
 ### 3.3 Hitting things
 
 | What | How it acts |
 | --- | --- |
-| A snowbank (the edge of every street) | Soft. The speed into it is swallowed, a quarter of the speed along it is lost, snow bursts over the bonnet. Into it at more than 50 km/h across: stuck for 1.5 s, wheels spinning. |
-| A house, a tram, a lorry, a lamp post, a parked car | Hard. An impulse with little bounce (0.15); what it costs is the speed. |
+| A snowbank (the edge of every street) | Soft. It throws the car back onto the road a little (a bounce of 0.18) and takes an eighth of the speed along it at most; the body rocks on its springs. Into it at more than 70 km/h square on: stuck for 0.6 s, wheels spinning. |
+| A house, a tram, a lorry, a lamp post, a parked car | Hard. An impulse with a bounce of 0.25; what it costs is the speed. |
 | A car, a taxi, a van, a sledge | Shoved: it slides, stops, its driver sounds his horn. The limousine loses speed by the masses. |
 | A person | Section 6.3. |
 | Reset | R puts the car back on the route's line, standing, facing the right way: 3 s. Offered on screen when the car is stuck, backwards or still for 4 s. |
 
-The car is never wrecked. It may show its knocks (a dented wing, a lost hubcap, snow packed in the grille), and nothing more.
+The car is never wrecked.
 
 ### 3.4 What the wheels stand on
 
@@ -93,25 +93,36 @@ Each wheel reads the surface under itself, so a car with two wheels on ice pulls
 
 | Surface | Peak grip | Where | Reads as |
 | --- | --- | --- | --- |
-| Packed snow | 0.55 | every street | white, wheel-polished in two tracks |
-| Loose snow | 0.38, and a drag of 0.08 g | the last 0.7 m before a bank; the shortcuts; Slottsplassen off the driven line | deeper, unmarked, it sprays |
-| Sand on snow | 0.75 | the braking zone of four turns and both tram crossings | brown speckle |
-| **Ice** | **0.12** | nine patches, 6 to 14 m long and half a street to a full street wide (section 4) | dark, blue-grey, glazed, a glint that moves with the camera |
-| Tram rail | 0.25 on the rail itself; crossing a rail at less than 15° tugs the front wheels along it | Universitetsgata's crossing, the lower Pilestredet, Holbergs plass, all of Welhavens gate and the upper Pilestredet | two dark lines in the snow |
-| Cobbles under thin snow | 0.50, and a rattle | Slottsbakken's foot, the yard of the second shortcut | grey showing through |
+| Packed snow | 1.05 | every street | white, wheel-polished in two tracks |
+| Loose snow | 0.75, and a drag of 0.05 g | the last 0.7 m before a bank; the shortcuts; Slottsplassen off the driven line | deeper, unmarked, it sprays |
+| Sand on snow | 1.2 | the braking zone of four turns and both tram crossings | brown speckle |
+| **Ice** | **0.32** | nine patches, 6 to 14 m long and half a street to a full street wide (section 4) | dark, blue-grey, glazed, a glint that moves with the camera |
+| Tram rail | 0.55 on the rail itself | Universitetsgata's crossing, the lower Pilestredet, Holbergs plass, all of Welhavens gate and the upper Pilestredet | two dark lines in the snow |
+| Cobbles under thin snow | 0.96, short sharp bumps and a rattle | Slottsbakken's foot, the yard of the second shortcut | grey showing through |
 
-Ice on a straight does nothing to a car that is left alone. Ice in a braking zone doubles the stopping distance across it, and ice in the middle of a turn lets the car go until the snow beyond it bites, with a snap. Three of the nine patches are in braking zones, three in turns, three on straights where traffic makes the car change lane.
+Ice is a third of the grip (it was a fifth in the first plan): 100 km/h to a stop takes 133 m on it against 37 m on packed snow. Ice on a straight does nothing to a car that is left alone; in a braking zone or the middle of a turn it lets the car go until the snow beyond it bites.
 
-### 3.5 Help by difficulty
+### 3.5 The game's hand, and help by difficulty
+
+Three helps are not physics and are named as what they are:
+
+- **The limiter.** Above a walk the front wheels are never turned further past where they roll freely than 1.2 times the peak of their grip, on whatever they stand on. A key asks for all of the lock and gets the lock that the speed and the road can use, so a key at 130 km/h is a firm turn (0.9 g) and not a spin, and the wheel never scrubs.
+- **Opposite lock.** In a slide the game turns the wheel towards the slide by a share of what the slide needs, and takes away the side of the limiter that would turn the nose further in. With the keys let go the tyres' own pull does most of it.
+- **The catch.** A slide past 15° is pulled back and its growth damped by a yaw moment no larger than the tyres could give (18 kNm at full help); a slide's angle never grows faster than 65° a second. While the handbrake is held the slide is the player's own and the catch waits until 46°, so a handbrake turn swings out and holds at about 60° instead of spinning; 0.15 s after the handbrake is let go the catch is back.
+
+The brake help holds each wheel's brake to what its tyre can take on what it stands on (less what its cornering already uses), so the car stops at its limit and steers while it does. The throttle help eases the throttle when the rear wheels spin past a set share of their grip's peak, and further as a slide grows.
 
 | | Easy | Normal | Hard |
 | --- | --- | --- | --- |
-| The clock | 2:05 | 1:55 | 1:47 |
-| Opposite lock given by the game | 60 % of what the slide needs | 30 % | none |
-| Wheelspin and locked wheels | the game eases the throttle and pumps the brake | the throttle only | none |
+| The clock | 1:45 | 1:30 | 1:23 |
+| The game's hand (opposite lock and the catch) | all of it | three quarters | under a half |
+| The rear wheels may spin | to the peak of their grip | to 2.5 times it (a power slide of 20°) | to 4 times it |
+| Brake help | yes | yes | yes |
 | Ice | a warning sign on the HUD 40 m before | none | none |
-| Traffic | two thirds | all of it | all, and two more oncoming on Karl Johans gate and Welhavens gate |
+| Traffic | two thirds | all of it | all, and two more oncoming on Karl Johans gate and Parkveien |
 | A person hit | +3 s | +5 s | +5 s |
+
+On easy and normal no handbrake turn spins the car (50 to 100 km/h, held for 0.3 to 1 s: checked). On hard a tap is caught and a long hold at speed is not.
 
 ## 4. The town
 
@@ -163,7 +174,7 @@ The driver takes neither. A run that takes both cleanly gains 3 to 5 s.
 - **The yard** is one round arc from 55 m before the hairpin to 45 m after it. Its gateways are 4.2 m wide with ice in the first, and the yard is cobbles 11 m across. It gains 2.8 s.
 - **The scale.** `ROUTE.scale` scales every straight, so the length is one number.
 
-**The clocks, decided by the user (2026-12-13).** The route stays at 1,550 m and the car stays the 5.1 car; the clocks are set from the run: **easy 2:05, normal 1:55, hard 1:47** (`DIFF` in `drive-town.js`, one number each). With the 5.1 car even a perfect driver needs about 1:42 for 1,550 m, so the first plan's 1:30 could not hold. On normal the scripted driver is 9.7 s under the clock without traffic and 4.6 to 7.0 s under it with traffic. On hard it is under the clock without traffic (1:45.3) but 1 to 4 s over it with traffic (1:47.8 to 1:50.9): to be on time on hard a player has to drive better than the scripted driver.
+**The clocks.** The route stays at 1,550 m; the clocks are set from the run, one number each (`DIFF` in `drive-town.js`): **easy 1:45, normal 1:30, hard 1:23** with the open-road car. On normal the scripted driver is 15.4 s under the clock without traffic (1:14.6) and 6.8 to 8.9 s under it with traffic (1:21.1 to 1:23.2); hard is about its time in traffic. History: with the car of the first plan even a perfect driver needed 1:42, the first plan's 1:30 could not hold, and the user chose "Full length, 1:55" (2:05, 1:55, 1:47); the same day the user asked for a car that drives like a normal racing game's, which is 30 s faster round the same route, and the clocks followed it. That lands normal on the minute and a half first asked for.
 
 **What is still from memory**, for the coding session to check against a map or photographs from about 1950 (Oslo byarkiv, oslobilder.no, kartverket's historical maps): which of these streets had tram rails in 1952 (the plan puts them on Kristian Augusts gate, the lower Pilestredet, Holbergs plass, Welhavens gate and the upper Pilestredet), which side of each street the landmarks stand on, and which corner of the stadium the corner building is (`vikersund-gp/models/SKATE-MODELS.md` on the skating's branch says where it is in the stadium's own frame). The route itself is not open: it is the user's.
 
@@ -181,35 +192,45 @@ The clock stops when the car's nose crosses the line. Then the bay: the player s
 
 ### 5.1 The car alone, on a flat plain
 
-| Figure | Window |
-| --- | --- |
-| 0 to 80 km/h on packed snow, throttle held where the wheels just bite | 9 to 11 s |
-| The same with the throttle flat from a standstill | 1.5 to 3 s slower |
-| 80 km/h to a stop on packed snow, at the limit | 45 to 55 m |
-| The same with the wheels locked | 10 to 20 % longer, and no steering answer |
-| The same on ice | 150 to 210 m |
-| The fastest steady circle of 30 m radius on packed snow | 42 to 48 km/h |
-| Handbrake at 50 km/h with half lock | the car turns 90° in 1.0 to 1.4 s |
-| A held slide of 30° on a 30 m circle (opposite lock, steady throttle) | holds for 5 s without spinning or straightening; 4 to 9 % slower than the fastest circle |
-| Hands off in a slide of 20° at 60 km/h | the slide falls under 5° within 2.5 s, without swinging more than 8° the other way |
-| A lane change over an ice patch of 10 m at 80 km/h | the car comes off the ice 6° to 15° out of line: caught with opposite lock, in the bank without |
-| Top speed on packed snow | 105 to 115 km/h |
+The windows of the open-road car (2026-12-13). The first plan's windows (0 to 80 km/h in 9 to 11 s, 80 to 0 in 45 to 55 m, a 30 m circle at 42 to 48 km/h, 105 to 115 km/h flat out) went with its car.
+
+| Figure | Window | As built |
+| --- | --- | --- |
+| 0 to 100 km/h on packed snow, the wheels held at their bite | 6 to 8 s | 6.95 s |
+| The same with the throttle flat and hard's help | up to 2.5 s slower | 0.4 s |
+| The squat under power, the dive under the brakes | 0.7° to 2.5°, 1° to 3° | 1.4°, 1.8° |
+| 100 km/h to a stop on packed snow, at the limit | 34 to 42 m | 37.2 m |
+| The same with the wheels locked | 12 to 30 % longer, and no steering answer | 21.8 %, 1.8° against 28.2° |
+| The same on ice | 110 to 150 m | 133 m |
+| The fastest steady circle of 30 m radius | 55 to 64 km/h | 58.3 km/h, 0.89 g |
+| The lean out of that turn | 3° to 6.5° | 4.2° |
+| A key held at 40 to 130 km/h (normal) | at least 0.7 g, the slide never past 30° | 0.88 g, 22.6° |
+| A tap of the handbrake at 70 km/h, full lock (normal) | the tail out 18° to 40°, caught | 28° |
+| The handbrake held a second at 70 km/h (normal) | the tail out 45° to 75°, caught, never backwards | 62° |
+| Handbrake turns at 50, 70 and 100 km/h, held 0.3, 0.6 and 1 s, easy and normal | none spins | 0 of 18 |
+| A tap at 100 km/h on hard | caught | 37° |
+| Full throttle on full lock from 55 km/h | normal: a slide under 25°; hard: 8° to 60°, no spin | 21.7°, 28.8° |
+| Hands off in a slide of 25° at 80 km/h | under 5° within 1.5 s, no more than 8° the other way | 0.53 s, 2.6° |
+| A lane change over 10 m of ice at 100 km/h, on the keys | no spin, the slide under 30° | 18.7° |
+| Top speed on packed snow | 158 to 176 km/h | 167.8 km/h |
+| At 100 km/h on packed snow | the body floats 0.8 to 5 cm, no wheel off the road | 2.0 cm |
+| Standing | the springs carry the weight, 53 % in front, and the car sits still | |
 
 ### 5.2 The route
 
 | Figure | Window |
 | --- | --- |
 | Length along the driver's line | 1,450 to 1,650 m |
-| The driver's time on normal, without traffic | 6 to 10 s under the normal clock: 1:45 to 1:49 under 1:55 (was 1:20 to 1:24 under 1:30) |
-| The driver's time on normal, with traffic | 4 to 8 s under the normal clock: 1:47 to 1:51 (was 1:22 to 1:26) |
-| The driver's top speed (Karl Johans gate) | 95 to 110 km/h |
-| The driver's slowest turn (the hairpin into Parkveien) | 25 to 35 km/h |
-| The driver's top speed on Welhavens gate | 70 to 90 km/h (was 80 to 95) |
-| The driver's average | 50 to 60 km/h (was 62 to 70) |
-| Time sliding at more than 10° | 5 to 25 s of the driver's run (was 12 to 25; checked by hand in D3) |
+| The driver's time on normal, without traffic | 12 to 18 s under the normal clock (1:14.6 under 1:30; the first plan's car: 1:45) |
+| The driver's time on normal, with traffic | 5 to 10 s under the normal clock (1:21.1 to 1:23.2) |
+| The driver's top speed (Karl Johans gate) | 125 to 145 km/h (134; was 95 to 110) |
+| The driver's slowest turn (the hairpin into Parkveien) | 28 to 40 km/h (37) |
+| The driver's top speed on Welhavens gate | 95 to 115 km/h (107) |
+| The driver's average | 70 to 80 km/h (74.9; was 50 to 60) |
+| Time sliding at more than 10° | under 5 s of the driver's run: it keeps the car tidy, and the slides are the player's (was 5 to 25 s) |
 | The driver touches | nothing |
-| Each shortcut, driven by the driver when told to | gains 1.5 to 3.5 s (was 3) |
-| Twenty runs with seeds 1 to 20 | the times within 2.5 s of each other; no traffic jam that cannot be passed; the driver touches nothing and nobody (added in D4) |
+| Each shortcut, driven by the driver when told to | gains 1 to 3 s (2.1 and 1.2 s; a faster car gains less) |
+| Twenty runs with seeds 1 to 20 | the times within 3 s of each other (2.1 s); no traffic jam that cannot be passed; the driver touches nothing and nobody |
 
 ### 5.3 If a window will not hold
 
@@ -278,7 +299,7 @@ About twenty-five in a run on normal: crossing between the banks, stepping down 
 | Back on the road | R | offered when stuck | B |
 | Pause | Esc | the corner button | Start |
 
-Keys are on or off, so the game ramps them: steering towards the key at the rates of 3.1 and back to the middle faster, throttle to full in 0.25 s, brake to full in 0.15 s. The stick and the triggers are read as they are.
+Keys are on or off. A steering key asks for all of the lock, and the car's own steering (3.5, the limiter) makes that the lock the speed and the road can use; the wheels turn at the rates of 3.1 and go back to the middle faster. Throttle to full in 0.12 s, brake in 0.08 s. The stick and the triggers are proportional. (The first build cut the keys' lock with the speed in `drive.js`; the limiter does it now, by the grip under the wheels.) The chase camera sits closer and lower than in the first build (7.2 m back, 2.5 m up; 5.4 and 1.85 in the close view), widens from 58° to 82° with the speed, swings after the car so a slide shows its side, falls back as the car gathers speed and comes up on it under the brakes.
 
 ### 7.2 How it reads
 
@@ -517,11 +538,11 @@ Each session works in a worktree of its own, on a branch of its own, from `main`
 
 ### The finish line
 
-The drive plays from the Olympic menu, as the opening of a run of the Oslo Games and alone: the opening shots, a run of about two minutes (1:55 on normal) through the nine sections with traffic, trams and people, the line, the bay, the arrival scene or "too late", and on into the first event. On a desktop window with keys and at 390 × 844 with touch, with the modelled parts and with `?models=0`, with and without the skating's files, in English and Norwegian, with no errors in the console. The check passes. A run of the Games saved before this still works. The other events and an ordinary jump play as before.
+The drive plays from the Olympic menu, as the opening of a run of the Oslo Games and alone: the opening shots, a run of about a minute and a half (1:30 on normal) through the nine sections with traffic, trams and people, the line, the bay, the arrival scene or "too late", and on into the first event. On a desktop window with keys and at 390 × 844 with touch, with the modelled parts and with `?models=0`, with and without the skating's files, in English and Norwegian, with no errors in the console. The check passes. A run of the Games saved before this still works. The other events and an ordinary jump play as before.
 
 ## 12. Decided by the user, and still open
 
-Decided by the user (2026-12-13): a driving game opens the Oslo Games; Princess Ragnhild to Bislett before the ceremony starts; about a minute and a half (changed by the user the same day to 1:55, see point 6); snow, and ice patches that are worse; Oslo as it looked in 1952; an intricate route with swinging; car physics good enough to be the fun of it; traffic on the road; people can be hit, and it costs time; the feel of an open-road racing game; cars of the time; **the start is the Royal Palace**; **the route**, drawn by the user on an aerial photograph (`vikersund-gp/drive/route.webp`, section 4.2); and the nine choices below, kept as they are ("Keep them"). Coding on Opus at medium effort, modelling on Fable at max.
+Decided by the user (2026-12-13): a driving game opens the Oslo Games; Princess Ragnhild to Bislett before the ceremony starts; about a minute and a half (the user chose 1:55 for the first plan's car and then asked for the faster car, see point 6); snow, and ice patches that are worse; Oslo as it looked in 1952; an intricate route with swinging; car physics good enough to be the fun of it; traffic on the road; people can be hit, and it costs time; the feel of an open-road racing game; cars of the time; **the start is the Royal Palace**; **the route**, drawn by the user on an aerial photograph (`vikersund-gp/drive/route.webp`, section 4.2); and the nine choices below, kept as they are ("Keep them"). Coding on Opus at medium effort, modelling on Fable at max.
 
 Chosen by the plan and kept by the user, but for the tenth, which is new:
 
@@ -530,11 +551,11 @@ Chosen by the plan and kept by the user, but for the tenth, which is new:
 3. **Too late is not the end**: try again or go on, and no medal either way.
 4. **A person hit costs 5 s** (3 on easy) and nobody is ever hurt.
 5. **Traffic is the same each attempt**, with a little chance.
-6. **The clocks**: 2:05, 1:55 and 1:47, decided by the user on 2026-12-13 ("Full length, 1:55") in place of 1:45, 1:30 and 1:24.
+6. **The clocks**: 1:45, 1:30 and 1:23, set from the run with the open-road car. Before it: 2:05, 1:55 and 1:47, decided by the user on 2026-12-13 ("Full length, 1:55") for the car of the first plan.
 7. **The hour on the town's clocks** is 13:00 until the real hour is found.
 8. **The base is `main`**, with the skating's Bislett used when it is merged.
 9. **A full ceremony inside the stadium** (the march of the nations, the flame, the oath) is not in this plan: the arrival scene ends at the door.
-10. **The town is drawn at two thirds of its length** (1,550 m), and the run is just under two minutes on normal (the user's decision of point 6). The other choices were the true length and a clock of about 2:20, or a shorter route for a 1:30 clock.
+10. **The town is drawn at two thirds of its length** (1,550 m), and the run is a minute and a half on normal. The other choices were the true length, or a shorter route.
 
 ## History
 
@@ -551,3 +572,4 @@ Chosen by the plan and kept by the user, but for the tenth, which is new:
 | 2026-12-13 | **D5, in part**: the rear wheels throw snow in two plumes that fan out in a slide, and every wheel leaves a track in the snow (four wide scrapes in a slide, none on ice); the trams ring their bells, the sledges' bells jingle, other cars hoot when shoved, the pavements cheer on Karl Johans gate and the last stretch; the Princess has lines for a car, a tram, a person and a near miss. Touch checked at 390 × 844 (throttle, steering, the Princess's first line). **Not built from D5**: the opening's three shots, the replay of the slides, the constable at every turn, the shop signs and flags, the gears' whine and the tram wires. |
 | 2026-12-13 | **D6 built**: `drive-event.js` (the errand's card, the run, the arrival, the opening's card or "the ceremony waited" with Try again and Go on, the three achievements); the drive first in Oslo's events (`olympics.js`), in Practice and on the Leaderboard (`menu.js`), the achievements in `game.json`, the script tags, the top comment of `vgp.js` and the README's table. A saved run that already has an Oslo result goes on without it; one that has not starts Oslo with it. The scripted driver's runs no longer set the best time. Changed in 8.2: the arrival is a door opening and a cheer, without the Princess stepping out or the constable (no figures for them yet). |
 | 2026-12-13 | **The clocks are the user's** ("Full length, 1:55"): easy 2:05, normal 1:55, hard 1:47, with the 1,550 m route and the 5.1 car kept. Why: the nine turns alone take about a minute on snow, so 1:30 could only be had by halving the town or giving the car more grip, and the user kept the town and the sliding car. Sections 2, 3.5, 4.2, 5.2, 11 and 12 follow. The windows of 5.2 stay relative to the normal clock (now 1:45 to 1:49 without traffic, 1:47 to 1:51 with it); the average's window (50 to 60 km/h) holds at 53 km/h. |
+| 2026-12-13 | **The open-road car** (the user, after driving D6 by hand: "It should feel more like a normal racing game", like a modern open-world game's driving, "with incredible physics engine"). `drive-physics.js`: the body now rides on four springs with dampers, bump stops and a roll bar, and each wheel's load is what its spring carries (dive, squat, lean and float are simulated and drawn); grip on packed snow 0.55 to 1.05 and on ice 0.12 to 0.32; 141 to about 300 hp; brakes that stop from 100 km/h in 37 m with a brake help that holds each wheel at its grip; 48° of lock; and the game's hand, named as such in 3.5: the limiter, opposite lock, the catch. Sections 3, 5.1 and 5.2 are rewritten for it; the parent session's earlier ruling that the 5.1 windows stay is overtaken by the user's words. What follows from it: the scripted driver (`DRV` in `drive-town.js`) takes 1:14.6 instead of 1:45.3; **the clocks are 1:45, 1:30 and 1:23** (the user's 1:55 was for the slower car and would leave half a minute spare); the traffic keeps pace (`PACE` 1.4 in `drive-traffic.js`: every vehicle and person 1.4 times as fast, so each meeting happens where it was drawn), the driver looks as far ahead as it needs to stop, never stays in the way of what is coming when no line is clear, and the saloon on the last street sets off when the car is past the tram; the keys ask for full lock and the camera sits closer and lower (`drive.js`); the body's motion is drawn from the springs (`drive-world.js`). A key-only stand-in (keys on or off, a tap of the handbrake into the tight bends) gets round in 1:14 to 1:22 on every difficulty without a reset. Not done: nobody has driven this car by hand yet. |

@@ -594,7 +594,7 @@
       if (c.u < -0.5) want = c.psi;
       if (snap || r.camYaw == null) r.camYaw = want;
       const dy = Math.atan2(Math.sin(want - r.camYaw), Math.cos(want - r.camYaw));
-      r.camYaw += dy * Math.min(1, dt * 4.5);
+      r.camYaw += dy * Math.min(1, dt * 3.6); // it swings after the car, so a slide shows the car's side
       const yaw = r.camYaw;
       const fx = Math.cos(yaw), fz = Math.sin(yaw);
       if (r.phase === 'arrive' || r.phase === 'held') {
@@ -620,13 +620,14 @@
         back = -0.6;
         up = 1.55;
         ahead = 30;
-        fov = 64 + clamp(kmh / 110, 0, 1) * 14;
+        fov = 64 + clamp(kmh / 150, 0, 1) * 18;
       } else {
         const close = v === 'close';
-        back = (close ? 6.2 : 8.4) + clamp(kmh / 110, 0, 1) * 1.4;
-        up = (close ? 2.1 : 2.9) - clamp(kmh / 110, 0, 1) * 0.35;
-        ahead = 9 + clamp(kmh / 110, 0, 1) * 8;
-        fov = 62 + clamp(kmh / 110, 0, 1) * 18;
+        // close behind and low, as an open-road racer's camera sits; the street opens up with the speed
+        back = (close ? 5.4 : 7.2) + clamp(kmh / 150, 0, 1) * 2.0;
+        up = (close ? 1.85 : 2.5) - clamp(kmh / 150, 0, 1) * 0.3;
+        ahead = 9 + clamp(kmh / 150, 0, 1) * 10;
+        fov = 58 + clamp(kmh / 150, 0, 1) * 24;
         // an upright phone: further back and higher, so the car sits above the thumbs and the street shows ahead
         if (camera.aspect < 1) {
           back += 3.5;
@@ -635,8 +636,9 @@
         }
       }
       // a jolt forward under the brakes, a shake on the rails and the cobbles
-      const jolt = clamp(-c.ax / 8, -0.4, 0.8);
-      const shake = (c.bump || 0) * clamp(spd / 20, 0, 1) * (reduced ? 0 : 0.06);
+      // (the car pulls away from the camera as it gathers speed and comes back at it under the brakes)
+      const jolt = clamp(-c.ax / 7, -0.9, 1.0);
+      const shake = reduced ? 0 : (c.bump || 0) * clamp(spd / 20, 0, 1) * 0.06 + clamp((kmh - 100) / 60, 0, 1) * 0.014;
       const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
       // the swing out to the side of the slide
       const side = v === 'bonnet' ? 0 : clamp(c.beta, -0.5, 0.5) * 1.6;
@@ -833,12 +835,12 @@
       if (r.paused) return;
       // the hands: keys ramp (7.1), the thumb and the stick are read as they are
       const kThr = held.up || tapped.up ? 1 : 0, kBrk = held.down || tapped.down ? 1 : 0;
-      r.thr += clamp(kThr - r.thr, -dt / 0.12, dt / 0.25);
-      r.brk += clamp(kBrk - r.brk, -dt / 0.1, dt / 0.15);
-      // a key is on or off: it asks for full lock at a walk and less as the speed rises (a quarter at 90 km/h), so a
-      // tap at speed is a correction and not a spin; the thumb and the stick are proportional and get all of it
-      const keyLock = Math.max(0.25, 1 - (c.speed * 3.6) / 120);
-      let steer = ((held.right ? 1 : 0) - (held.left ? 1 : 0)) * keyLock;
+      r.thr += clamp(kThr - r.thr, -dt / 0.08, dt / 0.12);
+      r.brk += clamp(kBrk - r.brk, -dt / 0.08, dt / 0.08);
+      // a key is on or off, and asks for all of the lock: the car's own steering makes that the lock for the speed
+      // and never more than the front tyres can use (drive-physics.js, the limiter), so a key at speed is a firm
+      // turn and not a spin; the thumb and the stick are proportional
+      let steer = (held.right ? 1 : 0) - (held.left ? 1 : 0);
       if (touch.on) steer = touch.steer;
       let thr = r.thr, brk = r.brk;
       if (pad.on) {

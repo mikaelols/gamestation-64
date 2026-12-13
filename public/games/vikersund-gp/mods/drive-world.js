@@ -440,8 +440,10 @@
           const c = Math.cos(s.psi), sn = Math.sin(s.psi);
           group.position.set(s.x + c * offA, h, s.z + sn * offA);
           group.rotation.set(0, -s.psi, 0);
-          tilt.rotation.set(s.roll * 1.6, 0, -s.pitch * 1.4);
-          tilt.position.y = (s.bump || 0) * 0.02 * Math.sin(s.t * 60);
+          // the body on its springs (drive-physics.js): it leans out of the turn, dives and squats, and floats on the
+          // road's swells; drawn a little larger than it is
+          tilt.rotation.set(s.roll * 1.3, 0, -s.pitch * 1.7);
+          tilt.position.y = (s.hz || 0) * 1.4 + (s.bump || 0) * 0.012 * Math.sin(s.t * 60);
           // the Princess sways with the turns and the braking; the standard flutters with the speed
           if (extras.rider) extras.rider.rotation.set(clampN((s.ay || 0) * 0.018, -0.18, 0.18), 0, clampN(-(s.ax || 0) * 0.012, -0.12, 0.12));
           if (extras.pennant) extras.pennant.rotation.y = Math.sin(s.t * (6 + s.speed * 0.4)) * Math.min(0.35, 0.05 + s.speed * 0.012);

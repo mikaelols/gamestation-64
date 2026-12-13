@@ -20,6 +20,12 @@
   const Phys = typeof module !== 'undefined' && module.exports && typeof require === 'function' ? require('./drive-physics.js') : globalThis.DrivePhysics;
   const { CAR, DT, clamp } = Phys;
   const KMH = 1 / 3.6;
+  // The street keeps pace with the car. The traffic's speeds and set-off delays were written for the car of the first
+  // plan (the scripted driver at 53 km/h on average); the open-road car is 1.4 times as fast, and so is everything it
+  // meets, so that each meeting still happens where it was drawn. One number.
+  const PACE = 1.4;
+  const BRAKE = 6.5; // m/s² the scripted driver counts on when it follows something
+  const SIDE = 3.2; // m/s: how fast it moves its line aside to pass
 
   function rng(seed) {
     let a = seed >>> 0 || 1;
@@ -58,7 +64,7 @@
     const X1 = T.crossings[0].s, X2 = T.crossings[1].s;
     const items = [];
     let id = 0;
-    const jitter = () => 0.4 + r() * 1.2; // the set-off delay after the trigger: about a second, ±0.6
+    const jitter = () => (0.4 + r() * 1.2) / PACE; // the set-off delay after the trigger: about 0.7 s, ±0.4
 
     /**
      * along: a vehicle in a lane. s0 where it starts, trig the car's progress that sets it off, v (km/h, + with the
@@ -68,12 +74,12 @@
       const K = KINDS[kind];
       const w = wAt(s0);
       const d = typeof lane === 'number' ? lane : lane === 'left' ? -w / 4 : w / 4;
-      items.push(Object.assign({ id: id++, kind, mode: 'along', s: s0, end: s0 + Math.sign(v || 1) * 280, d: extra.from != null ? extra.from : d, lane: d, v0: v * KMH, v: 0, vd: 0, len: K.len, wid: K.wid, m: K.m, person: !!K.person, trig, delay: jitter(), state: 'wait', paint: PAINTS[Math.floor(r() * PAINTS.length)] }, extra));
+      items.push(Object.assign({ id: id++, kind, mode: 'along', s: s0, end: s0 + Math.sign(v || 1) * 280, d: extra.from != null ? extra.from : d, lane: d, v0: v * KMH * PACE, v: 0, vd: 0, len: K.len, wid: K.wid, m: K.m, person: !!K.person, trig, delay: jitter(), state: 'wait', paint: PAINTS[Math.floor(r() * PAINTS.length)] }, extra));
     }
     /** across: something crossing the route at s, from d0 to d1 at v km/h */
     function across(kind, s, d0, d1, trig, v, extra = {}) {
       const K = KINDS[kind];
-      items.push(Object.assign({ id: id++, kind, mode: 'across', s, d: d0, d0, d1, v0: v * KMH, v: 0, vd: 0, len: K.len, wid: K.wid, m: K.m, person: !!K.person, trig, delay: jitter(), state: 'wait', paint: (K.person ? COATS : PAINTS)[Math.floor(r() * 8)] }, extra));
+      items.push(Object.assign({ id: id++, kind, mode: 'across', s, d: d0, d0, d1, v0: v * KMH * PACE, v: 0, vd: 0, len: K.len, wid: K.wid, m: K.m, person: !!K.person, trig, delay: jitter(), state: 'wait', paint: (K.person ? COATS : PAINTS)[Math.floor(r() * 8)] }, extra));
     }
     /** a person crossing the street at s, setting off when the car is `ahead` metres away */
     function walker(s, ahead = 62, extra = {}) {
@@ -109,7 +115,7 @@
     across('lorry', S(9) + 110, wAt(S(9) + 110) / 2 + 6, 0.2, S(9) + 25, 5, { backing: true, stopAt: wAt(S(9) + 110) / 2 + 3.4 - 0.8 }); // its tail 0.8 m in
     // a tram standing at its stop where people step down, on the right track
     items.push({ id: id++, kind: 'tram', mode: 'still', s: S(9) + 152, d: 1.6, len: 11.5, wid: 2.3, m: Infinity, trig: -1e9, delay: 0, state: 'go', v: 0, vd: 0, rails: true, paint: '#2f4f8a' });
-    along('saloon', T.finish - 5, S(9) + 130, -30, 'left');
+    along('saloon', T.finish - 5, S(9) + 166, -30, 'left'); // set off when the car is past the tram: back to the right, quickly
     items.push({ id: id++, kind: 'taxi', mode: 'still', s: T.finish + 24, d: -(wAt(T.finish + 20) / 2 - 1.1), len: 4.7, wid: 1.75, m: 1400, trig: -1e9, delay: 0, state: 'go', v: 0, vd: 0, paint: '#1d1d1d' }); // waits at Bislett
     if (diff === 'hard') {
       along('saloon', S(2) + 225, S(2) + 70, -38, 'left');
@@ -543,6 +549,7 @@
         return lineD[j];
       };
       const half = CAR.wid / 2 + 0.5;
+      const reach = Math.max(85, v * 3.2, (v * v) / (2 * BRAKE) + 25);
       // what is in the street ahead, where it will be when the car gets there
       const blocks = [];
       const oncoming = [];
@@ -550,7 +557,8 @@
         if (it.state === 'gone' || it.state === 'safe' || it.state === 'up' || it.state === 'free' || it.kind === 'parked') continue;
         if (it.state === 'wait' && it.trig - sCar > 25) continue;
         const ahead = it.s - sCar;
-        if (ahead < -14 || ahead > 85) continue;
+        // as far ahead as the car needs to stop, and further for what comes to meet it
+        if (ahead < -14 || ahead > reach + (it.mode === 'along' && it.v < 0 ? -it.v * 3 : 0)) continue;
         if (it.mode === 'along' && it.v0 < 0 && it.state !== 'wait') oncoming.push(it);
         const vRel = it.mode === 'along' ? Math.max(2, v - it.v) : v;
         const tArr = clamp(Math.max(0, ahead - 3) / vRel, 0, 6);
@@ -566,7 +574,9 @@
         }
         const sAt = it.mode === 'along' ? it.s + it.v * tArr : it.s;
         const ext = it.mode === 'across' ? it.len / 2 : it.wid / 2;
-        const lo = Math.min(dA, dB) - ext - (it.person ? 0.6 : 0), hi = Math.max(dA, dB) + ext + (it.person ? 0.6 : 0);
+        // (a person gets a wide berth, and so does a tram: it is long, and it gives nothing)
+        const berth = it.person ? 0.6 : it.kind === 'tram' ? 0.4 : 0;
+        const lo = Math.min(dA, dB) - ext - berth, hi = Math.max(dA, dB) + ext + berth;
         const w = wAt(sAt);
         if (it.person && ahead > 0 && ahead < 60 && (it.state === 'go' || it.state === 'wait') && Math.abs(it.d) < wAt(it.s) / 2 + 1.5) out.horn = true;
         // a person in the street who has heard the horn jumps for the bank when the car comes (6.3): the driver
@@ -579,21 +589,26 @@
         if (hi < -w / 2 - 0.3 || lo > w / 2 + 0.3) continue;
         // behind the car's nose already: only what is beside it matters, and that is the physics' business
         if (sAt - sCar < -2) continue;
+        // past the finish (the taxi waiting at Bislett): the run is over before it matters, and its place there must
+        // not rule out a line across the street here
+        if (sAt > T.finish + 12) continue;
         blocks.push({ it, sAt, ahead: sAt - sCar, lo: lo - half, hi: hi + half, w, along: it.mode === 'along' ? it.v : 0 });
       }
       if (sCar > X2 - 62 && sCar < X2 - 30) out.horn = true; // the constable
       if (sCar > S(9) + 40 && sCar < S(9) + 82) out.horn = true; // the brewery's lorry
       blocks.sort((a, b) => a.ahead - b.ahead);
       // the blocks that matter now: near enough that the line must answer them
-      const horizon = Math.max(28, v * 2.6);
+      const horizon = Math.max(28, v * 2.6, (v * v) / (2 * BRAKE) + 15); // and far enough to stop from this speed
       const near = blocks.filter((b) => b.ahead < horizon);
       const wHere = wAt(sCar);
       const inStreet = (dd, w) => dd > -w / 2 + CAR.wid / 2 + 0.4 && dd < w / 2 - CAR.wid / 2 - 0.4;
       const passTime = (b) => (b.ahead + (b.it.len || 4) + 10) / Math.max(2, Math.max(v, b.along + 5) - b.along);
       /** a shift of the line that is clear of everything near, and of what comes the other way while passing */
-      const clear = (sh) => {
+      const clear = (sh, sure) => {
         if (!inStreet(dAt(sCar + 2) + sh, wHere)) return false;
         for (const b of near) {
+          // `sure`: only what is in the street already, not the people who may yet step out
+          if (sure && b.it.person && b.it.state === 'wait') continue;
           const dd = dAt(b.sAt) + sh;
           if (!inStreet(dd, b.w)) return false;
           if (dd > b.lo && dd < b.hi) return false;
@@ -629,6 +644,20 @@
         // no way past: line up behind the nearest thing going our way (or keep the line), and follow it or stop short
         const b = near[0];
         target = out.shift;
+        // but never stay in the way of what is coming: the line that is clear of everything already in the street,
+        // slowing for the people who may step into it (below)
+        {
+          let best = null, bestCost = 1e9;
+          for (let sh = -6; sh <= 6.001; sh += 0.25) {
+            if (!clear(sh, true)) continue;
+            const cost = Math.abs(sh) + Math.abs(sh - out.shift) * 0.6;
+            if (cost < bestCost) {
+              bestCost = cost;
+              best = sh;
+            }
+          }
+          if (best != null) target = best;
+        }
         // beside it still: drop back behind it first
         const beside = b && b.along > 0.5 && b.it.s - sCar < CAR.len / 2 + (b.it.len || 4) / 2 + 1.5;
         if (beside) {
@@ -652,7 +681,7 @@
           // the gap as it is now (not where it will be), and the speed that closes it with a steady brake
           const gap = q.it.s - sCar - CAR.len / 2 - (q.it.mode === 'across' ? q.it.wid / 2 : (q.it.len || 1) / 2) - 3;
           const vq = Math.max(0, q.along);
-          const vf = Math.sqrt(vq * vq + 2 * 2.6 * Math.max(0, gap));
+          const vf = Math.sqrt(vq * vq + 2 * BRAKE * Math.max(0, gap));
           if (vf < out.cap) out.by = q.it.id;
           out.cap = Math.min(out.cap, vf);
         }
@@ -661,19 +690,19 @@
         const dNow = (T.locate(c.x, c.z) || { d: 0 }).d;
         for (const q of near) {
           const now = q.it.s - sCar - CAR.len / 2 - (q.it.mode === 'across' ? q.it.wid / 2 : (q.it.len || 1) / 2);
-          if (now > 25 || now < -2) continue;
+          if (now > Math.max(25, (v * v) / (2 * BRAKE) + 5) || now < -2) continue;
           const lo = q.it.d - (q.it.mode === 'across' ? q.it.len / 2 : q.it.wid / 2) - CAR.wid / 2 - 0.2;
           const hi = q.it.d + (q.it.mode === 'across' ? q.it.len / 2 : q.it.wid / 2) + CAR.wid / 2 + 0.2;
           if (dNow <= lo || dNow >= hi) continue;
           const vq = Math.max(0, q.along);
-          const vf = Math.sqrt(vq * vq + 2 * 2.6 * Math.max(0, now - 2.5));
+          const vf = Math.sqrt(vq * vq + 2 * BRAKE * Math.max(0, now - 2.5));
           if (vf < out.cap) out.by = q.it.id;
           out.cap = Math.min(out.cap, vf);
         }
       }
       // the horn in toots, not held
       out.horn = out.horn && tr.t % 1.4 < 0.5;
-      out.shift += clamp(target - out.shift, -2.6 * DT, 2.6 * DT);
+      out.shift += clamp(target - out.shift, -SIDE * DT, SIDE * DT);
       return out;
     };
 

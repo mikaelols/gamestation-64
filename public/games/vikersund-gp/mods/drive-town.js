@@ -511,10 +511,13 @@
   // speed plan from the grip under it; and hands that steer the front tyres' slip (from where they would roll, so the
   // opposite lock a slide needs comes by itself), a throttle that holds a slide in the tight turns, and the brakes.
   const DRV = {
-    margin: 2.1, // m kept from a bank by the line (the car is 1.95 wide)
-    gripUse: 0.5, // of g, round a bend at the plan's speed
-    brakeA: 4.2, // m/s² the plan brakes with on snow
+    margin: 2.6, // m kept from a bank by the line (the car is 1.95 wide)
+    vmax: 40, // m/s: the scripted driver goes no faster than this in town
+    gripUse: 0.86, // of g, round a bend at the plan's speed
+    brakeA: 7.4, // m/s² the plan brakes with on snow
+    share: 0.7, // how much of the throttle a bend at the plan's speed takes away
     look: 0.45, // s of look-ahead for the steering
+    kLook: 0.15, // s ahead that the bend is read for the turn-in: the car takes that long to set into it
     kErr: 0.6, // the hands: how hard they answer the way to the line ahead, a yaw too fast or slow, a metre off the line
     kYaw: 1.6,
     kOff: 0.05,
@@ -630,7 +633,7 @@
       let k = 0;
       for (let j = Math.max(0, i - 4); j <= Math.min(n - 1, i + 4); j++) k = Math.max(k, Math.abs(line.k[j]));
       const a = (o.gripUse || DRV.gripUse) * g * Math.max(0.3, m);
-      v[i] = Math.min(o.vmax || 40, Math.sqrt(a / Math.max(k, 1e-4)));
+      v[i] = Math.min(o.vmax || DRV.vmax, Math.sqrt(a / Math.max(k, 1e-4)));
     }
     // braking: from each point back, no faster than can be braked to the next
     for (let i = n - 2; i >= 0; i--) {
@@ -701,10 +704,10 @@
       const tx = L.x[ahead] - Math.sin(L.psi[ahead]) * sh, tz = L.z[ahead] + Math.cos(L.psi[ahead]) * sh;
       const want = Math.atan2(tz - s.z, tx - s.x);
       const err = wrap(want - chi);
-      const k = L.k[Math.min(L.n - 1, i + Math.round(v * 0.15))];
+      const k = L.k[Math.min(L.n - 1, i + Math.round((v * DRV.kLook) / STEP))];
       const rWant = v * k + err * 1.2;
       const fs = clamp(err * DRV.kErr + (rWant - s.r) * DRV.kYaw + Math.atan(CAR.L * k) * 0.5 - clamp(off, -2, 2) * DRV.kOff, -12 * RAD, 9 * RAD);
-      const steer = clamp(((v > 2 ? s.align : 0) + fs) / CAR.steerMax, -1, 1);
+      const wheel = clamp((v > 2 ? s.align : 0) + fs, -CAR.steerMax, CAR.steerMax); // the front wheels' angle, outright
       // the speed: the plan a little ahead (the car takes time to answer)
       const j = Math.min(L.n - 1, i + Math.round(v * 0.25 + 1));
       const vt = Math.min(this.plan[j], adv ? adv.cap : 1e9);
@@ -713,6 +716,9 @@
       if (dv > 0.6) throttle = 1;
       else if (dv > -0.4) throttle = clamp(0.3 + dv * 0.5, 0, 1);
       else brake = clamp(-dv * 0.35, 0, 1);
+      // the throttle shares the rear tyres with the bend: the harder the car corners, the less of it
+      const use = Math.min(1, Math.abs(s.ay) / (DRV.gripUse * 9.81));
+      throttle *= 1 - DRV.share * use * use;
       const b = Math.abs(s.beta);
       const db = (b - this.pb) / DT;
       this.pb = b;
@@ -722,18 +728,19 @@
         throttle = clamp(DRV.slideT0 + (DRV.slideB - b) * DRV.slideKb - db * DRV.slideKd, 0.15, 1);
         tc = false;
       } else if (b > 25 * RAD) throttle *= 0.4; // a slide that grows past 25° wants less throttle
-      return { steer, throttle, brake, hands: true, tc, abs: true, horn: !!(adv && adv.horn), off };
+      return { wheel, throttle, brake, hands: true, tc, abs: true, horn: !!(adv && adv.horn), off };
     }
   }
 
   // ---------- one run: the car, the town and the clock ----------
   const DIFF = {
-    // choice A: the route as drawn, the clocks from the run (the driver about 8 s under normal); one number each
-    // the user's clocks (2026-12-13, "Full length, 1:55"): the driver is 9.7 s under normal without traffic
-    // (1:45) and 4.6-7.0 s under it with traffic (1:48-1:50)
-    easy: { clock: 125, help: 0.6, tc: true, abs: true, penalty: 3 },
-    normal: { clock: 115, help: 0.3, tc: true, abs: false, penalty: 5 },
-    hard: { clock: 107, help: 0, tc: false, abs: false, penalty: 5 },
+    // the clocks are set from the run, one number each: with the open-road car (2026-12-13) the scripted driver takes
+    // 1:15 without traffic and 1:21 to 1:23 with it. Normal is 1:30, the "about a minute and a half" first asked for;
+    // hard is about the driver's own time in traffic. (With the car of the first plan they were 2:05, 1:55 and 1:47.)
+    // help: the game's hand on a slide; tc: how far past the grip's peak the rear wheels may spin (drive-physics.js)
+    easy: { clock: 105, help: 1, tc: 1, abs: true, penalty: 3 },
+    normal: { clock: 90, help: 0.75, tc: 2.5, abs: true, penalty: 5 },
+    hard: { clock: 83, help: 0.45, tc: 4, abs: true, penalty: 5 },
   };
 
   class Run {

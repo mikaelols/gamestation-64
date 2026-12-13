@@ -47,137 +47,151 @@ function circleSteer(s, cx, cz, R, dir) {
 }
 
 if (only !== 'route') {
-  console.log('The car alone, on a flat plain (5.1)\n');
+  console.log('The car alone, on a flat plain (5.1): the open-road car\n');
+  // what each difficulty gives the hands (drive-town.js, DIFF); the figures below are for normal unless they say so
+  const NORMAL = { help: 0.75, tc: 2.5, abs: true }, HARD = { help: 0.45, tc: 4, abs: true };
 
-  // 1. 0 to 80 km/h, the throttle held where the wheels just bite (the traction help keeps them there)
+  // 1. 0 to 100 km/h, and the squat
   function accel(tc) {
     const s = Phys.create({});
-    let t = 0;
-    while (s.u < 80 / 3.6 && t < 40) {
-      Phys.step(s, { throttle: 1, tc }, plain());
+    let t = 0, squat = 0;
+    while (s.u < 100 / 3.6 && t < 40) {
+      Phys.step(s, { throttle: 1, tc, hands: false }, plain());
       t += DT;
+      squat = Math.min(squat, s.pitch);
     }
-    return { t, s };
+    return { t, squat };
   }
-  const bite = accel(true), flat = accel(false);
-  report('0 to 80 km/h, throttle where the wheels bite', bite.t >= 9 && bite.t <= 11, `${bite.t.toFixed(2)} s (9 to 11)`);
-  const lost = flat.t - bite.t;
-  report('0 to 80 km/h, throttle flat from a standstill', lost >= 1.5 && lost <= 3, `${flat.t.toFixed(2)} s, ${lost.toFixed(2)} s slower (1.5 to 3)`);
+  const bite = accel(1), loose = accel(4);
+  report('0 to 100 km/h, the wheels held at their bite', bite.t >= 6 && bite.t <= 8, `${bite.t.toFixed(2)} s (6 to 8)`);
+  report('0 to 100 km/h, the throttle flat with hard\'s help', loose.t - bite.t >= 0 && loose.t - bite.t <= 2.5, `${loose.t.toFixed(2)} s, ${(loose.t - bite.t).toFixed(2)} s slower (0 to 2.5)`);
+  report('the tail squats under power', -bite.squat >= 0.7 * RAD && -bite.squat <= 2.5 * RAD, `${deg(-bite.squat)}° (0.7 to 2.5)`);
 
-  // 2. 80 km/h to a stop: at the limit (the brake help pumps on the edge of locking), locked, and on ice
+  // 2. 100 km/h to a stop: at the limit (the brake help holds each wheel at its grip), locked, and on ice
   function stop(surf, inp, steer = 0) {
-    const s = Phys.create({ speed: 80 / 3.6 });
-    const x0 = s.x;
-    let t = 0, turned = 0, psi0 = 0;
+    const s = Phys.create({ speed: 100 / 3.6 });
+    let t = 0, turned = 0, psi0 = 0, dive = 0;
     while (s.speed > 0.05 && t < 60) {
       // the wheel turned half a second into the stop; how far the car has turned a second later
       Phys.step(s, Object.assign({ brake: 1, steer: t > 0.5 ? steer : 0, hands: true }, inp), plain(surf));
       t += DT;
+      dive = Math.max(dive, s.pitch);
       if (Math.abs(t - 0.5) < DT / 2) psi0 = s.psi;
       if (Math.abs(t - 1.5) < DT / 2) turned = Math.abs(wrap(s.psi - psi0));
     }
-    return { d: Math.hypot(s.x - x0, s.z), turned, t };
+    return { d: Math.hypot(s.x, s.z), turned, t, dive };
   }
   const limit = stop(SURF.packed, { abs: true });
-  report('80 to 0 on packed snow, at the limit', limit.d >= 45 && limit.d <= 55, `${limit.d.toFixed(1)} m (45 to 55)`);
+  report('100 to 0 on packed snow, at the limit', limit.d >= 34 && limit.d <= 42, `${limit.d.toFixed(1)} m (34 to 42)`);
+  report('the nose dives under the brakes', limit.dive >= 1 * RAD && limit.dive <= 3 * RAD, `${deg(limit.dive)}° (1 to 3)`);
   const locked = stop(SURF.packed, {});
   const more = locked.d / limit.d - 1;
   // steering on locked wheels: the car keeps its heading; with the brake help it turns
   const lockSteer = stop(SURF.packed, {}, 1), absSteer = stop(SURF.packed, { abs: true }, 1);
-  report('80 to 0, wheels locked', more >= 0.1 && more <= 0.2 && lockSteer.turned < 3 * RAD && absSteer.turned > 10 * RAD, `${locked.d.toFixed(1)} m, ${(more * 100).toFixed(1)} % longer (10 to 20); full lock turns it ${deg(lockSteer.turned)}° in a second locked, ${deg(absSteer.turned)}° at the limit`);
+  report('100 to 0, wheels locked', more >= 0.12 && more <= 0.3 && lockSteer.turned < 4 * RAD && absSteer.turned > 10 * RAD, `${locked.d.toFixed(1)} m, ${(more * 100).toFixed(1)} % longer (12 to 30); full lock turns it ${deg(lockSteer.turned)}° in a second locked, ${deg(absSteer.turned)}° at the limit`);
   const ice = stop(SURF.ice, { abs: true });
-  report('80 to 0 on ice', ice.d >= 150 && ice.d <= 210, `${ice.d.toFixed(1)} m (150 to 210)`);
+  report('100 to 0 on ice', ice.d >= 110 && ice.d <= 150, `${ice.d.toFixed(1)} m (110 to 150)`);
 
-  // 3. The fastest steady circle of 30 m radius: held for 6 s within a metre of the circle
-  function circle(v, R = 30, opts = {}) {
+  // 3. The fastest steady circle of 30 m radius: held for 6 s within a metre of the circle; and the lean
+  function circle(v, R = 30) {
     // onto the circle at 30 km/h and up to the speed in steps, as a driver feels for the limit
     const s = Phys.create({ speed: 30 / 3.6 });
     const cx = 0, cz = R; // turning right from the origin, heading +x
-    let worst = 0, t = 0, ok = true, sumV = 0, n = 0, thr = 0.3, maxBeta = 0;
-    for (let i = 0; i < 120 * 16; i++) {
-      const steer = circleSteer(s, cx, cz, R, 1);
-      const vt = Math.min(v, 30 / 3.6 + Math.max(0, t - 2) * 0.6);
+    let worst = 0, t = 0, sumV = 0, n = 0, thr = 0.3, maxBeta = 0, roll = 0;
+    for (let i = 0; i < 120 * 22; i++) {
+      const wheel = circleSteer(s, cx, cz, R, 1) * CAR.steerMax;
+      const vt = Math.min(v, 30 / 3.6 + Math.max(0, t - 2) * 0.8);
       thr = Phys.clamp(thr + (vt - s.speed) * 0.08, 0, 1);
-      Phys.step(s, { steer, throttle: thr, hands: true, tc: true }, plain());
+      Phys.step(s, { wheel, throttle: thr, hands: true, tc: 1 }, plain());
       t += DT;
-      if (t > 10) {
+      if (t > 16) {
         const e = Math.abs(Math.hypot(s.x - cx, s.z - cz) - R);
         worst = Math.max(worst, e);
         sumV += s.speed;
+        roll += s.roll;
         n++;
         maxBeta = Math.max(maxBeta, Math.abs(s.beta));
       }
     }
-    ok = worst < 1.0 && Math.abs(sumV / n - v) < 0.6;
-    return { ok, worst, v: sumV / n, beta: maxBeta };
+    return { ok: worst < 1.0 && Math.abs(sumV / n - v) < 0.6, worst, v: sumV / n, beta: maxBeta, roll: roll / n };
   }
-  let lo = 5, hi = 25;
-  for (let i = 0; i < 18; i++) {
+  let lo = 8, hi = 25;
+  for (let i = 0; i < 16; i++) {
     const mid = (lo + hi) / 2;
     if (circle(mid).ok) lo = mid;
     else hi = mid;
   }
   const vCircle = lo;
   const cRes = circle(vCircle);
-  report('the fastest steady circle, 30 m, packed snow', vCircle * 3.6 >= 42 && vCircle * 3.6 <= 48, `${kmh(vCircle)} km/h (42 to 48), the body ${deg(cRes.beta)}° across its path`);
+  const gCircle = (vCircle * vCircle) / 30 / 9.81;
+  report('the fastest steady circle, 30 m, packed snow', vCircle * 3.6 >= 55 && vCircle * 3.6 <= 64, `${kmh(vCircle)} km/h, ${gCircle.toFixed(2)} g (55 to 64 km/h), the body ${deg(cRes.beta)}° across its path`);
+  // a right-hand circle: the body leans to the left, the outside (roll is + with the right side down)
+  report('the body leans out of the turn', -cRes.roll >= 3 * RAD && -cRes.roll <= 6.5 * RAD, `${deg(-cRes.roll)}° to the outside (3 to 6.5)`);
 
-  // 4. The handbrake at 50 km/h with half lock: the car turns 90°
+  // 4. The keys: full lock held at speed is a firm turn, not a spin (the limiter)
   {
-    const s = Phys.create({ speed: 50 / 3.6 });
-    let t = 0;
-    while (Math.abs(s.psi) < Math.PI / 2 && t < 5) {
-      Phys.step(s, { steer: 0.5, handbrake: true, hands: true }, plain());
-      t += DT;
-    }
-    report('handbrake at 50 km/h, half lock: 90°', t >= 1.0 && t <= 1.4, `${t.toFixed(2)} s (1.0 to 1.4), ${kmh(s.speed)} km/h left`);
-  }
-
-  // 5. A held slide of 30° on a 30 m circle: opposite lock and the throttle. The car is set into the slide (as the
-  //    hands-off case is) and then held: the steering keeps the yaw to the circle's, the throttle the slide's angle.
-  {
-    const R = 30, cx = 0, cz = R, target = 30 * RAD;
-    const v0 = vCircle * 0.93, b0 = 30 * RAD;
-    const s = Phys.create({ speed: v0 });
-    s.u = v0 * Math.cos(b0);
-    s.v = -v0 * Math.sin(b0); // the tail out to the left of a right-hand circle
-    s.r = v0 / R;
-    s.psi = b0;
-    s.delta = s.align = Math.atan2(s.v + s.r * CAR.a, s.u) + 3 * RAD;
-    s.w[2] = s.w[3] = (s.u * 1.25) / CAR.r;
-    let t = 0, pb = b0, spun = false, sumV = 0, n = 0, worstE = 0, minB = 99, maxB = 0, thrMin = 1, thrMax = 0;
-    for (let i = 0; i < 120 * 9; i++) {
-      const dx = s.x - cx, dz = s.z - cz;
-      const e = Math.hypot(dx, dz) - R;
-      const chi = s.psi + Math.atan2(s.v, s.u);
-      const err = wrap(Math.atan2(dz, dx) + Math.PI / 2 + Math.atan(e / 8) - chi);
-      const rWant = s.speed / R + err * 0.8;
-      const fs = Phys.clamp(err * 0.5 + (rWant - s.r) * 2 + Math.atan(CAR.L / R) * 0.3, -14 * RAD, 9 * RAD);
-      const steer = Phys.clamp((s.align + fs) / CAR.steerMax, -1, 1);
-      const b = Math.abs(s.beta);
-      const db = (b - pb) / DT;
-      pb = b;
-      const throttle = Phys.clamp(0.5 + (target - b) * 3 - db * 1.5, 0, 1);
-      Phys.step(s, { steer, throttle, hands: true }, plain());
-      t += DT;
-      if (b > 80 * RAD || s.u < 0) spun = true;
-      if (t > 3 && t < 8) {
-        sumV += s.speed;
-        n++;
-        minB = Math.min(minB, b);
-        maxB = Math.max(maxB, b);
-        worstE = Math.max(worstE, Math.abs(e));
-        thrMin = Math.min(thrMin, throttle);
-        thrMax = Math.max(thrMax, throttle);
+    let worst = 0, least = 9;
+    for (const v of [40, 70, 100, 130]) {
+      const s = Phys.create({ speed: v / 3.6 });
+      let ay = 0, n = 0;
+      for (let i = 0; i < 120 * 4; i++) {
+        Phys.step(s, Object.assign({ steer: -1, throttle: 0.5, hands: true }, NORMAL), plain());
+        worst = Math.max(worst, Math.abs(s.beta));
+        if (i > 240) {
+          ay += Math.abs(s.ay);
+          n++;
+        }
       }
+      least = Math.min(least, ay / n / 9.81);
     }
-    const v = sumV / n, slower = 1 - v / vCircle;
-    const holds = !spun && minB > 22 * RAD && maxB < 38 * RAD && worstE < 3;
-    report('a held slide of 30° on a 30 m circle, 5 s', holds && slower >= 0.04 && slower <= 0.09, `${deg(minB)}° to ${deg(maxB)}° for 5 s, within ${worstE.toFixed(1)} m of the circle, throttle ${(thrMin * 100).toFixed(0)} to ${(thrMax * 100).toFixed(0)} %, ${kmh(v)} km/h, ${(slower * 100).toFixed(1)} % slower (4 to 9)`);
+    report('a key held at 40 to 130 km/h: a firm turn, no spin', worst < 30 * RAD && least > 0.7, `at least ${least.toFixed(2)} g (over 0.7), the slide never past ${deg(worst)}° (30)`);
   }
 
-  // 6. Hands off in a slide of 20° at 60 km/h: the slide falls under 5° within 2.5 s, swinging no more than 8° past
+  // 5. The handbrake turn: full lock, the handbrake held, then let go with the throttle down
+  function handbrake(v0, pull, help) {
+    const s = Phys.create({ speed: v0 / 3.6 });
+    let t = 0, maxB = 0, back = false;
+    for (let i = 0; i < 120 * 5; i++) {
+      const hb = t > 0.3 && t < 0.3 + pull;
+      const st = t > 0.2 && t < 0.6 + pull;
+      Phys.step(s, { steer: st ? 1 : 0, hands: st, handbrake: hb, throttle: hb ? 0 : 0.9, help, tc: 2.5, abs: true }, plain());
+      t += DT;
+      maxB = Math.max(maxB, Math.abs(s.beta));
+      if (s.u < 0) back = true;
+    }
+    return { maxB, back, v: s.speed, beta: Math.abs(s.beta), psi: s.psi };
+  }
   {
-    const v = 60 / 3.6, b = 20 * RAD;
+    const tap = handbrake(70, 0.3, 0.75), hold = handbrake(70, 1.0, 0.75);
+    report('a tap of the handbrake at 70 km/h', !tap.back && tap.maxB >= 18 * RAD && tap.maxB <= 40 * RAD && tap.beta < 5 * RAD, `the tail out to ${deg(tap.maxB)}° (18 to 40), caught, ${kmh(tap.v)} km/h five seconds on`);
+    report('the handbrake held a second at 70 km/h', !hold.back && hold.maxB >= 45 * RAD && hold.maxB <= 75 * RAD && hold.beta < 5 * RAD && hold.v > 40 / 3.6, `the tail out to ${deg(hold.maxB)}° (45 to 75), caught, never backwards, ${kmh(hold.v)} km/h five seconds on`);
+    let spun = 0;
+    for (const v of [50, 70, 100]) for (const pull of [0.3, 0.6, 1.0]) for (const help of [1, 0.75]) if (handbrake(v, pull, help).back) spun++;
+    report('no handbrake turn spins the car on easy or normal', spun === 0, `${spun} of 18 (50, 70, 100 km/h; 0.3, 0.6, 1 s)`);
+    const h = handbrake(100, 0.3, 0.45);
+    report('on hard a tap at 100 km/h is still caught', !h.back && h.beta < 5 * RAD, `the tail out to ${deg(h.maxB)}°`);
+  }
+
+  // 6. Full throttle and full lock from 55 km/h, in second gear: a power slide that holds
+  function power(o) {
+    const s = Phys.create({ speed: 55 / 3.6 });
+    let maxB = 0, back = false;
+    for (let i = 0; i < 120 * 6; i++) {
+      Phys.step(s, Object.assign({ steer: 1, hands: true, throttle: 1 }, o), plain());
+      maxB = Math.max(maxB, Math.abs(s.beta));
+      if (s.u < 0) back = true;
+    }
+    return { maxB, back, v: s.speed };
+  }
+  {
+    const n = power(NORMAL), h = power(HARD);
+    report('full throttle on full lock, normal', !n.back && n.maxB < 25 * RAD, `the slide to ${deg(n.maxB)}° (under 25), ${kmh(n.v)} km/h`);
+    report('full throttle on full lock, hard', !h.back && h.maxB >= 8 * RAD && h.maxB < 60 * RAD, `the slide to ${deg(h.maxB)}° (8 to 60), no spin, ${kmh(h.v)} km/h`);
+  }
+
+  // 7. Hands off in a slide of 25° at 80 km/h: the slide falls under 5° within 1.5 s, swinging no more than 8° past
+  {
+    const v = 80 / 3.6, b = 25 * RAD;
     const s = Phys.create({ speed: v });
     s.u = v * Math.cos(b);
     s.v = -v * Math.sin(b); // sliding left: the tail out to the right
@@ -185,60 +199,60 @@ if (only !== 'route') {
     s.delta = -10 * RAD;
     let t = 0, under = null, past = 0;
     for (let i = 0; i < 120 * 4; i++) {
-      Phys.step(s, { hands: false, throttle: 0.25 }, plain());
+      Phys.step(s, Object.assign({ hands: false, throttle: 0.25 }, NORMAL), plain());
       t += DT;
       if (under == null && Math.abs(s.beta) < 5 * RAD) under = t;
       if (s.beta > 0) past = Math.max(past, s.beta);
     }
-    report('hands off in a 20° slide at 60 km/h', under != null && under <= 2.5 && past < 8 * RAD, `under 5° after ${under == null ? '—' : under.toFixed(2)} s (2.5), ${deg(past)}° the other way (8)`);
+    report('hands off in a 25° slide at 80 km/h', under != null && under <= 1.5 && past < 8 * RAD, `under 5° after ${under == null ? '—' : under.toFixed(2)} s (1.5), ${deg(past)}° the other way (8)`);
   }
 
-  // 7. A lane change over an ice patch of 10 m at 80 km/h: off the ice 6° to 15° out of line; caught with opposite
-  //    lock, in the bank (3.5 m to the side) without
+  // 8. A lane change over an ice patch of 10 m at 100 km/h, on the keys: left, then right, then let go
   {
-    const iceAt = (x) => x > 40 && x < 50;
-    const world = { surface: (x) => (iceAt(x) ? SURF.ice : SURF.packed) };
-    function lane(catchIt) {
-      const s = Phys.create({ speed: 80 / 3.6 });
-      let t = 0, off = null, maxSide = 0;
-      for (let i = 0; i < 120 * 6; i++) {
-        let steer = 0, hands = true;
-        // the lane change: the wheel to the left as the car comes onto the ice, back as it leaves it
-        if (s.x > 32 && s.x < 44) steer = -0.32;
-        else if (s.x >= 44 && s.x < 52) steer = 0.1;
-        else if (s.x >= 52 && catchIt) {
-          // opposite lock: the front wheels where they would roll, and the car brought back to the road's line
-          const chi = s.psi + Math.atan2(s.v, s.u);
-          const want = -Math.atan((s.z + 3.5) / 25);
-          steer = Phys.clamp((s.align + Phys.clamp(wrap(want - chi) * 1.5, -8 * RAD, 8 * RAD)) / CAR.steerMax, -1, 1);
-        }
-        Phys.step(s, { steer, hands, throttle: 0.35 }, world);
-        t += DT;
-        if (off == null && s.x > 50) off = Math.abs(s.psi);
-        if (s.x > 50) maxSide = Math.max(maxSide, Math.abs(s.z + 3.5));
-      }
-      return { off, maxSide };
+    const world = { surface: (x) => (x > 40 && x < 50 ? SURF.ice : SURF.packed) };
+    const s = Phys.create({ speed: 100 / 3.6 });
+    let maxB = 0, side = 0, back = false;
+    for (let i = 0; i < 120 * 5; i++) {
+      const steer = s.x > 30 && s.x < 46 ? -1 : s.x >= 46 && s.x < 62 ? 1 : 0;
+      Phys.step(s, Object.assign({ steer, hands: steer !== 0, throttle: 0.4 }, NORMAL), world);
+      maxB = Math.max(maxB, Math.abs(s.beta));
+      if (s.u < 0) back = true;
+      if (s.x > 62) side = Math.max(side, Math.abs(s.z - (-2.5)));
     }
-    const caught = lane(true), loose = lane(false);
-    report('a lane change over 10 m of ice at 80 km/h', caught.off >= 6 * RAD && caught.off <= 15 * RAD && caught.maxSide < 3.5 && loose.maxSide > 3.5, `off the ice ${deg(caught.off)}° out of line (6 to 15); caught: ${caught.maxSide.toFixed(1)} m from the new lane; without: ${loose.maxSide.toFixed(1)} m (in the bank past 3.5)`);
+    report('a lane change over 10 m of ice at 100 km/h, on the keys', !back && maxB < 30 * RAD, `the slide to ${deg(maxB)}° (under 30), no spin, ${Math.abs(s.z).toFixed(1)} m to the side at the end`);
   }
 
-  // 8. Top speed on packed snow
+  // 9. Top speed on packed snow
   {
-    const s = Phys.create({ speed: 25 });
-    for (let i = 0; i < 120 * 90; i++) Phys.step(s, { throttle: 1, tc: true }, plain());
-    report('top speed on packed snow', s.speed * 3.6 >= 105 && s.speed * 3.6 <= 115, `${kmh(s.speed)} km/h (105 to 115), ${s.rpm.toFixed(0)} rpm in ${s.gear}`);
-    const b = Phys.create({ speed: 25 });
-    for (let i = 0; i < 120 * 90; i++) Phys.step(b, { throttle: 1, tc: true }, plain(SURF.bare));
-    console.log(`      (on a bare road ${kmh(b.speed)} km/h)`);
+    const s = Phys.create({ speed: 30 });
+    for (let i = 0; i < 120 * 80; i++) Phys.step(s, { throttle: 1, tc: 1 }, plain());
+    report('top speed on packed snow', s.speed * 3.6 >= 158 && s.speed * 3.6 <= 176, `${kmh(s.speed)} km/h (158 to 176), ${s.rpm.toFixed(0)} rpm in ${s.gear}`);
+  }
+
+  // 10. The springs: the body floats on the road's swells at speed and no wheel leaves packed snow
+  {
+    const s = Phys.create({ speed: 100 / 3.6 });
+    let hz = 0, minF = 1e9, air = 0;
+    for (let i = 0; i < 120 * 8; i++) {
+      Phys.step(s, { throttle: 0.4, hands: false }, plain());
+      hz = Math.max(hz, Math.abs(s.hz));
+      for (const f of s.fz) minF = Math.min(minF, f);
+      air = Math.max(air, s.air);
+    }
+    report('at 100 km/h on packed snow the body floats', hz >= 0.008 && hz <= 0.05 && air === 0 && minF > 1500, `up and down ${(hz * 100).toFixed(1)} cm (0.8 to 5), the lightest wheel ${minF.toFixed(0)} N (over 1,500), none off the road`);
+    // standing: each spring carries its share, and the car sits still
+    const p = Phys.create({});
+    for (let i = 0; i < 120 * 3; i++) Phys.step(p, { handbrake: true }, { surface: () => Object.assign({}, SURF.packed, { rough: 0 }) });
+    const sum = p.fz.reduce((a, b) => a + b, 0);
+    report('standing, the springs carry the car', Math.abs(sum - CAR.m * 9.81) < 20 && Math.abs(p.hz) < 0.002 && Math.abs(p.pitch) < 0.002, `${sum.toFixed(0)} N of ${(CAR.m * 9.81).toFixed(0)}, front ${(100 * (p.fz[0] + p.fz[1]) / sum).toFixed(1)} %`);
   }
   console.log('');
 }
 
 if (only !== 'car' && Town) {
   // ---------- 5.2 the route, driven by the scripted driver without traffic ----------
-  // Under choice A (the route as the user drew it, the clocks set from the run) the time windows are relative to the
-  // normal clock: the driver beats it by 6 to 10 s, as the plan's 1:20–1:24 beat its 1:30. See DRIVE.md's History.
+  // The clocks are set from the run, so the time windows are relative to the normal clock. The figures are those of
+  // the open-road car (DRIVE.md's History, 2026-12-13): the first plan's car took 1:45 here, this one 1:15.
   console.log('5.2 the route, the scripted driver on normal, no traffic');
   const T = Town.town();
   const drive = (shortcut) => {
@@ -251,19 +265,18 @@ if (only !== 'car' && Town) {
   const mmss = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
   report('length along the route', T.finish >= 1450 && T.finish <= 1650, `${T.finish.toFixed(0)} m (1,450 to 1,650)`);
   report('the driver finishes', main.state !== 'run', `in ${mmss(main.t)}`);
-  report('the driver beats the normal clock by 6 to 10 s', clock - main.t >= 6 && clock - main.t <= 10, `${(clock - main.t).toFixed(1)} s under ${mmss(clock)}`);
-  report('top speed on Karl Johans gate', (main.secTop[2] || 0) * 3.6 >= 95 && (main.secTop[2] || 0) * 3.6 <= 110, `${kmh(main.secTop[2] || 0)} km/h (95 to 110)`);
-  report('the slowest turn: the hairpin into Parkveien', main.minTurnV[8] * 3.6 >= 25 && main.minTurnV[8] * 3.6 <= 35, `${kmh(main.minTurnV[8])} km/h (25 to 35)`);
-  // moved under A: the route's uphill straights are shorter than the 1952 ones and the car is the 5.1 car
-  report('top speed on Welhavens gate', (main.secTop[7] || 0) * 3.6 >= 70 && (main.secTop[7] || 0) * 3.6 <= 90, `${kmh(main.secTop[7] || 0)} km/h (70 to 90, moved from 80 to 95)`);
+  report('the driver beats the normal clock by 12 to 18 s', clock - main.t >= 12 && clock - main.t <= 18, `${(clock - main.t).toFixed(1)} s under ${mmss(clock)}`);
+  report('top speed on Karl Johans gate', (main.secTop[2] || 0) * 3.6 >= 125 && (main.secTop[2] || 0) * 3.6 <= 145, `${kmh(main.secTop[2] || 0)} km/h (125 to 145)`);
+  report('the slowest turn: the hairpin into Parkveien', main.minTurnV[8] * 3.6 >= 28 && main.minTurnV[8] * 3.6 <= 40, `${kmh(main.minTurnV[8])} km/h (28 to 40)`);
+  report('top speed on Welhavens gate', (main.secTop[7] || 0) * 3.6 >= 95 && (main.secTop[7] || 0) * 3.6 <= 115, `${kmh(main.secTop[7] || 0)} km/h (95 to 115)`);
   const avg = (T.finish / main.t) * 3.6;
-  report('the average', avg >= 50 && avg <= 60, `${avg.toFixed(1)} km/h (50 to 60, moved from 62 to 70)`);
-  report('time sliding past 10°', main.slideT >= 5 && main.slideT <= 25, `${main.slideT.toFixed(1)} s (5 to 25 for the driver, moved from 12; a player slides more)`);
+  report('the average', avg >= 70 && avg <= 80, `${avg.toFixed(1)} km/h (70 to 80)`);
+  report('time sliding past 10°', main.slideT <= 5, `${main.slideT.toFixed(1)} s (under 5: the scripted driver keeps the car tidy; the slides are the player's)`);
   report('the driver touches nothing', main.hits === 0, `${main.hits} touches`);
   for (const sc of ['ring', 'yard']) {
     const r = drive(sc);
     const gain = main.t - r.t;
-    report(`the shortcut "${sc}" gains 1.5 to 3.5 s`, r.hits === 0 && gain >= 1.5 && gain <= 3.5, `${gain.toFixed(2)} s, ${r.hits} touches`);
+    report(`the shortcut "${sc}" gains 1 to 3 s`, r.hits === 0 && gain >= 1 && gain <= 3, `${gain.toFixed(2)} s, ${r.hits} touches`);
   }
   console.log('');
 
@@ -282,8 +295,8 @@ if (only !== 'car' && Town) {
     }
     const lo = Math.min(...times), hi = Math.max(...times);
     report('every seed finishes (no jam that cannot be passed)', stuck === 0, `${20 - stuck} of 20`);
-    report('the driver beats the normal clock by 4 to 8 s, every seed', clock - hi >= 4 && clock - lo <= 8, `${(clock - hi).toFixed(1)} to ${(clock - lo).toFixed(1)} s under (${mmss(lo)} to ${mmss(hi)})`);
-    report('the times within 2.5 s of each other', hi - lo <= 2.5, `${(hi - lo).toFixed(2)} s`);
+    report('the driver beats the normal clock by 5 to 10 s, every seed', clock - hi >= 5 && clock - lo <= 10, `${(clock - hi).toFixed(1)} to ${(clock - lo).toFixed(1)} s under (${mmss(lo)} to ${mmss(hi)})`);
+    report('the times within 3 s of each other', hi - lo <= 3, `${(hi - lo).toFixed(2)} s`);
     report('the driver touches nothing and nobody', touches === 0 && people === 0, `${touches} touches, ${people} people`);
     console.log('');
   }

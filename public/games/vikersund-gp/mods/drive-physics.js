@@ -1,11 +1,17 @@
 // Vikersund GP mods: the court's limousine on snow and ice. See vikersund-gp/DRIVE.md, section 3.
 //
-// A rigid body in the road's plane with four wheels. Each wheel has its own load (moved about by acceleration, braking
-// and cornering), its own patch of road under it and its own spin; each tyre has one force curve for slip angle and
-// slip ratio together (a friction circle), so driving or braking force uses up cornering force. The rear axle is
-// driven through an open differential by a straight-eight with a heavy flywheel and three gears, shifted by the game.
-// Nothing is scripted: the slides, the wheelspin, the locked fronts and the half-catching wheel come out of these few
-// forces.
+// A rigid body with four wheels: it moves in the road's plane (along, across, yaw) and rides on its springs (heave,
+// pitch, roll). Each wheel has its own spring, damper and bump stop, its own patch of road under it (with the road's
+// bumps), its own load (what its spring carries: the dive, the squat and the lean move it) and its own spin; each
+// tyre has one force curve for slip angle and slip ratio together (a friction circle), so driving or braking force
+// uses up cornering force. The rear axle is driven through a limited-slip differential by a straight-eight and three
+// gears, shifted by the game. Nothing is scripted: the slides, the wheelspin, the handbrake turn, the dive on the
+// brakes and the car going light over a bump come out of these forces.
+//
+// It is tuned as an open-road racer, not as a 1939 saloon (the user, 2026-12-13: "more like a normal racing game"):
+// far more grip, power and brake than the car of the first plan, quick steering, and three helps that are the game's
+// hand on the car and are named as such: the steering never turns the front wheels past their grip (the limiter),
+// opposite lock is added in a slide, and a slide past about 15° is caught by a yaw moment (the catch).
 //
 // Pure numbers: no DOM, no three.js, no vgp, no Math.random, a fixed step. 1 unit is 1 metre; the road's plane is x, z
 // with +y up; a car at heading psi faces (cos psi, sin psi) and its right is (−sin psi, cos psi), so psi grows as the
@@ -14,9 +20,11 @@
 //   const s = DrivePhysics.create({ x, z, psi, speed });
 //   DrivePhysics.step(s, { steer, throttle, brake, handbrake, hands, help, tc, abs }, world);   // one step of DT
 //
-// steer −1 (left) to 1 (right) is where the hands want the wheel; `hands: false` means nobody holds it (the keys are
-// let go), and the tyres' pull turns it towards the slide. `help` 0..1 is the opposite lock the game adds in a slide
-// (3.5), `tc` eases the throttle in wheelspin and `abs` pumps the brakes when a wheel locks. `world` is optional:
+// steer −1 (left) to 1 (right) is where the hands want the wheel, as a share of the lock for the speed; `wheel` (rad)
+// asks for an angle of the front wheels outright (the scripted driver); `hands: false` means nobody holds it (the
+// keys are let go), and the tyres' pull turns it towards the slide. `help` 0..1 is the game's hand: the opposite lock
+// it adds in a slide and the strength of the catch (3.5); `tc` eases the throttle in wheelspin (true, or how far past
+// the grip's peak the wheels may spin: 1.5 leaves a power slide) and `abs` pumps the brakes when a wheel locks. `world` is optional:
 // { surface(x, z) -> a SURF entry, slope(x, z, out) -> writes ∂h/∂x, ∂h/∂z, probe(x, z) -> { d, nx, nz, hard } or null }.
 (function () {
   'use strict';
@@ -31,79 +39,117 @@
     return t * t * (3 - 2 * t);
   };
 
-  // The car (3.1): after the 1939 Buick Roadmaster, the court's A-1, with three aboard.
+  // The car (3.1): the court's A-1 in looks, an open-road racer underneath, with three aboard.
   const CAR = {
     m: 2000,
     L: 3.35, // wheelbase
     track: 1.5,
     front: 0.53, // share of the weight on the front axle
-    hcg: 0.62,
-    Iz: 4200,
+    hcg: 0.58,
+    Iz: 3400, // yaw
+    Ix: 620, // roll, the sprung body
+    Iy: 2900, // pitch
     len: 5.45,
     wid: 1.95,
     r: 0.37, // wheel radius
     Iw: 1.6, // one wheel and its tyre
-    Ie: 0.32, // the engine and its heavy flywheel
-    gears: [2.39, 1.53, 1.0],
-    rev: 2.39,
-    final: 4.1,
-    idle: 600,
-    redline: 3900,
-    up: 3750, // the game shifts up when the road's speed would turn the engine this fast (rpm)
-    down: 1350, // and down here
-    shiftT: 0.2,
-    brakeT: 6200, // Nm on the four drums together at full pedal
-    brakeFront: 0.66,
-    handT: 4400, // Nm on the rear pair from the handbrake
-    diffBias: 0.35, // the differential's friction, as a share of the drive (a torque bias of about 2)
-    diffPre: 40, // Nm, and a little always
-    steerMax: 34 * RAD,
-    steerSlow: 110 * RAD, // the wheels turn at this rate at a walk
-    steerFast: 45 * RAD, // and at this at 100 km/h
-    cda: 1.25,
+    Ie: 0.2, // the engine and its flywheel
+    gears: [2.6, 1.55, 1.0],
+    rev: 2.6,
+    final: 3.9,
+    idle: 700,
+    redline: 5200,
+    up: 4900, // the game shifts up when the road's speed would turn the engine this fast (rpm)
+    down: 2100, // and down here
+    kick: 0.86, // with the throttle down it shifts down while the lower gear stays under this share of `up`
+    shiftT: 0.12,
+    brakeT: 9000, // Nm on the four brakes together at full pedal
+    brakeFront: 0.72, // (the fronts must lock first: at 1 g the rears carry a third)
+    handT: 7000, // Nm on the rear pair from the handbrake: it locks them on anything
+    diffBias: 0.45, // the differential's friction, as a share of the drive
+    diffPre: 60, // Nm, and a little always
+    steerMax: 48 * RAD, // a great deal of lock: a slide can be caught as long as the fronts can still point along it
+    steerSlow: 200 * RAD, // the wheels turn at this rate at a walk
+    steerFast: 70 * RAD, // and at this at 100 km/h
+    steerOver: 1.2, // the limiter: the fronts are turned no further past where they roll than this, of the grip's peak
+    steerG: 11.5, // m/s²: the lock for the speed is what this cornering asks, and the peak's angle
+    cda: 1.6,
     rho: 1.25,
-    rollStiffFront: 0.66, // the front's share of the roll stiffness (a nose-heavy car that pushes)
-    loadSens: 0.22, // a tyre with more load grips a little less for each newton of it
-    lag: 0.09, // s: how fast the body's pitch and roll follow the forces (soft springs)
+    loadSens: 0.15, // a tyre with more load grips a little less for each newton of it
+    lag: 0.09, // s: the felt accelerations (the passenger, the camera)
+    // the springs (3.1): a soft, heavy car, 1.4 Hz at the front, 1.5 at the rear, damped to about 0.4
+    kF: 41000, // N/m at each front wheel
+    kR: 42000,
+    cF: 3400, // Ns/m
+    cR: 3300,
+    cMax: 5200, // N: a damper blows off past this
+    arbF: 18000, // N per metre of difference between the two sides: the front's roll bar (the car pushes)
+    arbR: 2000,
+    travel: 0.1, // m of bump travel past standing, then the stop
+    kStop: 240000,
+    tyreT: 0.025, // s: the tyre rounds the road's edges off
+    // the catch (3.5): a slide past catch0 is pulled back, fully from catch1; rad, 1/s², 1/s, Nm
+    catch0: 15 * RAD,
+    catch1: 32 * RAD,
+    catchHand0: 46 * RAD, // on the handbrake the slide is the player's own: the hand comes in only out here
+    catchHand1: 68 * RAD,
+    catchK: 8,
+    catchD: 9,
+    catchMax: 18000,
+    swing: 65 * RAD, // rad/s: a slide's angle grows no faster than this under the game's hand (a handbrake turn swings, it does not snap)
+    swingD: 22,
   };
   // distances from the centre of mass to the axles
   CAR.a = CAR.L * (1 - CAR.front);
   CAR.b = CAR.L * CAR.front;
+  // how far each spring is pressed when the car stands
+  CAR.x0F = (CAR.m * G * CAR.front) / 2 / CAR.kF;
+  CAR.x0R = (CAR.m * G * (1 - CAR.front)) / 2 / CAR.kR;
 
   // What the wheels stand on (3.4). mu: peak grip; ap: the slip angle of the peak (deg); kp: the slip ratio of the
-  // peak; roll: rolling resistance per unit load; plough: the snow's drag, per unit load per (m/s)² (it holds the car
-  // near 110 km/h on packed snow); drag: a further steady drag in g (loose snow); rattle: how rough it is.
+  // peak; roll: rolling resistance per unit load; plough: the snow's drag, per unit load per (m/s)²; drag: a further
+  // steady drag in g (loose snow); rattle: how rough it sounds and shakes; rough: the height of its bumps, m; wave:
+  // their length, as radians per metre.
   const SURF = {
-    packed: { id: 'packed', mu: 0.55, ap: 9, kp: 0.13, roll: 0.016, plough: 1.1e-4, drag: 0, rattle: 0.15 },
-    loose: { id: 'loose', mu: 0.38, ap: 11, kp: 0.18, roll: 0.03, plough: 1.6e-4, drag: 0.08, rattle: 0.3 },
-    sand: { id: 'sand', mu: 0.75, ap: 5, kp: 0.1, roll: 0.024, plough: 1.15e-4, drag: 0, rattle: 0.25 },
-    ice: { id: 'ice', mu: 0.12, ap: 12, kp: 0.1, roll: 0.02, plough: 0.2e-4, drag: 0, rattle: 0 },
-    rail: { id: 'rail', mu: 0.25, ap: 7, kp: 0.1, roll: 0.02, plough: 0.8e-4, drag: 0, rattle: 0.6 },
-    cobbles: { id: 'cobbles', mu: 0.5, ap: 8, kp: 0.12, roll: 0.026, plough: 0.9e-4, drag: 0, rattle: 1 },
-    bare: { id: 'bare', mu: 0.85, ap: 6, kp: 0.1, roll: 0.015, plough: 0, drag: 0, rattle: 0.1 },
+    packed: { id: 'packed', mu: 1.05, ap: 7.5, kp: 0.11, roll: 0.014, plough: 0.5e-4, drag: 0, rattle: 0.15, rough: 0.011, wave: 0.8 },
+    loose: { id: 'loose', mu: 0.75, ap: 9, kp: 0.15, roll: 0.025, plough: 0.9e-4, drag: 0.05, rattle: 0.3, rough: 0.026, wave: 1.1 },
+    sand: { id: 'sand', mu: 1.2, ap: 6, kp: 0.1, roll: 0.02, plough: 0.55e-4, drag: 0, rattle: 0.25, rough: 0.008, wave: 0.9 },
+    ice: { id: 'ice', mu: 0.32, ap: 9, kp: 0.09, roll: 0.012, plough: 0.1e-4, drag: 0, rattle: 0, rough: 0.002, wave: 0.6 },
+    rail: { id: 'rail', mu: 0.55, ap: 7, kp: 0.1, roll: 0.016, plough: 0.4e-4, drag: 0, rattle: 0.6, rough: 0.016, wave: 0.8 },
+    cobbles: { id: 'cobbles', mu: 0.96, ap: 7, kp: 0.11, roll: 0.02, plough: 0.45e-4, drag: 0, rattle: 1, rough: 0.012, wave: 2.6 },
+    bare: { id: 'bare', mu: 1.25, ap: 6, kp: 0.1, roll: 0.013, plough: 0, drag: 0, rattle: 0.1, rough: 0.004, wave: 0.7 },
   };
 
+  /** The road's bumps under a wheel, m: the same at the same place every time, by what the road is made of. */
+  function roughAt(sf, x, z) {
+    const a = sf.rough;
+    if (!a) return 0;
+    const w = sf.wave;
+    // long swells the body floats on, the bumps themselves, and a ripple
+    return a * (1.5 * Math.sin(x * 0.31 + z * 0.17) * Math.sin(z * 0.29 - x * 0.11) + Math.sin(x * w + z * w * 0.37) * Math.sin(z * w * 0.81 - x * w * 0.26) + 0.45 * Math.sin(x * w * 2.7 - z * w * 2.1 + 1.3));
+  }
+
   // The tyre's curve, one for both slips (3.2): s is the combined slip in units of the peak's. It rises to the peak at
-  // 1, falls gently to 82 % at the slip of a 30° slide and stays there; a wheel spinning many times faster than the
-  // road polishes the snow and lets go further. The gentle fall is what makes a slide holdable.
+  // 1, falls gently to 88 % at the slip of a 30° slide and stays there (a slide keeps its speed and can be held); a
+  // wheel that is locked, or spinning many times faster than the road, polishes the snow and lets go further.
   function curve(s, ap) {
     if (s <= 1) return Math.sin(s * Math.PI * 0.5);
     const s30 = Math.tan(30 * RAD) / Math.tan(ap * RAD);
-    const f = 1 - 0.18 * sstep(1, s30, s);
-    return s <= s30 + 1 ? f : f - 0.2 * sstep(s30 + 1, s30 + 9, s);
+    const f = 1 - 0.12 * sstep(1, s30, s);
+    return s <= s30 + 1 ? f : f - 0.24 * sstep(s30 + 1, s30 + 9, s);
   }
 
-  /** The torque of the engine at full throttle, Nm (141 hp at about 3,400 rpm). */
+  /** The torque of the engine at full throttle, Nm (about 300 hp at 4,400 rpm). */
   function fullTorque(rpm) {
-    if (rpm < 1200) return 250 + (130 * Math.max(0, rpm - 500)) / 700;
-    if (rpm < 2400) return 380;
-    if (rpm < 3400) return 380 - (80 * (rpm - 2400)) / 1000;
-    if (rpm < CAR.redline) return 300 - (50 * (rpm - 3400)) / 500;
-    return Math.max(0, 250 - (rpm - CAR.redline) * 2); // the governor
+    if (rpm < 1400) return 380 + (140 * Math.max(0, rpm - 600)) / 800;
+    if (rpm < 3400) return 520;
+    if (rpm < 4400) return 520 - (40 * (rpm - 3400)) / 1000;
+    if (rpm < CAR.redline) return 480 - (80 * (rpm - 4400)) / 800;
+    return Math.max(0, 400 - (rpm - CAR.redline) * 3); // the governor
   }
   /** At a given throttle: what it pulls, less what it drags when it is closed. */
   function engineTorque(rpm, thr) {
-    const drag = 22 + rpm * 0.014;
+    const drag = 30 + rpm * 0.016;
     return thr * fullTorque(rpm) - (1 - thr) * drag;
   }
 
@@ -126,6 +172,8 @@
       v: 0, // and across it, to the right
       r: 0, // yaw rate, rad/s (+ turns right)
       delta: 0, // the front wheels' angle (+ right)
+      align: 0, // where they would point to roll freely
+      lock: 0, // the lock for the speed
       gear: speed > 20 ? 3 : speed > 9 ? 2 : 1,
       shift: 0,
       rpm: CAR.idle,
@@ -148,8 +196,21 @@
       thr: 0,
       brk: 0,
       hits: 0,
-      roll: 0, // for the picture: + heels to the right (outside of a left turn), rad
-      pitch: 0, // + nose down
+      // the body on its springs: heave (m, + up from where it stands), pitch (rad, + nose down), roll (rad, + the
+      // right side down: the outside of a left turn), and how fast each moves
+      hz: 0,
+      hzV: 0,
+      pitch: 0,
+      pitchV: 0,
+      roll: 0,
+      rollV: 0,
+      susp: [0, 0, 0, 0], // each spring's travel from standing, m (+ pressed)
+      zr: [0, 0, 0, 0], // the road's bump under each wheel, as the tyre feels it
+      fxT: 0, // the tyres' forces on the body in the last step (they pitch and roll it)
+      fyT: 0,
+      air: 0, // how many wheels are off the ground
+      betaV: 0, // how fast the slide's angle changes, rad/s
+      handOff: 0.15, // s since the handbrake was let go, up to 0.15 (the catch waits for it)
       bump: 0, // the road's roughness under the wheels, 0..1
     };
     for (let i = 0; i < 4; i++) s.w[i] = speed / CAR.r;
@@ -202,14 +263,9 @@
   /** One fixed step of DT. */
   function step(s, inp, world) {
     const h = DT / SUB;
-    // the hands: where the wheel is wanted, and how fast it can be turned at this speed
     inp = inp || {};
     for (let k = 0; k < SUB; k++) sub(s, inp, world, h);
     s.t += DT;
-    // the body's lean and dive for the picture: the same filtered accelerations that move the loads
-    const kRoll = 0.075 * RAD; // rad per m/s²: a soft, tall car
-    s.roll += (s.ay * kRoll * 1.0 - s.roll) * Math.min(1, DT / 0.12);
-    s.pitch += (-s.ax * kRoll * 0.6 - s.pitch) * Math.min(1, DT / 0.12);
   }
 
   function sub(s, inp, world, h) {
@@ -241,22 +297,27 @@
     }
     // traction help (3.5): ease the throttle when the rear spins, the more the further past the grip
     if (inp.tc && s.gear !== 0) {
-      // the wheel that spins first (the inside one, light, on the open differential) decides
+      // the wheel that spins first (the inside one, light) decides; `tc` is how far past the peak it may spin
       // and in a corner, where the tyre is past its grip with the sideways slip already, a little spin is too much
+      // (and with the game's hand on the car, less the further the slide has gone)
+      const allow = (inp.tc === true ? 1 : +inp.tc || 1) * (1 - 0.75 * clamp(inp.help || 0, 0, 1) * sstep(C.catch0, C.catch1 + 10 * RAD, Math.abs(s.beta)));
       let over = 0;
-      for (let i = 2; i < 4; i++) over = Math.max(over, s.kap[i] / s.surf[i].kp - (Math.abs(s.alpha[i]) > s.surf[i].ap * RAD * 0.6 ? 0.6 : 1.0));
-      s.tcCut = clamp((s.tcCut || 0) + (over > 0 ? h * 12 * over : -h * 6), 0, 0.85);
+      for (let i = 2; i < 4; i++) over = Math.max(over, s.kap[i] / s.surf[i].kp - allow * (Math.abs(s.alpha[i]) > s.surf[i].ap * RAD * 0.6 ? 0.6 : 1.0));
+      // (a car that stands, or goes backwards after a spin, keeps half its throttle to get going)
+      s.tcCut = clamp((s.tcCut || 0) + (over > 0 ? h * 12 * over : -h * 6), 0, s.u < 3 ? 0.5 : 0.85);
       thr *= 1 - s.tcCut;
     }
-    // brake help: pump the brake while a front wheel is locked
-    if (inp.abs && brk > 0) {
-      const lockish = Math.max(-s.kap[0], -s.kap[1], -s.kap[2] * 0.9, -s.kap[3] * 0.9) / s.surf[0].kp;
-      s.absCut = clamp((s.absCut || 0) + (lockish > 1.1 ? h * 14 : -h * 8), 0, 0.9);
-      brk *= 1 - s.absCut;
-    }
+    // brake help: each wheel's brake is held to what its tyre can take (see `ease` below)
+    const abs = !!inp.abs && brk > 0;
+    s.absCut = 0;
     s.thr = thr;
     s.brk = brk;
     const hand = !!inp.handbrake;
+
+    // where the game's hand comes in on a slide (3.5): far out while the handbrake is held, and back in 0.15 s
+    s.handOff = hand ? 0 : Math.min(0.15, s.handOff + h);
+    const hq = s.handOff / 0.15;
+    const c0 = C.catchHand0 + (C.catch0 - C.catchHand0) * hq, c1 = C.catchHand1 + (C.catch1 - C.catchHand1) * hq;
 
     // ----- steering -----
     const fwdSpd = Math.abs(s.u);
@@ -265,37 +326,41 @@
     const vfx = s.u, vfz = s.v + s.r * C.a;
     const align = spd > 1.5 && s.u > 0 ? clamp(Math.atan2(vfz, vfx), -C.steerMax, C.steerMax) : 0;
     s.align = align;
+    // the peak of the front tyres' grip on what they stand on, and the lock for the speed: what a hard corner asks
+    const lim = (s.surf[0].ap + s.surf[1].ap) * 0.5 * RAD * C.steerOver + 0.5 * RAD;
+    const lockV = Math.min(C.steerMax, lim + Math.atan((C.L * C.steerG) / Math.max(9, spd * spd)));
+    s.lock = lockV;
     let want;
-    if (inp.hands === false) {
-      // nobody holds the wheel: the castor and the tyres' pull turn it towards the slide, about half way
+    if (inp.wheel != null) want = +inp.wheel || 0;
+    else if (inp.hands === false) {
+      // nobody holds the wheel: the castor and the tyres' pull turn it towards the slide
       want = align * 0.85;
-    } else want = clamp(inp.steer || 0, -1, 1) * C.steerMax;
+    } else want = clamp(inp.steer || 0, -1, 1) * lockV;
     // the game's help (3.5): a share of the opposite lock the slide needs, as the slide grows
     const help = clamp(inp.help || 0, 0, 1);
     if (help > 0 && s.u > 2) {
-      const slide = sstep(4 * RAD, 12 * RAD, Math.abs(s.beta));
+      const slide = sstep(6 * RAD, 20 * RAD, Math.abs(s.beta));
       // only where the slide needs more lock (towards the slide) than the hands give
       const need = align - want;
       if (Math.sign(need) === Math.sign(s.beta) || Math.abs(s.beta) < 0.02) want += need * help * slide;
+    }
+    // the limiter (3.5): above a walk the fronts are never turned further past where they roll than their grip's
+    // peak, so the wheel always answers and never scrubs
+    if (s.u > 0 && inp.limit !== false) {
+      // and in a slide the game's hand takes away the side that would turn the nose further in
+      const k = help * sstep(c0, c1, Math.abs(s.beta));
+      const w2 = clamp(want, align - lim * (s.beta > 0 ? 1 - k : 1), align + lim * (s.beta < 0 ? 1 - k : 1));
+      want += (w2 - want) * sstep(2.5, 7, spd);
     }
     want = clamp(want, -C.steerMax, C.steerMax);
     // the wheel goes back to the middle (and into a slide) faster than it is turned in
     const back = Math.abs(want) < Math.abs(s.delta) || Math.sign(want) !== Math.sign(s.delta) ? 1.6 : 1;
     s.delta += clamp(want - s.delta, -rate * back * h, rate * back * h);
 
-    // ----- the loads -----
+    // ----- what each wheel stands on, and what its spring carries -----
     const W = C.m * G;
-    const fzF = (W * C.b) / C.L - (C.m * s.ax * C.hcg) / C.L;
-    const fzR = W - fzF;
-    const latT = (C.m * s.ay * C.hcg) / C.track; // + more load on the right wheels (a left turn's outside)
     const fz = s.fz;
-    fz[0] = Math.max(0, fzF / 2 - latT * C.rollStiffFront);
-    fz[1] = Math.max(0, fzF / 2 + latT * C.rollStiffFront);
-    fz[2] = Math.max(0, fzR / 2 - latT * (1 - C.rollStiffFront));
-    fz[3] = Math.max(0, fzR / 2 + latT * (1 - C.rollStiffFront));
-
-    // ----- what each wheel stands on -----
-    let rattle = 0;
+    let rattle = 0, fzSum = 0, mPitch = 0, mRoll = 0, air = 0;
     for (let i = 0; i < 4; i++) {
       const [px, pz] = WHEELS[i];
       const wx = s.x + px * cps - pz * sps;
@@ -311,8 +376,48 @@
       const cd = Math.cos(d), sd = Math.sin(d);
       wv[i * 2] = vx * cd + vz * sd;
       wv[i * 2 + 1] = -vx * sd + vz * cd;
+      // the road under it (its bumps, and what the world adds: a hump, a rail), rounded off by the tyre
+      const road = roughAt(sf, wx, wz) + (world && world.bump ? world.bump(wx, wz) : 0);
+      const zr0 = s.zr[i];
+      s.zr[i] += (road - zr0) * Math.min(1, h / C.tyreT);
+      // the spring: how far it is pressed (the body down on it, or the road up under it) and how fast
+      const front = i < 2;
+      const x0 = front ? C.x0F : C.x0R;
+      const x = x0 + s.zr[i] - (s.hz - s.pitch * px - s.roll * pz);
+      const xv = (s.zr[i] - zr0) / h - (s.hzV - s.pitchV * px - s.rollV * pz);
+      let f = (front ? C.kF : C.kR) * x + clamp((front ? C.cF : C.cR) * xv, -C.cMax, C.cMax);
+      if (x - x0 > C.travel) f += C.kStop * (x - x0 - C.travel);
+      fz[i] = f;
+      s.susp[i] = x - x0;
     }
+    // the roll bars: the side that is pressed more borrows from the other
+    {
+      const df = C.arbF * (s.susp[0] - s.susp[1]), dr = C.arbR * (s.susp[2] - s.susp[3]);
+      fz[0] += df;
+      fz[1] -= df;
+      fz[2] += dr;
+      fz[3] -= dr;
+    }
+    for (let i = 0; i < 4; i++) {
+      if (fz[i] <= 0) {
+        fz[i] = 0; // the wheel hangs: it is off the road
+        air++;
+      }
+      fzSum += fz[i];
+      mPitch -= fz[i] * WHEELS[i][0];
+      mRoll -= fz[i] * WHEELS[i][1];
+    }
+    s.air = air;
     s.bump = rattle * Math.min(1, spd / 8);
+    // the body on its springs: the tyres' forces act at the road, below the centre of mass, and tip it
+    {
+      s.hzV += ((fzSum - W) / C.m) * h;
+      s.pitchV += ((mPitch - s.fxT * C.hcg) / C.Iy) * h;
+      s.rollV += ((mRoll - s.fyT * C.hcg) / C.Ix) * h;
+      s.hz += s.hzV * h;
+      s.pitch += s.pitchV * h;
+      s.roll += s.rollV * h;
+    }
 
     // ----- the wheels' spin: brakes, the engine through the gears, the tyres' pull, each step implicit -----
     const VMIN = 1.2;
@@ -325,7 +430,8 @@
       tyre(kap[i], vs / den, fz[i], wsurf[i], tf);
       const dfw = (tf.dfl * C.r) / den; // ∂fl/∂ω
       let w = s.w[i] + (h * (-tf.fl * C.r)) / (C.Iw + h * dfw * C.r);
-      w = towardZero(w, (h * brk * C.brakeT * C.brakeFront * 0.5) / C.Iw);
+      const bt = brk * C.brakeT * C.brakeFront * 0.5;
+      w = towardZero(w, (h * bt * ease(s, i, abs, bt)) / C.Iw);
       s.w[i] = w;
     }
     // rears: an open differential (equal torque to both), the engine on the other side of the clutch and the gears
@@ -350,14 +456,18 @@
         if (s.gear < 3 && roadRpm > C.up && thr > 0.2) {
           s.gear++;
           s.shift = C.shiftT;
-        } else if (s.gear > 1 && roadRpm < C.down * (brk > 0.2 ? 1.25 : 1) && axleRpm < C.up * 0.8) {
-          s.gear--;
-          s.shift = C.shiftT * 0.7;
+        } else if (s.gear > 1 && axleRpm < C.up * 0.8) {
+          // down when the engine has fallen off its pull, sooner on the brakes, and at once with the throttle down
+          const lower = (roadRpm * C.gears[s.gear - 2]) / C.gears[s.gear - 1];
+          if (roadRpm < C.down * (brk > 0.2 ? 1.25 : 1) || (thr > 0.85 && lower < C.up * C.kick)) {
+            s.gear--;
+            s.shift = C.shiftT * 0.7;
+          }
         }
       }
       // the clutch: out while shifting and on the handbrake; slipping at a crawl, where the engine would stall
-      const launch = 1000 + 1100 * thr;
-      let engaged = s.shift === 0 && !hand && !(brk > 0.6 && s.gear > 0 && axleRpm < 900);
+      const launch = 1500 + 1700 * thr;
+      let engaged = s.shift === 0 && !hand && !(brk > 0.6 && s.gear > 0 && axleRpm < 1000);
       const slipping = engaged && axleRpm < launch && (thr > 0.05 || axleRpm < C.idle);
       let tDrive = 0; // at the axle
       let inertia = 2 * C.Iw;
@@ -372,8 +482,8 @@
         tDrive = thr > 0.05 ? fullTorque(s.rpm) * thr * G2 * dir : 0;
       } else {
         // free: the engine revs on its own, towards idle or the throttle's revs
-        const target = CAR.idle + thr * 3000;
-        s.rpm += (target - s.rpm) * Math.min(1, h * (thr > s.rpm / 4000 ? 3 : 1.5));
+        const target = CAR.idle + thr * 4000;
+        s.rpm += (target - s.rpm) * Math.min(1, h * (thr > s.rpm / 5000 ? 4 : 2));
       }
       s.clutch = engaged ? (slipping ? 0.5 : 1) : 0;
       // the mean spin: drive less both tyres' pull, implicit in the tyres
@@ -381,16 +491,16 @@
       // the difference: each tyre against the other (the open differential)
       let wd = (s.w[2] - s.w[3]) / 2;
       wd = wd + (h * (-(f2 - f3) * C.r) / 2) / (C.Iw + (h * (d2 + d3) * C.r) / 2);
-      // the differential's own friction (a worn one, as old ones are): it holds back the wheel that spins away from
-      // its partner with a share of the drive. A truly open one lets the light inside wheel take all the power in a
-      // slide, and no slide can then be held on the throttle (DRIVE.md 3.2)
+      // the differential's own friction: it holds back the wheel that spins away from its partner with a share of
+      // the drive. A truly open one lets the light inside wheel take all the power in a slide, and no slide can then
+      // be held on the throttle (DRIVE.md 3.2)
       wd = towardZero(wd, (h * (C.diffPre + C.diffBias * Math.abs(tDrive))) / (2 * C.Iw));
       let w2 = wm + wd, w3 = wm - wd;
       // the drums and the handbrake on the rears
-      const rb = brk * C.brakeT * (1 - C.brakeFront) * 0.5 + (hand ? C.handT * 0.5 : 0);
+      const rb = brk * C.brakeT * (1 - C.brakeFront) * 0.5, hb = hand ? C.handT * 0.5 : 0;
       const iEach = inertia / 2;
-      w2 = towardZero(w2, (h * rb) / iEach);
-      w3 = towardZero(w3, (h * rb) / iEach);
+      w2 = towardZero(w2, (h * (rb * ease(s, 2, abs, rb) + hb)) / iEach);
+      w3 = towardZero(w3, (h * (rb * ease(s, 3, abs, rb) + hb)) / iEach);
       s.w[2] = w2;
       s.w[3] = w3;
     }
@@ -443,11 +553,36 @@
       fy += -gx * sps + gz * cps;
     }
 
+    // what tips the body on its springs in the next step
+    s.fxT = fx;
+    s.fyT = fy;
+
+    // the catch (3.5): the game's hand. A slide past catch0 is pulled back towards it and its growth is damped, by a
+    // yaw moment no larger than the tyres could give
+    if (help > 0 && s.u > 3) {
+      const b = s.beta, ab = Math.abs(b);
+      const on = help * sstep(3, 8, spd) * Math.min(1, fzSum / W);
+      const g8 = sstep(c0, c1, ab) * on;
+      let a = 0;
+      if (g8 > 0) {
+        const grows = Math.sign(s.betaV) === Math.sign(b) ? s.betaV : s.betaV * 0.3;
+        a = (C.catchK * (ab - c0) * Math.sign(b) + C.catchD * grows) * g8;
+      }
+      // and the slide's angle is kept from growing faster than `swing`, wherever it is
+      if (Math.sign(s.betaV) === Math.sign(b) && Math.abs(s.betaV) > C.swing) a += C.swingD * (s.betaV - Math.sign(b) * C.swing) * on;
+      mz += clamp(C.Iz * a, -C.catchMax * help, C.catchMax * help);
+    }
+
     // ----- the body moves -----
     const axb = fx / C.m, ayb = fy / C.m;
     s.u += h * (axb + s.r * s.v);
     s.v += h * (ayb - s.r * s.u);
     s.r += (h * mz) / C.Iz;
+    {
+      const sp2 = Math.hypot(s.u, s.v);
+      const b2 = sp2 > 1 ? Math.atan2(s.v, Math.abs(s.u)) : 0;
+      s.betaV += ((b2 - s.beta) / h - s.betaV) * Math.min(1, h / 0.03);
+    }
     // the springs: the loads follow the forces with a little lag
     const kl = Math.min(1, h / C.lag);
     s.ax += (axb - s.ax) * kl;
@@ -465,6 +600,20 @@
     for (let i = 0; i < 4; i++) s.ang[i] += s.w[i] * h;
 
     if (world && world.probe) collide(s, world);
+  }
+
+  /**
+   * The brake help's hand on one wheel's brake: the share of `want` (Nm) that the tyre can take without passing the
+   * peak of its grip, on what it stands on, with the load it carries, less what its cornering already uses.
+   */
+  function ease(s, i, abs, want) {
+    if (!abs || want <= 0) return 1;
+    const sf = s.surf[i];
+    const mu = sf.mu * (1 - CAR.loadSens * (s.fz[i] / (CAR.m * G * 0.25) - 1));
+    const sa = Math.min(1, Math.tan(Math.abs(s.alpha[i])) / Math.tan(sf.ap * RAD));
+    const e = Math.min(1, (mu * s.fz[i] * CAR.r * 0.96 * Math.sqrt(Math.max(0.12, 1 - sa * sa))) / want);
+    if (1 - e > s.absCut) s.absCut = 1 - e;
+    return e;
   }
 
   function towardZero(w, dw) {
@@ -511,15 +660,15 @@
     const nbx = c.nx * cps + c.nz * sps, nbz = -c.nx * sps + c.nz * cps;
     const rxn = c.px * nbz - c.pz * nbx;
     const inv = 1 / CAR.m + (rxn * rxn) / CAR.Iz;
-    const e = c.hard ? 0.15 : 0;
+    const e = c.hard ? 0.25 : 0.18; // a bank throws the car back onto the road a little
     let j = (-(1 + e) * vn) / inv;
     s.u += (j * nbx) / CAR.m;
     s.v += (j * nbz) / CAR.m;
     s.r += (j * rxn) / CAR.Iz;
-    // the speed along it: a bank takes a quarter of it, a wall some by friction
+    // the speed along it: a bank takes an eighth of it at most, a wall some by friction
     const tbx = -nbz, tbz = nbx;
     const vt = vbx * tbx + vbz * tbz;
-    const lose = c.hard ? Math.min(Math.abs(vt) * 0.25, (0.35 * j) / CAR.m) : Math.abs(vt) * 0.25 * Math.min(1, -vn / 4);
+    const lose = c.hard ? Math.min(Math.abs(vt) * 0.25, (0.3 * j) / CAR.m) : Math.abs(vt) * 0.12 * Math.min(1, -vn / 4);
     const dv = -Math.sign(vt) * lose;
     s.u += dv * tbx;
     s.v += dv * tbz;
@@ -529,7 +678,10 @@
       s.lastHit = { speed: -vn, hard: !!c.hard, kind: c.kind, t: s.t };
     }
     // into a bank hard and square: stuck for a moment, wheels spinning (3.3)
-    if (!c.hard && -vn > 50 / 3.6) s.stuck = 1.5;
+    if (!c.hard && -vn > 70 / 3.6) s.stuck = 0.6;
+    // and the body rocks on its springs from the blow
+    s.rollV += clamp(-(j * nbz) / CAR.m, -6, 6) * 0.06;
+    s.pitchV += clamp(-(j * nbx) / CAR.m, -6, 6) * 0.04;
   }
 
   /** A copy (the scripted driver tries things on copies). Arrays are copied too. */
@@ -542,6 +694,8 @@
     c.kap = s.kap.slice();
     c.alpha = s.alpha.slice();
     c.fz = s.fz.slice();
+    c.susp = s.susp.slice();
+    c.zr = s.zr.slice();
     return c;
   }
 
@@ -556,8 +710,9 @@
     s.gear = 1;
     s.shift = 0;
     s.stuck = 0;
-    for (let i = 0; i < 4; i++) s.w[i] = 0;
-    s.roll = s.pitch = 0;
+    for (let i = 0; i < 4; i++) s.w[i] = s.zr[i] = s.susp[i] = 0;
+    s.roll = s.pitch = s.hz = s.rollV = s.pitchV = s.hzV = 0;
+    s.fxT = s.fyT = s.betaV = 0;
   }
 
   /** The wheels' places in the world, for the picture: [[x, z], ...] front left, front right, rear left, rear right. */
@@ -571,7 +726,7 @@
     return out;
   }
 
-  const api = { G, DT, RAD, CAR, SURF, WHEELS, OUTLINE, create, step, impact, clone, place, wheelsAt, ratio, fullTorque, engineTorque, curve, clamp, sstep };
+  const api = { G, DT, RAD, CAR, SURF, WHEELS, OUTLINE, roughAt, create, step, impact, clone, place, wheelsAt, ratio, fullTorque, engineTorque, curve, clamp, sstep };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (typeof window !== 'undefined' ? window : globalThis).DrivePhysics = api;
 })();
