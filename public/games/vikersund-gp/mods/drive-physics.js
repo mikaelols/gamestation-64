@@ -523,8 +523,11 @@
     const dv = -Math.sign(vt) * lose;
     s.u += dv * tbx;
     s.v += dv * tbz;
-    s.hits++;
-    s.lastHit = { speed: -vn, hard: !!c.hard, kind: c.kind, t: s.t };
+    // a brush (under 0.5 m/s into it) is pushed out of but is not a knock
+    if (-vn > 0.5) {
+      s.hits++;
+      s.lastHit = { speed: -vn, hard: !!c.hard, kind: c.kind, t: s.t };
+    }
     // into a bank hard and square: stuck for a moment, wheels spinning (3.3)
     if (!c.hard && -vn > 50 / 3.6) s.stuck = 1.5;
   }

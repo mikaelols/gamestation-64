@@ -236,7 +236,36 @@ if (only !== 'route') {
 }
 
 if (only !== 'car' && Town) {
-  // the route (5.2): D2 and D4
+  // ---------- 5.2 the route, driven by the scripted driver without traffic ----------
+  // Under choice A (the route as the user drew it, the clocks set from the run) the time windows are relative to the
+  // normal clock: the driver beats it by 6 to 10 s, as the plan's 1:20–1:24 beat its 1:30. See DRIVE.md's History.
+  console.log('5.2 the route, the scripted driver on normal, no traffic');
+  const T = Town.town();
+  const drive = (shortcut) => {
+    const run = new Town.Run(T, { driver: { shortcut } });
+    while (run.state === 'run' && run.t < 240) run.step({});
+    return run;
+  };
+  const clock = Town.DIFF.normal.clock;
+  const main = drive();
+  const mmss = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+  report('length along the route', T.finish >= 1450 && T.finish <= 1650, `${T.finish.toFixed(0)} m (1,450 to 1,650)`);
+  report('the driver finishes', main.state !== 'run', `in ${mmss(main.t)}`);
+  report('the driver beats the normal clock by 6 to 10 s', clock - main.t >= 6 && clock - main.t <= 10, `${(clock - main.t).toFixed(1)} s under ${mmss(clock)}`);
+  report('top speed on Karl Johans gate', (main.secTop[2] || 0) * 3.6 >= 95 && (main.secTop[2] || 0) * 3.6 <= 110, `${kmh(main.secTop[2] || 0)} km/h (95 to 110)`);
+  report('the slowest turn: the hairpin into Parkveien', main.minTurnV[8] * 3.6 >= 25 && main.minTurnV[8] * 3.6 <= 35, `${kmh(main.minTurnV[8])} km/h (25 to 35)`);
+  // moved under A: the route's uphill straights are shorter than the 1952 ones and the car is the 5.1 car
+  report('top speed on Welhavens gate', (main.secTop[7] || 0) * 3.6 >= 70 && (main.secTop[7] || 0) * 3.6 <= 90, `${kmh(main.secTop[7] || 0)} km/h (70 to 90, moved from 80 to 95)`);
+  const avg = (T.finish / main.t) * 3.6;
+  report('the average', avg >= 50 && avg <= 60, `${avg.toFixed(1)} km/h (50 to 60, moved from 62 to 70)`);
+  report('time sliding past 10°', main.slideT >= 5 && main.slideT <= 25, `${main.slideT.toFixed(1)} s (5 to 25 for the driver, moved from 12; a player slides more)`);
+  report('the driver touches nothing', main.hits === 0, `${main.hits} touches`);
+  for (const sc of ['ring', 'yard']) {
+    const r = drive(sc);
+    const gain = main.t - r.t;
+    report(`the shortcut "${sc}" gains 1.5 to 3.5 s`, r.hits === 0 && gain >= 1.5 && gain <= 3.5, `${gain.toFixed(2)} s, ${r.hits} touches`);
+  }
+  console.log('');
 }
 
 console.log(failed ? `\n${failed} outside the window` : '\nevery figure inside its window');

@@ -141,8 +141,8 @@ A street is a centre line of straights and arcs with a width, a height above the
 | 4 | **St. Olavs plass and St. Olavs gate**, round and then west | 130 m | 140 m | 11 m on the ring, 9 m after | 26 → 25 m | A round place: in from the south, three quarters round **to the left** (traffic keeps right, so the ring is driven anticlockwise), out to the west. One long held slide round the snow heaps in its middle. Ice patch 4 on the ring's inside line. Then St. Olavs gate, short and narrow. |
 | 5 | **Pilestredet**, the lower part, north-west | 180 m | 120 m | 10 m | 25 → 24 m | A 60° right. The old Rikshospitalet's brick wall and gate on the right. Rails in the street. Ahead the street is shut: a tram stands in a crowd, and a constable points left. Ice patch 5 in the braking zone before him. |
 | 6 | **Edvard Storms gate and Holbergs plass**, west, then north | 125 m | 85 m | 8 m, the square 30 | 24 m | A 55° left into a short side street, then a 90° right across the square: two tram lines meet, a constable on his stand, cross traffic (**crossing 2**). Sand on the square. |
-| 7 | **Welhavens gate**, north-west | 320 m | 210 m | 9 m, 6 between tram and bank | 24 → 32 m | Out of the square on a 35° left, then a long climbing street of apartment blocks that bends 25° left half way. Rails all the way, a tram to pass and one coming, a horse sledge. The second fast place: 80 to 95 km/h. Ice patches 6 (beside the rails, where the car pulls out to pass) and 7 (the braking zone at the top). |
-| 8 | **Parkveien**, north-east | 180 m | 115 m | 8 m | 32 → 35 m | **The hairpin**: a 105° right at the top of Welhavens gate, the slowest place (25 to 35 km/h) and the handbrake's. Then the edge of Homansbyen: villas, wooden fences, gardens, parked cars under snow, children with sleds, kicksleds. Ice patch 8 on the hairpin's way out, in the shade. |
+| 7 | **Welhavens gate**, north-west | 320 m | 210 m | 9 m, 6 between tram and bank | 24 → 28 m | Out of the square on a 35° left, then a long climbing street of apartment blocks that bends 25° left half way. Rails all the way, a tram to pass and one coming, a horse sledge. The second fast place: 80 to 95 km/h. Ice patches 6 (beside the rails, where the car pulls out to pass) and 7 (the braking zone at the top). |
+| 8 | **Parkveien**, north-east | 180 m | 115 m | 8 m | 28 → 35 m | **The hairpin**: a 105° right at the top of Welhavens gate, the slowest place (25 to 35 km/h) and the handbrake's. Then the edge of Homansbyen: villas, wooden fences, gardens, parked cars under snow, children with sleds, kicksleds. Ice patch 8 on the hairpin's way out, in the shade. |
 | 9 | **Pilestredet**, the upper part, north, to Bislett | 365 m | 240 m | 10 m, the last 60 m a lane 8 m wide between crowds | 35 → 42 m | A 45° left onto the tram street. The brewery's long brick wall, its gate and its chimney on the right, drays with barrels, a lorry backing out. Then the stadium's floodlight masts over the roofs, the nations' flags, the crowd behind ropes on both sides, constables waving the car in. Ice patch 9 forty metres before the line. The line is a banner across the street where Pilestredet meets Thereses gate, at the stadium's north-west corner; beyond it a bay 35 m long with a red runner at the stadium's door. |
 
 About 1,550 m in the game: nine sections, seven turns that are braked for, four bends and the ring. Up 15 m in all.
@@ -153,6 +153,17 @@ About 1,550 m in the game: nine sections, seven turns that are braked for, four 
 - **Through the yard at the hairpin**: in at a gateway on Welhavens gate (3.2 m wide, the `frontD` of section 10.2), across the yard between washing lines, a woodpile and a parked sledge, out by the back gate into Parkveien. Saves about 40 m and the hairpin; ice in the gateway, a boy with a sled in the yard.
 
 The driver takes neither. A run that takes both cleanly gains 3 to 5 s.
+
+**As built (D2).** `drive-town.js` holds the route as pieces (`SECTIONS`: straights and arcs with widths and heights, sampled every metre), the surfaces as patches, the two shortcuts as corridors of their own, and the scripted driver. It differs from the table above in these ways:
+
+- **Heights.** Welhavens gate climbs 24 → 28 m and Parkveien 28 → 35 m, not 24 → 32 → 35. The 5.1 car could not reach 70 km/h up the steeper street.
+- **Turns.** The turns keep their angles. The radii are as wide as the streets allow (Universitetsgata's 105° left R 40, the hairpin R 13), and Slottsbakken has two gentle bends.
+- **Ice.** Ice patches 2, 5, 7 and 9 sit in the braking zones before the turns, about 20 to 45 m before each.
+- **The shortcut across the ring** runs from 5 m past the ring's way in to 5 m before its way out. It is loose snow, 6 m between the heaps, and it gains 3.3 s for the driver.
+- **The yard** is one round arc from 55 m before the hairpin to 45 m after it. Its gateways are 4.2 m wide with ice in the first, and the yard is cobbles 11 m across. It gains 2.8 s.
+- **The scale.** `ROUTE.scale` scales every straight, so the length is one number.
+
+**Choice A.** The route is drawn at two thirds and the clocks are set from the run. With the 5.1 car, even a perfect driver needs about 1:42 for 1,550 m, so the 1:30 clock cannot hold. The clocks are `DIFF` in `drive-town.js`, one number each: easy 2:12, normal 1:53, hard 1:46. They are set again from the run with traffic in D4. The user may still choose B instead (a shorter route).
 
 **What is still from memory**, for the coding session to check against a map or photographs from about 1950 (Oslo byarkiv, oslobilder.no, kartverket's historical maps): which of these streets had tram rails in 1952 (the plan puts them on Kristian Augusts gate, the lower Pilestredet, Holbergs plass, Welhavens gate and the upper Pilestredet), which side of each street the landmarks stand on, and which corner of the stadium the corner building is (`vikersund-gp/models/SKATE-MODELS.md` on the skating's branch says where it is in the stadium's own frame). The route itself is not open: it is the user's.
 
@@ -189,15 +200,15 @@ The clock stops when the car's nose crosses the line. Then the bay: the player s
 | Figure | Window |
 | --- | --- |
 | Length along the driver's line | 1,450 to 1,650 m |
-| The driver's time on normal, without traffic | 1:20 to 1:24 |
-| The driver's time on normal, with traffic | 1:22 to 1:26 |
+| The driver's time on normal, without traffic | 6 to 10 s under the normal clock (was 1:20 to 1:24 under 1:30) |
+| The driver's time on normal, with traffic | 4 to 8 s under the normal clock (was 1:22 to 1:26) |
 | The driver's top speed (Karl Johans gate) | 95 to 110 km/h |
 | The driver's slowest turn (the hairpin into Parkveien) | 25 to 35 km/h |
-| The driver's top speed on Welhavens gate | 80 to 95 km/h |
-| The driver's average | 62 to 70 km/h |
-| Time sliding at more than 10° | 12 to 25 s of the run |
+| The driver's top speed on Welhavens gate | 70 to 90 km/h (was 80 to 95) |
+| The driver's average | 50 to 60 km/h (was 62 to 70) |
+| Time sliding at more than 10° | 5 to 25 s of the driver's run (was 12 to 25; checked by hand in D3) |
 | The driver touches | nothing |
-| Each shortcut, driven by the driver when told to | gains 1.5 to 3 s |
+| Each shortcut, driven by the driver when told to | gains 1.5 to 3.5 s (was 3) |
 | Twenty runs with seeds 1 to 20 | the times within 2.5 s of each other; no traffic jam that cannot be passed |
 
 ### 5.3 If a window will not hold
@@ -507,3 +518,4 @@ Chosen by the plan and kept by the user, but for the tenth, which is new:
 | 2026-12-13 | First plan, from the user's brief (and the user's word that the start is the Royal Palace), olympics.com, olympedia.org and snl.no on the opening, and the Royal Court's page on its cars. Nothing built. |
 | 2026-12-13 | **The route is the user's own**, drawn on an aerial photograph and matched to the street map: Karl Johans gate, Universitetsgata, St. Olavs plass, St. Olavs gate, Pilestredet, Edvard Storms gate, Holbergs plass, Welhavens gate, Parkveien, Pilestredet to Bislett's north-west corner; 2.3 km, drawn at two thirds. Section 4.2 is rewritten (nine sections, the traced points, new shortcuts: across St. Olavs plass and through a yard at the hairpin); the windows of 5.2 follow (length, average, a top speed for Welhavens gate); section 10.2 gains `lmHospital` and `lmGallery`. The user kept the plan's other choices. |
 | 2026-12-13 | **D1 built**: `drive-physics.js` (the car, a fixed step of 1/120 s in two substeps, each wheel's spin stepped implicitly, one tyre curve for both slips) and `vikersund-gp/drive/check.mjs` with every window of 5.1 inside. Changed from the plan, in 3.1: the torque curve to match 141 hp; a worn differential's friction (a truly open one made the held slide impossible); 66 % front brakes; shifting by the road's speed; rolling 0.016 plus the snow's drag. In 3.2: the self-aligning pull turns the wheel 85 % of the way into the slide, not half. In the check: the held slide is set up already sliding and then held (a thrown slide depends on the hand that throws it), and the steady circle is felt for from 30 km/h up. No window moved. |
+| 2026-12-13 | **D2 built**: the route as numbers in `drive-town.js` (pieces, surfaces, the two shortcuts, a racing line by least bending inside the banks, a speed plan, the scripted driver) and the route's section of the check, every figure inside. The car could not run the two-thirds route in 1:20, so under choice A (the parent session's ruling while the user decides between A and B) the clocks are set from the run: normal 1:53, easy 2:12, hard 1:46. Windows moved in 5.2: the driver's times are relative to the normal clock; Welhavens gate's top speed 70 to 90 km/h; the average 50 to 60 km/h; the driver's sliding 5 to 25 s; a shortcut's gain up to 3.5 s. Changed in 4.2: Welhavens gate and Parkveien are less steep (24 → 28 → 35 m); ice patches 2, 5, 7 and 9 are moved into the braking zones; the yard is one round arc. A hit counts only above 0.5 m/s into the bank. |

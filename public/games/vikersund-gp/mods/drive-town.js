@@ -73,12 +73,12 @@
       ],
     },
     {
-      n: 7, name: { en: 'Welhavens gate', nb: 'Welhavens gate' }, h: [24, 32],
+      n: 7, name: { en: 'Welhavens gate', nb: 'Welhavens gate' }, h: [24, 28],
       turn: { a: 36, street: 'Welhavens gate' },
       pieces: [{ a: 36, R: 60, w: 9 }, { L: 75, w: 9 }, { a: 22, R: 150, w: 9 }, { L: 39.7, w: 9 }],
     },
     {
-      n: 8, name: { en: 'Parkveien', nb: 'Parkveien' }, h: [32, 35],
+      n: 8, name: { en: 'Parkveien', nb: 'Parkveien' }, h: [28, 35],
       turn: { a: -107, street: 'Parkveien', hairpin: true },
       pieces: [{ a: -107, R: 13, w: 10 }, { L: 90.7, w: 8 }],
     },
@@ -88,6 +88,9 @@
       pieces: [{ a: 48, R: 50, w: 11 }, { L: 138.1, w: 10 }, { L: 60, w: 8 }], // the last 60 m a lane between crowds
     },
   ];
+  // The straights' scale: 1 is the two thirds of DRIVE.md 4.2 (about 1,550 m). One number, so the run's length can
+  // follow the user's choice of route length or clock (DRIVE.md 12).
+  const ROUTE = { scale: 1 };
   const BAY = 35; // past the line: the bay before the stadium's door
   const START_PSI = 34 * RAD; // south-east down the hill (34° south of east, as the user's line leaves the Palace)
   const STEP = 1; // m between samples of a centre line
@@ -148,11 +151,34 @@
     const a = [from.x, from.z], b = [to.x, to.z];
     const ta = [Math.cos(from.psi) * pull, Math.sin(from.psi) * pull];
     const tb = [Math.cos(to.psi) * pull, Math.sin(to.psi) * pull];
-    const at = (t) => {
+    let at = (t) => {
       const t2 = t * t, t3 = t2 * t;
       const h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
       return [h00 * a[0] + h10 * ta[0] + h01 * b[0] + h11 * tb[0], h00 * a[1] + h10 * ta[1] + h01 * b[1] + h11 * tb[1]];
     };
+    // pull 'arc': straight on, one round arc as wide as the two lines allow, straight on
+    if (pull === 'arc') {
+      const ca = Math.cos(from.psi), sa = Math.sin(from.psi), cb = Math.cos(to.psi), sb = Math.sin(to.psi);
+      const den = ca * sb - sa * cb; // where the two lines cross: a + p*ua = b - q*ub
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const p = (dx * sb - dz * cb) / den, q = (ca * dz - sa * dx) / den;
+      const th = Math.abs(wrap(to.psi - from.psi));
+      const tl = Math.min(p, q) * 0.98, R = tl / Math.tan(th / 2);
+      const p0 = [a[0] + ca * (p - tl), a[1] + sa * (p - tl)];
+      const side = Math.sign(den); // + turns right in this frame
+      const cx = p0[0] - sa * R * side, cz = p0[1] + ca * R * side;
+      const L1 = p - tl, La = R * th, L2 = q - tl, tot = L1 + La + L2;
+      at = (t) => {
+        const s = t * tot;
+        if (s <= L1) return [a[0] + ca * s, a[1] + sa * s];
+        if (s <= L1 + La) {
+          const ang = from.psi + side * (s - L1) / R;
+          return [cx + Math.sin(ang) * R * side, cz - Math.cos(ang) * R * side];
+        }
+        const r = tot - s;
+        return [b[0] - cb * r, b[1] - sb * r];
+      };
+    }
     // walk it at about STEP
     const fine = [];
     for (let i = 0; i <= 2000; i++) fine.push(at(i / 2000));
@@ -186,7 +212,7 @@
     const all = [];
     const secStart = [];
     let s0 = 0;
-    const SCALE = globalThis.__driveScale || 1;
+    const SCALE = globalThis.__driveScale || ROUTE.scale;
     for (const sec of SECTIONS) {
       secStart.push(s0);
       for (const p0 of sec.pieces) {
@@ -232,13 +258,17 @@
       const i = clamp(Math.round(s / STEP), 0, main.n - 1);
       return { x: main.x[i], z: main.z[i], psi: main.psi[i], s: i * STEP };
     };
-    const ringIn = secStart[3] + 11 * 0.5, ringOut = secStart[3] + 11 + 56.1 + 11 * 0.5;
-    const sc1 = joinLine(at(ringIn), at(ringOut), 14, 4.2);
+    // across St. Olavs plass: from the ring's way in to its way out, straight over the middle between the heaps
+    const RG = [5.5, -5, 14]; // the joins past the ring's way in and before its way out, and the pull
+    const ringIn = secStart[3] + RG[0], ringOut = secStart[3] + 11 + 56.1 + 11 + RG[1];
+    const sc1 = joinLine(at(ringIn), at(ringOut), RG[2], (t) => (t < 0.15 || t > 0.85 ? 8 : 6));
     sc1.id = 'ring';
     sc1.join = [ringIn, ringOut];
     sc1.surf = 'loose';
-    const yardIn = secStart[7] - 34, yardOut = secStart[7] + 24.3 + 26;
-    const sc2 = joinLine(at(yardIn), at(yardOut), 26, (t) => (t < 0.12 || t > 0.88 ? 3.4 : 9));
+    // through the yard at the hairpin: a gateway in Welhavens gate, the yard, the back gate onto Parkveien
+    const YD = [55, 45, 'arc']; // the gateway before the hairpin, the back gate after it, one round arc between
+    const yardIn = secStart[7] - YD[0], yardOut = secStart[7] + 24.3 + YD[1];
+    const sc2 = joinLine(at(yardIn), at(yardOut), YD[2], (t) => (t < 0.06 || t > 0.94 ? 8 : t < 0.16 || t > 0.84 ? 4.2 : 11));
     sc2.id = 'yard';
     sc2.join = [yardIn, yardOut];
     sc2.surf = 'cobbles';
@@ -271,7 +301,7 @@
       // 7: the braking zone at the top of Welhavens gate
       { n: 7, s0: turnAt(8) - 30, s1: turnAt(8) - 19, d0: -4.5, d1: 4.5 },
       // 8: the hairpin's way out, in the shade
-      { n: 8, s0: S(8) + 30, s1: S(8) + 42, d0: -4, d1: 4 },
+      { n: 8, s0: S(8) + 42, s1: S(8) + 54, d0: -4, d1: 4 },
       // 9: forty metres before the line
       { n: 9, s0: finish - 46, s1: finish - 36, d0: -4, d1: 2 },
     ];
@@ -399,7 +429,7 @@
       if (n.margin < 0.7) return SURF.loose; // the last bit before a bank
       if (n.c !== 0) {
         // a shortcut: its own surface, ice in the yard's gateway
-        if (C.id === 'yard' && (n.s < 6 || n.s > C.len - 5)) return SURF.ice;
+        if (C.id === 'yard' && n.s > C.len * 0.08 && n.s < C.len * 0.14) return SURF.ice;
         return SURF[C.surf] || SURF.loose;
       }
       const s = n.s, d = n.d;
@@ -408,11 +438,11 @@
       const g = T.rails.gauge;
       for (const r of T.rails.along) {
         if (s < r.s0 || s > r.s1) continue;
-        for (const tc of r.tracks) if (Math.abs(Math.abs(d - tc) - g) < 0.09) return SURF.rail;
+        for (const tc of r.tracks) if (Math.abs(Math.abs(d - tc) - g) < 0.07) return SURF.rail;
       }
       for (const r of T.rails.across) {
         if (Math.abs(s - r.s) > 4) continue;
-        for (const tc of r.tracks) if (Math.abs(Math.abs(s - r.s - tc) - g) < 0.09) return SURF.rail;
+        for (const tc of r.tracks) if (Math.abs(Math.abs(s - r.s - tc) - g) < 0.07) return SURF.rail;
       }
       if (inPatch(T.sand, s, d)) return SURF.sand;
       if (inPatch(T.cobbles, s, d)) return SURF.cobbles;
@@ -469,10 +499,20 @@
   // speed plan from the grip under it; and hands that steer the front tyres' slip (from where they would roll, so the
   // opposite lock a slide needs comes by itself), a throttle that holds a slide in the tight turns, and the brakes.
   const DRV = {
-    margin: 1.6, // m kept from a bank by the line (the car is 1.95 wide)
+    margin: 2.1, // m kept from a bank by the line (the car is 1.95 wide)
     gripUse: 0.5, // of g, round a bend at the plan's speed
     brakeA: 4.2, // m/s² the plan brakes with on snow
     look: 0.45, // s of look-ahead for the steering
+    kErr: 0.6, // the hands: how hard they answer the way to the line ahead, a yaw too fast or slow, a metre off the line
+    kYaw: 1.6,
+    kOff: 0.05,
+    slideK: 1 / 120, // bends tighter than this, taken slower than slideV, are slid
+    slideV: 90 / 3.6,
+    slideMin: 42 / 3.6, // (slower than this, in first gear, the throttle is too sharp to hold a slide with)
+    slideB: 22 * RAD, // the slide's angle there
+    slideT0: 0.45, // and the throttle that holds it: steady, more as it straightens, less as it grows
+    slideKb: 1.5,
+    slideKd: 2.5,
   };
 
   function makeLine(T, shortcut) {
@@ -499,7 +539,7 @@
     // every other sample is enough for the smoothing
     const d = new Float64Array(n);
     const lim = new Float64Array(n);
-    for (let i = 0; i < n; i++) lim[i] = Math.max(0, ws[i] / 2 - DRV.margin);
+    for (let i = 0; i < n; i++) lim[i] = Math.max(0, ws[i] / 2 - Math.min(DRV.margin, Math.max(1.4, ws[i] / 2 - 0.6)));
     const px = new Float64Array(n), pz = new Float64Array(n);
     const nx = new Float64Array(n), nz = new Float64Array(n);
     for (let i = 0; i < n; i++) {
@@ -596,6 +636,16 @@
       this.o = o;
       this.line = makeLine(T, o.shortcut);
       this.plan = speedPlan(T, this.line, o);
+      // where the driver slides (4.3): the tight bends, from a little before the apex to their way out
+      const L = this.line;
+      this.slideAt = new Uint8Array(L.n);
+      if (o.slide !== false) {
+        for (let i = 0; i < L.n; i++) {
+          let k = 0;
+          for (let j = Math.max(0, i - 6); j <= Math.min(L.n - 1, i + 2); j++) k = Math.max(k, Math.abs(L.k[j]));
+          if (k > DRV.slideK && this.plan[i] < DRV.slideV && this.plan[i] > DRV.slideMin) this.slideAt[i] = 1;
+        }
+      }
       this.i = 0;
       this.pb = 0;
       this.horn = 0;
@@ -628,7 +678,7 @@
       const err = wrap(want - chi);
       const k = L.k[Math.min(L.n - 1, i + Math.round(v * 0.15))];
       const rWant = v * k + err * 1.2;
-      const fs = clamp(err * 0.6 + (rWant - s.r) * 1.6 + Math.atan(CAR.L * k) * 0.5, -12 * RAD, 9 * RAD);
+      const fs = clamp(err * DRV.kErr + (rWant - s.r) * DRV.kYaw + Math.atan(CAR.L * k) * 0.5 - clamp(off, -2, 2) * DRV.kOff, -12 * RAD, 9 * RAD);
       const steer = clamp(((v > 2 ? s.align : 0) + fs) / CAR.steerMax, -1, 1);
       // the speed: the plan a little ahead (the car takes time to answer)
       const j = Math.min(L.n - 1, i + Math.round(v * 0.25 + 1));
@@ -638,19 +688,25 @@
       if (dv > 0.6) throttle = 1;
       else if (dv > -0.4) throttle = clamp(0.3 + dv * 0.5, 0, 1);
       else brake = clamp(-dv * 0.35, 0, 1);
-      // a slide that grows past 25° wants less throttle
       const b = Math.abs(s.beta);
-      if (b > 25 * RAD) throttle *= 0.4;
-      // the horn before every crossing and turn with people (the run counts it)
-      return { steer, throttle, brake, hands: true, tc: true, abs: true, horn: false, off };
+      const db = (b - this.pb) / DT;
+      this.pb = b;
+      let tc = true;
+      // in a tight bend, on the way out: the throttle swings the tail out and holds it there
+      if (this.slideAt[i] && brake === 0 && v > 6) {
+        throttle = clamp(DRV.slideT0 + (DRV.slideB - b) * DRV.slideKb - db * DRV.slideKd, 0.15, 1);
+        tc = false;
+      } else if (b > 25 * RAD) throttle *= 0.4; // a slide that grows past 25° wants less throttle
+      return { steer, throttle, brake, hands: true, tc, abs: true, horn: false, off };
     }
   }
 
   // ---------- one run: the car, the town and the clock ----------
   const DIFF = {
-    easy: { clock: 105, help: 0.6, tc: true, abs: true, penalty: 3 },
-    normal: { clock: 90, help: 0.3, tc: true, abs: false, penalty: 5 },
-    hard: { clock: 84, help: 0, tc: false, abs: false, penalty: 5 },
+    // choice A: the route as drawn, the clocks from the run (the driver about 8 s under normal); one number each
+    easy: { clock: 132, help: 0.6, tc: true, abs: true, penalty: 3 },
+    normal: { clock: 113, help: 0.3, tc: true, abs: false, penalty: 5 },
+    hard: { clock: 106, help: 0, tc: false, abs: false, penalty: 5 },
   };
 
   class Run {
@@ -687,7 +743,7 @@
       const help = this.diff.help;
       const full = Object.assign({ help, tc: this.diff.tc || inp.tc, abs: this.diff.abs || inp.abs }, inp);
       if (this.driver) {
-        full.tc = true;
+        full.tc = inp.tc;
         full.abs = true;
         full.help = 0;
       }
@@ -751,7 +807,7 @@
     }
   }
 
-  const api = { SECTIONS, BAY, STEP, DRV, DIFF, town, makeLine, speedPlan, Driver, Run };
+  const api = { ROUTE, SECTIONS, BAY, STEP, DRV, DIFF, town, makeLine, speedPlan, Driver, Run };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (typeof window !== 'undefined' ? window : globalThis).DriveTown = api;
 })();
