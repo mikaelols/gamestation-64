@@ -101,14 +101,14 @@
     along('lorry', S(2) + 220, S(2) + 95, -26, 'left'); // crates on the back
     items.push({ id: id++, kind: 'van', mode: 'still', s: S(3) + 95, d: wAt(S(3) + 95) / 2 - 1.0, len: 4.6, wid: 1.85, m: 2200, trig: -1e9, delay: 0, state: 'go', v: 0, vd: 0, doors: true, paint: '#4a3a2a' }); // double-parked
     along('saloon', S(3) + 260, S(3) + 70, -30, 'left');
-    across('tram', X1, 45, -45, X1 - 165, 25, { tramDir: -1 }); // crossing 1: a tram is due
+    across('tram', X1, 45, -45, X1 - 165, 25, { tramDir: -1, model: 'new', len: 15.4 }); // crossing 1: a tram is due (the new kind)
     along('small', S(4) + 20, S(4) - 90, 20, 2.2, { end: S(4) + 11 + 50 }); // round the ring ahead, slowly, and off by another street
-    along('tram', S(6) - 6, S(5) - 25, -25, -1.6, { rails: true, end: S(5) + 8 }); // the lower Pilestredet, coming
+    along('tram', S(6) - 6, S(5) - 25, -25, -1.6, { rails: true, end: S(5) + 8, trailer: true, len: 19.2 }); // the lower Pilestredet, coming, with its trailer
     // crossing 2, Holbergs plass: the constable stops these if the horn sounds 60 to 25 m before
     across('van', X2, -32, 32, X2 - 80, 25, { constable: true });
     across('tram', X2, 46, -46, X2 - 74, 24, { constable: true, tramDir: -1 });
-    along('tram', S(7) + 55, S(7) - 60, 25, 1.6, { rails: true, end: S(8) - 4 }); // Welhavens gate: one to pass
-    along('tram', S(8) - 4, S(6) - 90, -25, -1.6, { rails: true, end: S(7) + 8 }); // and one coming
+    along('tram', S(7) + 55, S(7) - 60, 25, 1.6, { rails: true, end: S(8) - 4, model: 'new', len: 15.4 }); // Welhavens gate: one to pass
+    along('tram', S(8) - 4, S(6) - 90, -25, -1.6, { rails: true, end: S(7) + 8, trailer: true, len: 19.2 }); // and one coming, with its trailer
     along('sledge', S(7) + 150, S(7) + 35, 8, 'right');
     along('kicksled', S(8) + 60, S(8) - 40, 12, wAt(S(8) + 60) / 2 - 0.9);
     // the brewery's lorry backs out of its gate as the car comes; it stops if the horn sounds in time

@@ -213,13 +213,14 @@
         c.fillStyle = 'rgba(0,0,0,0.25)';
         c.fillRect(w * 0.27, h * 0.78, w * 0.46, h * 0.03);
       });
-      const banner = (text, wide) =>
-        paint(1024, 128, (c, w, h) => {
+      const banner = (text, wide, tall = 128) =>
+        paint(1024, tall, (c, w, h) => {
           c.fillStyle = '#f4efe2';
           c.fillRect(0, 0, w, h);
           c.strokeStyle = '#7a1f22';
           c.lineWidth = 6;
           c.strokeRect(6, 6, w - 12, h - 12);
+          c.translate(0, (h - 128) / 2);
           // the five rings, small, on the left
           const cols = ['#1d5fb4', '#111111', '#c8102e', '#f2c014', '#1f8a3b'];
           for (let i = 0; i < 5; i++) {
@@ -240,6 +241,7 @@
         front: W.texture(front, true),
         finish: W.texture(banner('BISLETT', true)),
         welcome: W.texture(banner('VELKOMMEN TIL OSLO')),
+        welcomeKit: W.texture(banner('VELKOMMEN TIL OSLO', false, 176)), // streetBanner's cloth, 7.0 by 1.2
       };
       return pics;
     }
@@ -670,8 +672,8 @@
             sc = lin(tints.bus?.second || '#e9dfc2');
             break;
           case 'tram':
-            // the old motor car: 9.8 m, inside the traffic's 11.5 m box (the new one is 15.4)
-            name = 'tramOld';
+            // the old motor car (9.8 m, with its trailer 19.1 m) or the new one (15.4 m): the traffic's box is their length
+            name = it.model === 'new' && D.part('tramNew') ? 'tramNew' : 'tramOld';
             pc = lin(tints.tram?.paint || '#86aed0');
             sc = lin(tints.tram?.second || '#efe6c8');
             break;
@@ -692,10 +694,17 @@
         const root = new Group();
         parent.add(root);
         // the model's origin is under the middle of its wheelbase: the traffic's box is centred on the whole length
-        const boxes = E.boxes || [E.box];
+        const boxes = (E.boxes || [E.box]).slice();
+        // the old tram's trailer, hitched behind it
+        const TT = K.tramTrailer;
+        const trailer = name === 'tramOld' && it.trailer && TT && geo('tramTrailer', pc, sc);
+        const tx = trailer ? (E.hitch?.rear?.[0] ?? -5.05) - (TT.hitch?.front?.[0] ?? 4.65) : 0;
+        if (trailer) boxes.push(TT.box.map((b) => [b[0] + tx, b[1], b[2]]));
         const x0 = Math.min(...boxes.map((b) => b[0][0])), x1 = Math.max(...boxes.map((b) => b[1][0]));
         root.position.x = -(x0 + x1) / 2;
         mesh(body, root).castShadow = true;
+        if (trailer) mesh(trailer, root, [tx, 0, 0]).castShadow = true;
+        if (name === 'tramNew' && D.part(E.parts?.sign || 'tramSign')) mesh(geo(E.parts?.sign || 'tramSign'), root, null, signMat('tram', '11  BISLETT'));
         const v = { root, wheels: [], horse: null, dist: 0, lastX: null, lastZ: 0 };
         const wp = E.wheel?.part && geo(E.wheel.part);
         if (wp)
@@ -754,6 +763,17 @@
         const v = { body, geos, who, pose: 'stand', dist: 0, lastX: null, lastZ: 0, hat: null, sled: null, kick: null };
         if (who === 'pedMan' && D.part('pedHat')) v.hat = mesh(geo('pedHat', sc, sc), parent);
         if (it.sled && D.part('sledSmall')) v.sled = mesh(geo('sledSmall'), parent, [-(PP.sled?.behind || 1.25), 0, 0]);
+        // its string, from his hand (as the pose holds it) to the sled's tie
+        const STR = PP.walkers?.pedBoy?.string;
+        if (v.sled && STR?.hand) {
+          const sg = builder().box(0, 0, 0, 0, 0, 1, -0.007, 0.007, -0.007, 0.007, lin('#5a4a36')).geometry();
+          owned.push(sg);
+          v.string = mesh(sg, parent);
+          v.string.rotation.order = 'YZX';
+          const tie = PP.sled?.tie || [0.425, 0.185, 0];
+          v.tie = [-(PP.sled?.behind || 1.25) + tie[0], tie[1], tie[2]];
+          v.hands = STR.hand;
+        }
         if (who === 'kick' && D.part('kicksled')) {
           v.kick = mesh(geo('kicksled'), parent);
           v.kick.visible = false;
@@ -825,6 +845,15 @@
                 const key = pose === 'A' ? 'StepA' : pose === 'B' ? 'StepB' : pose === 'leap' ? 'Leap' : pose === 'down' ? 'Down' : 'Look';
                 if (pose === 'down') mv.hat.position.set(0.95, 0.02, 0.55); // it flew: on the snow beside him
                 else if (H[key]) mv.hat.position.set(H[key][0], H[key][1], H[key][2]);
+              }
+              if (mv.string) {
+                const key = pose === 'A' ? 'StepA' : pose === 'B' ? 'StepB' : pose === 'leap' ? 'Leap' : pose === 'down' ? 'Down' : 'Look';
+                const h = mv.hands[key] || mv.hands.Look, tp = mv.tie;
+                const dx = tp[0] - h[0], dy = tp[1] - h[1], dz = tp[2] - h[2];
+                mv.string.position.set(h[0], h[1], h[2]);
+                mv.string.scale.x = Math.hypot(dx, dy, dz);
+                mv.string.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, Math.hypot(dx, dz)));
+                mv.string.visible = pose !== 'leap';
               }
               if (mv.kick) mv.kick.visible = pose === 'leap' || pose === 'down';
               if (mv.sled) mv.sled.visible = pose !== 'leap';
@@ -988,6 +1017,65 @@
         while (chunks.length <= k) chunks.push({ fronts: builder(), roofs: builder(), things: builder(), models: builder(), models2: builder(), group: null });
         return chunks[k];
       };
+      /** a point d to the right of the route at s */
+      const P = (s, d) => {
+        const q = T.pointAt(s);
+        return { x: q.x - Math.sin(q.psi) * d, z: q.z + Math.cos(q.psi) * d, h: q.h, psi: q.psi, w: q.w };
+      };
+      // the cross streets (7.3): an open mouth at each crossing (the cross traffic comes out of it), and two side
+      // streets shut by the bank and trestles
+      const MOUTHS = T.crossings.map((c) => ({ s: c.s, half: 5, sides: [-1, 1], open: true }));
+      MOUTHS.push({ s: T.secStart[2] + 200, half: 4.5, sides: [1], open: false }, { s: T.secStart[6] + 100, half: 4.5, sides: [-1], open: false });
+      const inMouth = (s, side, pad = 0) => MOUTHS.some((m) => m.sides.includes(side) && Math.abs(s - m.s) < m.half + pad);
+      // what already stands on the pavements: lamps, poles, kiosks (a point and its radius)
+      const spots = [];
+      const free = (x, z, rad) => spots.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + rad);
+      const take = (x, z, rad) => spots.push({ x, z, r: rad });
+      /** a wire or a rope from a to b ({ x, y, z }): two thin strips, crossed, seen from either side */
+      const wire = (B, a, b, rad = 0.012, colr = C.lamp) => {
+        const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz);
+        if (L < 0.05) return;
+        const ox = (-dz / L) * rad, oz = (dx / L) * rad;
+        const A = [a.x, a.y, a.z], Bv = [b.x, b.y, b.z];
+        const at = (p, x, y, z) => [p[0] + x, p[1] + y, p[2] + z];
+        B.quad(at(A, 0, -rad, 0), at(Bv, 0, -rad, 0), at(Bv, 0, rad, 0), at(A, 0, rad, 0), colr);
+        B.quad(at(A, 0, rad, 0), at(Bv, 0, rad, 0), at(Bv, 0, -rad, 0), at(A, 0, -rad, 0), colr);
+        B.quad(at(A, -ox, 0, -oz), at(A, ox, 0, oz), at(Bv, ox, 0, oz), at(Bv, -ox, 0, -oz), colr);
+        B.quad(at(Bv, -ox, 0, -oz), at(Bv, ox, 0, oz), at(A, ox, 0, oz), at(A, -ox, 0, -oz), colr);
+      };
+      /** the kit's banks (snowBankA and B, 3 m sections) along a run of corridor Cr on `side`, closed by their ends */
+      const BK = KT.bank || {};
+      function kitBank(Cr, side, s0, s1) {
+        const L = BK.length || 3, n = Math.floor((s1 - s0) / L);
+        if (n < 1) return;
+        const off = (s1 - s0 - n * L) / 2;
+        const at = (s) => {
+          const k = Math.max(0, Math.min(Cr.n - 1, Math.round(s / Town.STEP)));
+          const ps = Cr.psi[k], d = side * (Cr.w[k] / 2 + (BK.width || 1.3) / 2);
+          return { x: Cr.x[k] - Math.sin(ps) * d, z: Cr.z[k] + Math.cos(ps) * d, h: Cr.h[k], psi: ps };
+        };
+        const chOf = (s, q) => chunkOf(Cr === main ? s : T.locate(q.x, q.z)?.s ?? 0);
+        // its −z (the sand at its foot) to the street: +x is along the route on the right, against it on the left
+        const turn = side * (Math.PI / 2);
+        for (let a = 0; a < n; a++) {
+          const s = s0 + off + (a + 0.5) * L;
+          const q = at(s);
+          const name = r() < 0.5 && kit('snowBankB') ? 'snowBankB' : 'snowBankA';
+          chOf(s, q).models.part(kit(name), q.x, q.h - 0.02, q.z, q.psi + turn);
+        }
+        const ends = BK.ends || { '+x': 'snowBankEnd', '-x': 'snowBankEndB' };
+        for (const [s, dir] of [[s0 + off, -1], [s0 + off + n * L, 1]]) {
+          const nm = dir * side > 0 ? ends['+x'] : ends['-x'];
+          if (!kit(nm)) continue;
+          const q = at(s - dir * 0.01);
+          // the end joins the section's face: put its origin there, on the section's own line
+          const k = Math.max(0, Math.min(Cr.n - 1, Math.round((s - dir * L / 2) / Town.STEP)));
+          const ps = Cr.psi[k];
+          const fx = Math.cos(ps) * dir * (L / 2), fz = Math.sin(ps) * dir * (L / 2);
+          const m = at(s - dir * (L / 2));
+          chOf(s, q).models.part(kit(nm), m.x + fx, m.h - 0.02, m.z + fz, ps + turn);
+        }
+      }
 
       // the streets: the road picture over every corridor, the patches on top, the banks at the edges
       const roadB = builder(), patchB = builder(), bankB = builder();
@@ -1023,12 +1111,13 @@
             // a run of samples whose bank point is not inside another corridor
             const open = (k) => {
               const ps = Cr.psi[k], d = side * (Cr.w[k] / 2 + 0.7);
-              return insideAny(Cr.x[k] - Math.sin(ps) * d, Cr.z[k] + Math.cos(ps) * d, 0) ;
+              return insideAny(Cr.x[k] - Math.sin(ps) * d, Cr.z[k] + Math.cos(ps) * d, 0) || (Cr === main && MOUTHS.some((m) => m.open && m.sides.includes(side) && Math.abs(k * Town.STEP - m.s) < m.half));
             };
             while (i < Cr.n - 1 && open(i)) i++;
             let j = i;
             while (j < Cr.n - 1 && !open(j)) j++;
-            if (j - i >= 2) {
+            if (j - i >= 2 && kit('snowBankA')) kitBank(Cr, side, i * Town.STEP, j * Town.STEP);
+            else if (j - i >= 2) {
               const hgt = 0.55 + r() * 0.3;
               ribbon(bankB, Cr, i * Town.STEP, j * Town.STEP, (k) => side * (Cr.w[k] / 2), (k) => side * (Cr.w[k] / 2), 0, C.bank, 8, [
                 [0, 0, C.bankFoot],
@@ -1097,9 +1186,29 @@
       // the fronts of the street kit: each picked at random, placed with its foot on the pavement's back line
       const FRONTS = ['frontA', 'frontB', 'frontC', 'frontD', 'frontE', 'frontFunkA', 'frontFunkB'].filter((n) => kit(n) && KT.fronts?.[n]);
       const SHOPS = { 2: 1, 3: 1, 6: 1, 7: 1, 9: 1 };
+      const sectionAt = (s) => main.sec[Math.min(main.n - 1, Math.max(0, Math.round(s / Town.STEP)))];
+      // the Games' dressing on a front (7.3): its flags and garlands at the places its meta gives, on the busy streets
+      const GAMES = { 2: 1, 3: 1, 6: 1, 7: 1, 9: 1 };
+      function dress(F, fw, y, phi, sec, ch) {
+        if (!GAMES[sec]) return;
+        if (kit('wallFlag'))
+          for (const fl of F.flags || []) {
+            if (r() > 0.5) continue;
+            const [x, z] = fw(fl.at[0], fl.at[2]);
+            ch.models2.part(kit('wallFlag'), x, y + fl.at[1], z, phi - (fl.turn || 0) * RAD);
+          }
+        if (kit('garland'))
+          for (const g of F.garlands || []) {
+            if (r() > 0.4) continue;
+            const [x, z] = fw(g.at[0], g.at[2]);
+            ch.models.part(kit('garland'), x, y + g.at[1], z, phi - (g.turn || 0) * RAD);
+          }
+      }
       /** a modelled front at s on `side`: returns the length used */
-      function modelFront(s, side, sec, set) {
-        const name = FRONTS[Math.floor(r() * FRONTS.length)];
+      function modelFront(s, side, sec, set, room = 1e9) {
+        const fit = FRONTS.filter((n) => KT.fronts[n].width + 0.2 <= room);
+        if (!fit.length) return room;
+        const name = fit[Math.floor(r() * fit.length)];
         const F = KT.fronts[name];
         const len = F.width;
         const q = T.pointAt(s + len / 2);
@@ -1130,6 +1239,16 @@
             const c = { x, y: y + F.clock.at[1], z, phi: phi - (F.clock.turn || 0) * RAD };
             clocks.push(c);
             ch.models.part(kit('clockBracket'), c.x, c.y, c.z, c.phi);
+          }
+          dress(F, fw, y, phi, sec, ch);
+          // a post box on the wall, clear of the shops and the door (7 cm before the wall: the courses stand proud)
+          if (kit('postBox') && SHOPS[sec] && r() < 0.2) {
+            const half = (KT.shop?.width || 8) / 2 + 0.4;
+            const cand = [-len / 2 + 1.4, len / 2 - 1.4, 0].filter((x) => (F.shops || []).every((sp) => Math.abs(sp.at[0] - x) > half) && Math.abs((F.door ?? 99) - x) > 1.4 && !(F.gate && x > F.gate.from - 0.6 && x < F.gate.to + 0.6));
+            if (cand.length) {
+              const [x, z] = fw(cand[Math.floor(r() * cand.length)], 0.07);
+              ch.models.part(kit('postBox'), x, q.h + (KT.postBox?.hang || 1.35), z, phi);
+            }
           }
         }
         return len + 0.2;
@@ -1176,6 +1295,40 @@
         return len + 0.5 + r() * 3;
       }
 
+      // the corner blocks (frontCorner) at both sides of every mouth, where the L of their two fronts is clear of
+      // the streets; the fronts keep out of the mouths and the corners
+      const reserved = { '-1': [], 1: [] };
+      for (const m of MOUTHS) {
+        for (const side of m.sides) {
+          reserved[side].push([m.s - m.half - 4.5, m.s + m.half + 4.5]);
+          const CF = KT.fronts?.frontCorner;
+          if (!kit('frontCorner') || !CF) continue;
+          for (const dir of [-1, 1]) {
+            const sc = m.s + dir * (m.half + 4.5);
+            const q = T.pointAt(sc);
+            const o = P(sc, side * (q.w / 2 + 4.5));
+            const u = [Math.cos(q.psi) * dir, Math.sin(q.psi) * dir]; // along the route, away from the mouth
+            const v = [-Math.sin(q.psi) * side, Math.cos(q.psi) * side]; // along the cross street, away from the route
+            // its +x and +z are the two fronts' runs; +z is +x turned a quarter to the right (x, z) -> (−z, x)
+            const [X, Z] = -u[1] * v[0] + u[0] * v[1] > 0 ? [u, v] : [v, u];
+            const phi = Math.atan2(Z[1], Z[0]);
+            const fw = (a, b) => [o.x + a * X[0] + b * Z[0], o.z + a * X[1] + b * Z[1]];
+            const wing = (CF.corner?.wing || 16) - 0.5;
+            const ok = [[1.5, 1], [8, 1], [wing, 1], [wing, 10.5], [8, 10.5], [1, 8], [1, wing], [10.5, wing], [10.5, 8], [10.5, 10.5]].every(([a, b]) => {
+              const [x, z] = fw(a, b);
+              return !insideAny(x, z, 0.8) && !blocked(x, z, 1);
+            });
+            if (!ok) continue;
+            const ch = chunkOf(sc);
+            const y = o.h - 0.3;
+            ch.models.part(kit('frontCorner'), o.x, y, o.z, phi, pick(KT.tints?.fronts), pick(KT.tints?.blinds));
+            dress(CF, fw, y, phi, sectionAt(sc), ch);
+            const a0 = sc, a1 = sc + dir * (wing + 0.8);
+            reserved[side].push([Math.min(a0, a1), Math.max(a0, a1)]);
+          }
+        }
+      }
+
       // what stands beside each section: 'fronts', 'park' (bare trees), 'villas', 'open'
       const SIDES = {
         1: ['park', 'park'],
@@ -1188,18 +1341,24 @@
         8: ['villas', 'villas'],
         9: ['fronts', 'wall'], // the brewery's long wall on the right
       };
-      const sectionAt = (s) => main.sec[Math.min(main.n - 1, Math.max(0, Math.round(s / Town.STEP)))];
       // the fronts: blocks of houses along each side, each 14 to 22 m wide, set back past the pavement
       for (const side of [-1, 1]) {
         let s = 2;
         while (s < T.finish - 8) {
           const sec = sectionAt(s);
+          const rv = reserved[side].find(([a, b]) => s >= a - 0.01 && s < b);
+          if (rv) {
+            s = rv[1] + 0.2;
+            continue;
+          }
+          const nextR = Math.min(1e9, ...reserved[side].filter(([a]) => a > s).map(([a]) => a));
+          const room = nextR - s;
           const kind = SIDES[sec][side < 0 ? 0 : 1];
           const p = T.pointAt(s);
           const set = p.w / 2 + 4.5;
           // the modelled fronts, villas and trees (10.2)
           if (kind === 'fronts' && FRONTS.length) {
-            s += modelFront(s, side, sec, set);
+            s += modelFront(s, side, sec, set, room);
             continue;
           }
           if (kind === 'villas' && kit('villa') && KT.villas) {
@@ -1222,6 +1381,10 @@
           if (kind === 'fronts' || kind === 'villas' || kind === 'wall') {
             const villa = kind === 'villas';
             const len = villa ? 11 + r() * 4 : kind === 'wall' ? 24 : 14 + r() * 8;
+            if (s + len > nextR) {
+              s = nextR;
+              continue;
+            }
             const q = T.pointAt(s + len / 2);
             const back = villa ? set + 6 : set;
             const cx = q.x - Math.sin(q.psi) * side * back, cz = q.z + Math.cos(q.psi) * side * back;
@@ -1267,8 +1430,9 @@
         const p = T.pointAt(s);
         const d = side * (p.w / 2 + 2.4);
         const x = p.x - Math.sin(p.psi) * d, z = p.z + Math.cos(p.psi) * d;
-        if (insideAny(x, z, 0.6) || blocked(x, z, 0.5)) continue;
+        if (insideAny(x, z, 0.6) || blocked(x, z, 0.5) || inMouth(s, side, 1)) continue;
         const ch = chunkOf(s);
+        take(x, z, 0.5);
         if (kit('lampPost')) {
           // its neck over the street (−z to the street)
           const phi = p.psi + side * (Math.PI / 2);
@@ -1283,14 +1447,145 @@
         const s4 = T.secStart[3];
         const mid = T.pointAt(s4 + 45 * RAD * 14 + (189 / 2) * RAD * 17, -17);
         const ch = chunkOf(s4 + 40);
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2 + 0.3;
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2 + 0.3;
           const x = mid.x + Math.cos(a) * 7, z = mid.z + Math.sin(a) * 7;
           if (insideAny(x, z, 1.5)) continue;
           if (kit('snowHeap')) ch.models.part(kit('snowHeap'), x, mid.h - 0.2, z, r() * Math.PI * 2);
           else ch.things.tube(x, mid.h - 0.2, z, 0, 2.2, 2.6, 0.4, C.bank, 7);
         }
       }
+
+      // ---------- the street furniture (7.3): on the pavements behind the banks, where the car never reaches ----------
+      // (the people crossing the street keep their way: nothing within 3.5 m of where they cross)
+      let crossS = [];
+      try {
+        const tr0 = globalThis.DriveTraffic?.create(T, { seed: 1, difficulty: 'hard' });
+        crossS = (tr0?.items || []).filter((it) => it.person && it.mode === 'across').map((it) => it.s);
+      } catch (e) {
+        crossS = [];
+      }
+      const pathFree = (s) => crossS.every((k) => Math.abs(k - s) > 3.5);
+      /** a free spot on the pavement near s on `side`, `out` past the kerb: null if none within 12 m */
+      const pavement = (s, side, out, rad) => {
+        for (let k = 0; k <= 12; k += 1.5)
+          for (const sg of k ? [1, -1] : [1]) {
+            const ss = s + sg * k;
+            if (ss < 5 || ss > T.finish + 20 || inMouth(ss, side, rad + 1) || !pathFree(ss)) continue;
+            const q = P(ss, side * (T.pointAt(ss).w / 2 + out));
+            if (insideAny(q.x, q.z, rad + 0.3) || blocked(q.x, q.z, rad + 0.5) || !free(q.x, q.z, rad)) continue;
+            take(q.x, q.z, rad);
+            return Object.assign(q, { s: ss });
+          }
+        return null;
+      };
+      const S = (n) => T.secStart[n - 1];
+      /** a part on the pavement: its +z to the street, or (kerb) its −z to the street */
+      const put = (name, s, side, out, rad, o2 = {}) => {
+        if (!kit(name)) return null;
+        const q = pavement(s, side, out, rad);
+        if (!q) return null;
+        const phi = o2.kerb ? q.psi + side * (Math.PI / 2) : q.psi - side * (Math.PI / 2);
+        chunkOf(q.s)[o2.both ? 'models2' : 'models'].part(kit(name), q.x, q.h, q.z, phi, o2.paint || ONE, o2.second || ONE);
+        return q;
+      };
+      // kiosks and telephone boxes where people are about
+      for (const [s, side] of [[S(2) + 85, 1], [S(5) + 40, -1], [T.crossings[1].s + 26, 1], [T.finish - 45, -1]]) put('kiosk', s, side, 3.3, 1.25, { second: pick(KT.tints?.woodwork) });
+      for (const [s, side] of [[S(2) + 120, 1], [S(3) + 120, 1], [S(6) + 60, -1], [S(9) + 85, -1]]) put('phoneBox', s, side, 3.4, 0.6);
+      // a box of sand before every patch of ice and every strewn hill
+      [...T.ice, ...T.sand].forEach((pt, i) => put('sandBox', pt.s0 - 4, i % 2 ? -1 : 1, 3.0, 0.7));
+      // the trams' stops: by the tram that stands at Bislett, on the lower Pilestredet and on Welhavens gate
+      for (const [s, side] of [[S(9) + 159, 1], [S(5) + 70, -1], [S(7) + 60, 1]]) put('tramStop', s, side, 1.9, 0.5, { kerb: true });
+      // a pole on each kerb every 25 m where there are rails, its arm over the street, the contact wire hung from it
+      if (kit('tramPole')) {
+        const WR = KT.tramPole?.wire || [0, 6.3, -3];
+        for (const rl of T.rails.along)
+          for (const side of [-1, 1]) {
+            let last = null;
+            for (let s = rl.s0 + 5; s < rl.s1 - 2; s += 25) {
+              const q = P(s, side * (T.pointAt(s).w / 2 + 0.35));
+              if (inMouth(s, side, 2) || insideAny(q.x, q.z, 0.15) || blocked(q.x, q.z, 0.5) || !free(q.x, q.z, 0.3)) {
+                last = null;
+                continue;
+              }
+              take(q.x, q.z, 0.3);
+              const ph = q.psi + side * (Math.PI / 2); // its arm (−z) over the street
+              const ch = chunkOf(s);
+              ch.models.part(kit('tramPole'), q.x, q.h, q.z, ph);
+              const hang = { x: q.x - WR[2] * -Math.cos(ph), y: q.h + WR[1], z: q.z - WR[2] * -Math.sin(ph) };
+              if (last) wire(ch.things, last, hang);
+              last = hang;
+            }
+          }
+      }
+      // lamps hung on a wire across the streets that have houses on both sides
+      if (kit('lampSpan'))
+        for (let s = S(3) + 25; s < T.finish - 20; s += 45) {
+          const sec = sectionAt(s);
+          if (SIDES[sec]?.[0] !== 'fronts' || SIDES[sec]?.[1] !== 'fronts' || inMouth(s, 1, 3) || inMouth(s, -1, 3)) continue;
+          const q = T.pointAt(s);
+          const a = P(s, -(q.w / 2 + 4.5)), b = P(s, q.w / 2 + 4.5);
+          if (blocked(a.x, a.z, 0.5) || blocked(b.x, b.z, 0.5)) continue;
+          const ch = chunkOf(s);
+          const hy = (KT.lamp?.span?.height || 7) + 0.02;
+          ch.models.part(kit('lampSpan'), q.x, q.h, q.z, q.psi);
+          wire(ch.things, { x: a.x, y: q.h + hy + 0.7, z: a.z }, { x: q.x, y: q.h + hy, z: q.z });
+          wire(ch.things, { x: q.x, y: q.h + hy, z: q.z }, { x: b.x, y: q.h + hy + 0.7, z: b.z });
+        }
+      // the shut side streets: trestles across their mouths behind the bank
+      if (kit('trestle'))
+        for (const m of MOUTHS) {
+          if (m.open) continue;
+          for (const side of m.sides)
+            for (const a of [-2.5, 0, 2.5]) {
+              const q = P(m.s + a, side * (T.pointAt(m.s).w / 2 + 3.2));
+              chunkOf(m.s).models.part(kit('trestle'), q.x, q.h, q.z, q.psi + Math.PI / 2 + (r() - 0.5) * 0.12);
+            }
+        }
+      // the crowd's lane on the last stretch to Bislett: rope posts every 3 m, the rope, people two deep behind it
+      if (kit('ropePost')) {
+        const RY = KT.ropePost?.rope?.[1] ?? 0.96;
+        const PPm = D.meta.drivePeople || {};
+        const coats = PPm.tints?.coats, hats = PPm.tints?.hats;
+        const folk = ['pedManLook', 'pedWomanLook', 'pedYouthLook', 'pedWomanLook', 'pedManLook'].filter((n) => kit(n));
+        for (const side of [-1, 1]) {
+          let last = null;
+          for (let s = T.finish - 120; s <= T.finish + 4; s += 3) {
+            const q = P(s, side * (T.pointAt(s).w / 2 + 1.9));
+            if (inMouth(s, side, 1) || !pathFree(s) || insideAny(q.x, q.z, 0.2) || blocked(q.x, q.z, 0.4)) {
+              last = null;
+              continue;
+            }
+            const ch = chunkOf(s);
+            ch.models.part(kit('ropePost'), q.x, q.h, q.z, q.psi);
+            const top = { x: q.x, y: q.h + RY, z: q.z };
+            if (last) wire(ch.things, last, top, 0.016, lin('#e6dcc4'));
+            last = top;
+            if (!folk.length) continue;
+            for (const [out, chance] of [[2.6, 0.8], [3.4, 0.45]])
+              for (const k of [0, 1.5]) {
+                if (r() > chance) continue;
+                const f = P(s + k + (r() - 0.5) * 0.5, side * (T.pointAt(s).w / 2 + out + (r() - 0.5) * 0.3));
+                if (insideAny(f.x, f.z, 0.3) || blocked(f.x, f.z, 0.3)) continue;
+                const coat = lin(coats?.length ? coats[Math.floor(r() * coats.length)] : '#3b2f28');
+                const hat = lin(hats?.length ? hats[Math.floor(r() * hats.length)] : '#4b3d33');
+                // facing the street (a person's +x is the way he faces), each a little his own way
+                ch.models.part(kit(folk[Math.floor(r() * folk.length)]), f.x, f.h, f.z, f.psi + (side < 0 ? Math.PI : 0) + (r() - 0.5) * 0.8, coat, hat);
+              }
+          }
+        }
+      }
+      // the yard (4.2): woodpiles and washing lines beside the way through it
+      const YD = T.shortcuts?.yard;
+      if (YD)
+        for (const [t, side, name, out] of [[0.3, 1, 'yardWoodpile', 1.4], [0.42, -1, 'washLine', 3.2], [0.55, 1, 'washLine', 3.0], [0.62, 1, 'yardWoodpile', 1.4], [0.7, -1, 'yardWoodpile', 1.4]]) {
+          if (!kit(name)) continue;
+          const k = Math.round(t * (YD.n - 1));
+          const d = side * (YD.w[k] / 2 + out);
+          const x = YD.x[k] - Math.sin(YD.psi[k]) * d, z = YD.z[k] + Math.cos(YD.psi[k]) * d;
+          if (insideAny(x, z, name === 'washLine' ? 1.2 : 0.6) || blocked(x, z, 1)) continue;
+          chunkOf(T.locate(x, z)?.s ?? YD.join[0])[name === 'washLine' ? 'models2' : 'models'].part(kit(name), x, YD.h[k], z, YD.psi[k] + Math.PI / 2);
+        }
 
       // ---------- the landmarks: stand-ins of the right size in the right place (7.3) ----------
       const lm = builder(), lmRoof = builder();
@@ -1450,10 +1745,35 @@
         group.add(new Mesh(pg, roofMat));
         owned.push(g, m, pg);
       };
-      bannerAt(T.finish, pics.finish, 5.8);
-      bannerAt(s2 + 40, pics.welcome, 5.6);
-      bannerAt(s2 + 170, pics.welcome, 5.6);
-      bannerAt(T.secStart[8] + 60, pics.welcome, 5.6);
+      /** the kit's banner (streetBanner, finishBanner) across the street at s, its ropes to a pole on each pavement */
+      const kitBanner = (s, name, tex) => {
+        const pt = kit(name);
+        if (!pt) return false;
+        const p = T.pointAt(s);
+        const BN = KT.banners?.[name] || {};
+        const cl = BN.cloth || [7, 1.2], foot = BN.foot || 5.6;
+        const g = W.partGeometry(pt);
+        const m = W.lambert({ map: tex, side: 2 });
+        const mesh = new Mesh(g, m);
+        mesh.position.set(p.x, p.h, p.z);
+        mesh.rotation.y = Math.PI / 2 - (p.psi + Math.PI); // its x across the street, its face to the coming car
+        group.add(mesh);
+        const half = p.w / 2 + 1;
+        const nx = -Math.sin(p.psi), nz = Math.cos(p.psi);
+        const R = builder();
+        for (const sd of [-1, 1]) {
+          const px = p.x + nx * sd * half, pz = p.z + nz * sd * half;
+          const cx = p.x + nx * sd * (cl[0] / 2), cz = p.z + nz * sd * (cl[0] / 2);
+          for (const y of [foot + 0.05, foot + cl[1] - 0.05]) wire(R, { x: px, y: p.h + y + 0.25, z: pz }, { x: cx, y: p.h + y, z: cz }, 0.015, lin('#8a7a5a'));
+          R.tube(px, p.h, pz, 0, foot + cl[1] + 0.6, 0.1, 0.08, C.lamp);
+        }
+        const rg = R.geometry();
+        group.add(new Mesh(rg, roofMat));
+        owned.push(g, m, rg);
+        return true;
+      };
+      if (!kitBanner(T.finish, 'finishBanner', pics.finish)) bannerAt(T.finish, pics.finish, 5.8);
+      for (const s of [s2 + 40, s2 + 170, T.secStart[8] + 60]) if (!kitBanner(s, 'streetBanner', pics.welcomeKit)) bannerAt(s, pics.welcome, 5.6);
 
       // the chunks to meshes
       const thingMat = W.lambert();
