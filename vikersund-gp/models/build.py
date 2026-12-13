@@ -4,7 +4,7 @@
 #       --python vikersund-gp/models/build.py -- [--only <name>] [--render <folder>]
 #
 # `--only` takes skis, jumper, room, alpine-gates, alpine-gear, alpine-skier, alpine-venue, alpine-1952, alpine-dh52,
-# jumper-1924 or chamonix-1924.
+# jumper-1924, chamonix-1924, drive-cars, drive-town or drive-people.
 #
 # Writes public/games/vikersund-gp/assets/models/skis.vgm, jumper.vgm and room.vgm (the format is described in
 # vgpm.py, the reader is public/games/vikersund-gp/mods/jumper-models.js). `--render` also saves check pictures of
@@ -29,6 +29,12 @@
 #   jumper_1924.py    the jumper of 1924 on the game's rig, part for part: jumper-1924.vgm
 #   chamonix_1924.py  Le Mont and the medal ceremony: tower, crowd, Coubertin, the band, the Mont Blanc range:
 #                     chamonix-1924.vgm
+#
+# The drive to Bislett, Oslo 1952 (vikersund-gp/DRIVE.md, section 10), read by mods/drive-world.js:
+#   drive_cars.py     the court's car and the traffic: drive-cars.vgm
+#   drive_town.py     house fronts, shops, landmarks, street furniture, snow: drive-town.vgm
+#   drive_people.py   walkers in five poses, a kicksled, a constable, guardsmen, the chauffeur: drive-people.vgm
+#   drive_kit.py      what the three share: a mirroring builder, the light worked into the corners, check pictures
 
 import os
 import sys
@@ -82,7 +88,8 @@ def main():
     # the alpine files, and Chamonix 1924's two: (name, module)
     for name, module in (('alpine-gates', 'alpine_gates'), ('alpine-gear', 'alpine_gear'), ('alpine-skier', 'alpine_body'),
                          ('alpine-venue', 'alpine_venue'), ('alpine-1952', 'alpine_1952'), ('alpine-dh52', 'alpine_dh52'),
-                         ('jumper-1924', 'jumper_1924'), ('chamonix-1924', 'chamonix_1924')):
+                         ('jumper-1924', 'jumper_1924'), ('chamonix-1924', 'chamonix_1924'),
+                         ('drive-cars', 'drive_cars'), ('drive-town', 'drive_town'), ('drive-people', 'drive_people')):
         if only not in (None, name):
             continue
         if not os.path.exists(os.path.join(HERE, module + '.py')):
