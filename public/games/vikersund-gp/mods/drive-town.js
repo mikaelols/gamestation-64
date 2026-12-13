@@ -1,0 +1,757 @@
+// Vikersund GP mods: the town of the drive to Bislett as numbers. See vikersund-gp/DRIVE.md, section 4.
+//
+// The route the user drew on an aerial photograph (DRIVE.md 4.2), drawn at about two thirds of its length: every
+// street in its order and every turn at its angle, the straights shortened. A street is a centre line of straights
+// and arcs with a width and a height; the banks are its edges. The two shortcuts are corridors of their own that join
+// the route. On top: what the wheels stand on (ice, sand, loose snow, rails, cobbles), the turns the HUD names, the
+// line, and the scripted driver that gives the check its times.
+//
+// Pure numbers: no DOM, no three.js, no Math.random. The road's plane is x east, z south (so +z is to the right of a
+// car facing east), as drive-physics.js has it. Loadable in Node for vikersund-gp/drive/check.mjs.
+//
+//   const town = DriveTown.town();                 the route, built once
+//   town.world                                    { surface, slope, probe, h } for DrivePhysics.step
+//   town.locate(x, z) -> { s, d, k, sec }          where a point is along the route and across it
+//   const run = new DriveTown.Run(town, { difficulty, driver, shortcuts }); run.step(inp)   one step, with the clock
+(function () {
+  'use strict';
+
+  const Phys = typeof module !== 'undefined' && module.exports && typeof require === 'function' ? require('./drive-physics.js') : globalThis.DrivePhysics;
+  const { RAD, SURF, CAR, DT, clamp, sstep } = Phys;
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+  // ---------- the route (4.2) ----------
+  // Each section: its streets in order, as pieces. { L } a straight; { a, R } an arc turning a degrees (+ left) with
+  // radius R. w: the width between the banks at the piece's start (it eases to the next piece's). Heights: the
+  // section's start and end above the sea.
+  const SECTIONS = [
+    {
+      n: 1, name: { en: 'Slottsbakken', nb: 'Slottsbakken' }, h: [27, 17],
+      pieces: [
+        { L: 18, w: 30 }, // Slottsplassen: from the steps, the statue ahead
+        { a: 15, R: 45, w: 30 }, // round the statue's foot
+        { a: -15, R: 45, w: 22 },
+        { L: 78.4, w: 14 }, // down the hill between the lindens
+      ],
+    },
+    { n: 2, name: { en: 'Karl Johans gate', nb: 'Karl Johans gate' }, h: [17, 12], pieces: [{ L: 220, w: 16 }] },
+    {
+      n: 3, name: { en: 'Universitetsgata', nb: 'Universitetsgata' }, h: [12, 26],
+      turn: { a: 105, street: 'Universitetsgata' },
+      pieces: [
+        { a: 105, R: 40, w: 13 },
+        { L: 48, w: 10 },
+        { a: -30, R: 90, w: 9 }, // the first kink, right
+        { L: 47, w: 9 },
+        { a: 40, R: 80, w: 9 }, // the second, left
+        { L: 30.7, w: 9 },
+      ],
+    },
+    {
+      n: 4, name: { en: 'St. Olavs plass', nb: 'St. Olavs plass' }, h: [26, 25],
+      turn: { a: 99, street: 'St. Olavs plass', ring: true },
+      pieces: [
+        { a: -45, R: 14, w: 12 }, // onto the ring: it is driven anticlockwise, so first a little right
+        { a: 189, R: 17, w: 12 }, // round the heaps
+        { a: -45, R: 14, w: 12 }, // off it, west
+        { L: 62.3, w: 9 }, // St. Olavs gate
+      ],
+    },
+    {
+      n: 5, name: { en: 'Pilestredet', nb: 'Pilestredet' }, h: [25, 24],
+      turn: { a: -58, street: 'Pilestredet' },
+      pieces: [{ a: -58, R: 45, w: 11 }, { L: 74.5, w: 10 }],
+    },
+    {
+      n: 6, name: { en: 'Holbergs plass', nb: 'Holbergs plass' }, h: [24, 24],
+      turn: { a: 55, street: 'Edvard Storms gate' },
+      pieces: [
+        { a: 55, R: 30, w: 10 },
+        { L: 14, w: 9 }, // Edvard Storms gate
+        { a: -87, R: 26, w: 24 }, // across the square
+        { L: 2.7, w: 20 },
+      ],
+    },
+    {
+      n: 7, name: { en: 'Welhavens gate', nb: 'Welhavens gate' }, h: [24, 32],
+      turn: { a: 36, street: 'Welhavens gate' },
+      pieces: [{ a: 36, R: 60, w: 9 }, { L: 75, w: 9 }, { a: 22, R: 150, w: 9 }, { L: 39.7, w: 9 }],
+    },
+    {
+      n: 8, name: { en: 'Parkveien', nb: 'Parkveien' }, h: [32, 35],
+      turn: { a: -107, street: 'Parkveien', hairpin: true },
+      pieces: [{ a: -107, R: 13, w: 10 }, { L: 90.7, w: 8 }],
+    },
+    {
+      n: 9, name: { en: 'Pilestredet', nb: 'Pilestredet' }, h: [35, 42],
+      turn: { a: 48, street: 'Pilestredet' },
+      pieces: [{ a: 48, R: 50, w: 11 }, { L: 138.1, w: 10 }, { L: 60, w: 8 }], // the last 60 m a lane between crowds
+    },
+  ];
+  const BAY = 35; // past the line: the bay before the stadium's door
+  const START_PSI = 34 * RAD; // south-east down the hill (34° south of east, as the user's line leaves the Palace)
+  const STEP = 1; // m between samples of a centre line
+
+  // ---------- a centre line from pieces ----------
+  function sampleLine(pieces, x0, z0, psi0) {
+    const xs = [], zs = [], ps = [], ks = [], ws = [], pieceAt = [];
+    let x = x0, z = z0, psi = psi0;
+    // widths ease from one piece's to the next over 12 m
+    for (let pi = 0; pi < pieces.length; pi++) {
+      const p = pieces[pi];
+      const len = p.L != null ? p.L : (Math.abs(p.a) * RAD) * p.R;
+      const k = p.L != null ? 0 : -Math.sign(p.a) / p.R; // psi per metre (left turns lower psi)
+      const n = Math.max(1, Math.round(len / STEP));
+      const ds = len / n;
+      for (let i = 0; i < n; i++) {
+        xs.push(x);
+        zs.push(z);
+        ps.push(psi);
+        ks.push(k);
+        ws.push(p.w);
+        pieceAt.push(pi);
+        // exact arc step
+        if (k === 0) {
+          x += Math.cos(psi) * ds;
+          z += Math.sin(psi) * ds;
+        } else {
+          const p2 = psi + k * ds;
+          x += (Math.sin(p2) - Math.sin(psi)) / k;
+          z += (-Math.cos(p2) + Math.cos(psi)) / k;
+          psi = p2;
+        }
+      }
+    }
+    xs.push(x);
+    zs.push(z);
+    ps.push(psi);
+    ks.push(0);
+    ws.push(pieces[pieces.length - 1].w);
+    pieceAt.push(pieces.length - 1);
+    // ease the widths
+    const w2 = ws.slice();
+    for (let i = 0; i < ws.length; i++) {
+      let sum = 0, n = 0;
+      for (let j = -6; j <= 6; j++) {
+        const q = ws[clamp(i + j, 0, ws.length - 1)];
+        sum += q;
+        n++;
+      }
+      w2[i] = sum / n;
+    }
+    return { x: xs, z: zs, psi: ps, k: ks, w: w2, piece: pieceAt, n: xs.length, len: (xs.length - 1) * STEP };
+  }
+
+  /** A corridor that leaves one line and joins it again: a cubic between the two places, sampled. */
+  function joinLine(from, to, pull, w) {
+    const xs = [], zs = [], ps = [], ks = [], ws = [];
+    const a = [from.x, from.z], b = [to.x, to.z];
+    const ta = [Math.cos(from.psi) * pull, Math.sin(from.psi) * pull];
+    const tb = [Math.cos(to.psi) * pull, Math.sin(to.psi) * pull];
+    const at = (t) => {
+      const t2 = t * t, t3 = t2 * t;
+      const h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+      return [h00 * a[0] + h10 * ta[0] + h01 * b[0] + h11 * tb[0], h00 * a[1] + h10 * ta[1] + h01 * b[1] + h11 * tb[1]];
+    };
+    // walk it at about STEP
+    const fine = [];
+    for (let i = 0; i <= 2000; i++) fine.push(at(i / 2000));
+    let acc = 0;
+    xs.push(fine[0][0]);
+    zs.push(fine[0][1]);
+    for (let i = 1; i < fine.length; i++) {
+      acc += Math.hypot(fine[i][0] - fine[i - 1][0], fine[i][1] - fine[i - 1][1]);
+      if (acc >= STEP || i === fine.length - 1) {
+        xs.push(fine[i][0]);
+        zs.push(fine[i][1]);
+        acc = 0;
+      }
+    }
+    for (let i = 0; i < xs.length; i++) {
+      const i0 = Math.max(0, i - 1), i1 = Math.min(xs.length - 1, i + 1);
+      ps.push(Math.atan2(zs[i1] - zs[i0], xs[i1] - xs[i0]));
+      ws.push(typeof w === 'function' ? w(i / (xs.length - 1)) : w);
+    }
+    for (let i = 0; i < xs.length; i++) {
+      const i0 = Math.max(0, i - 1), i1 = Math.min(xs.length - 1, i + 1);
+      ks.push(i1 > i0 ? wrap(ps[i1] - ps[i0]) / ((i1 - i0) * STEP) : 0);
+    }
+    return { x: xs, z: zs, psi: ps, k: ks, w: ws, n: xs.length, len: (xs.length - 1) * STEP };
+  }
+
+  // ---------- the town, built once ----------
+  let built = null;
+  function town() {
+    if (built) return built;
+    const all = [];
+    const secStart = [];
+    let s0 = 0;
+    const SCALE = globalThis.__driveScale || 1;
+    for (const sec of SECTIONS) {
+      secStart.push(s0);
+      for (const p0 of sec.pieces) {
+        const p = p0.L != null ? Object.assign({}, p0, { L: p0.L * SCALE }) : p0;
+        all.push(Object.assign({ sec: sec.n }, p));
+        s0 += p.L != null ? p.L : Math.abs(p.a) * RAD * p.R;
+      }
+    }
+    const finish = s0;
+    all.push({ L: BAY, w: 10, sec: 9, bay: true });
+    const main = sampleLine(all, 0, 0, START_PSI);
+    main.id = 'main';
+    // each sample's section and height: the heights ease between the sections' ends
+    main.sec = new Int8Array(main.n);
+    main.h = new Float64Array(main.n);
+    for (let i = 0; i < main.n; i++) {
+      const s = i * STEP;
+      let j = SECTIONS.length - 1;
+      while (j > 0 && s < secStart[j]) j--;
+      main.sec[i] = SECTIONS[j].n;
+      const a = secStart[j], b = j + 1 < SECTIONS.length ? secStart[j + 1] : finish;
+      const t = clamp((s - a) / (b - a), 0, 1);
+      const [h0, h1] = SECTIONS[j].h;
+      main.h[i] = h0 + (h1 - h0) * (t * t * (3 - 2 * t)) * 0.5 + (h1 - h0) * t * 0.5;
+    }
+
+    const T = {
+      sections: SECTIONS,
+      secStart,
+      finish,
+      length: main.len,
+      main,
+      corridors: [main],
+      start: { x: main.x[0] + Math.cos(START_PSI) * 4, z: main.z[0] + Math.sin(START_PSI) * 4, psi: START_PSI },
+    };
+
+    // the turns the HUD names, and where they are
+    T.turns = [];
+    for (let j = 0; j < SECTIONS.length; j++) if (SECTIONS[j].turn) T.turns.push(Object.assign({ s: secStart[j], sec: SECTIONS[j].n }, SECTIONS[j].turn));
+
+    // ---------- the shortcuts (4.2) ----------
+    const at = (s) => {
+      const i = clamp(Math.round(s / STEP), 0, main.n - 1);
+      return { x: main.x[i], z: main.z[i], psi: main.psi[i], s: i * STEP };
+    };
+    const ringIn = secStart[3] + 11 * 0.5, ringOut = secStart[3] + 11 + 56.1 + 11 * 0.5;
+    const sc1 = joinLine(at(ringIn), at(ringOut), 14, 4.2);
+    sc1.id = 'ring';
+    sc1.join = [ringIn, ringOut];
+    sc1.surf = 'loose';
+    const yardIn = secStart[7] - 34, yardOut = secStart[7] + 24.3 + 26;
+    const sc2 = joinLine(at(yardIn), at(yardOut), 26, (t) => (t < 0.12 || t > 0.88 ? 3.4 : 9));
+    sc2.id = 'yard';
+    sc2.join = [yardIn, yardOut];
+    sc2.surf = 'cobbles';
+    for (const c of [sc1, sc2]) {
+      c.h = new Float64Array(c.n);
+      const ha = main.h[Math.round(c.join[0] / STEP)], hb = main.h[Math.round(c.join[1] / STEP)];
+      for (let i = 0; i < c.n; i++) c.h[i] = ha + ((hb - ha) * i) / (c.n - 1);
+      c.sec = new Int8Array(c.n).fill(main.sec[Math.round(c.join[0] / STEP)]);
+    }
+    T.shortcuts = { ring: sc1, yard: sc2 };
+    T.corridors.push(sc1, sc2);
+
+    // ---------- what the wheels stand on (3.4) ----------
+    // patches: [s0, s1, d0, d1, surface] on the main line (d across it, + to the right)
+    const S = (n) => secStart[n - 1];
+    const turnAt = (n) => S(n); // a section starts where its turn does
+    T.ice = [
+      // 1: Karl Johans gate, in the right lane where the bus pulls out
+      { n: 1, s0: S(2) + 95, s1: S(2) + 107, d0: 0, d1: 8 },
+      // 2: the braking zone before Universitetsgata, the full width
+      { n: 2, s0: turnAt(3) - 44, s1: turnAt(3) - 32, d0: -8, d1: 8 },
+      // 3: in Universitetsgata's second kink
+      { n: 3, s0: S(3) + 73.3 + 48 + 47.1 + 47 + 20, s1: S(3) + 73.3 + 48 + 47.1 + 47 + 34, d0: -4.5, d1: 1.5 },
+      // 4: the ring's inside line
+      { n: 4, s0: S(4) + 40, s1: S(4) + 52, d0: -6, d1: -1.5 },
+      // 5: the braking zone before the constable in the lower Pilestredet
+      { n: 5, s0: turnAt(6) - 30, s1: turnAt(6) - 20, d0: -5, d1: 5 },
+      // 6: Welhavens gate, beside the rails where the car pulls out to pass
+      { n: 6, s0: S(7) + 70, s1: S(7) + 80, d0: -4.5, d1: 0 },
+      // 7: the braking zone at the top of Welhavens gate
+      { n: 7, s0: turnAt(8) - 30, s1: turnAt(8) - 19, d0: -4.5, d1: 4.5 },
+      // 8: the hairpin's way out, in the shade
+      { n: 8, s0: S(8) + 30, s1: S(8) + 42, d0: -4, d1: 4 },
+      // 9: forty metres before the line
+      { n: 9, s0: finish - 46, s1: finish - 36, d0: -4, d1: 2 },
+    ];
+    T.sand = [
+      { s0: S(1) + 104, s1: S(1) + 128, d0: -8, d1: 8 }, // Slottsbakken's foot
+      { s0: turnAt(3) - 32, s1: turnAt(3) + 6, d0: -8, d1: 8 }, // after ice 2
+      { s0: S(3) + 73.3 + 48 + 10, s1: S(3) + 73.3 + 48 + 26, d0: -5, d1: 5 }, // crossing 1, Kristian Augusts gate
+      { s0: S(6) + 28.8 + 14 - 4, s1: S(6) + 85, d0: -12, d1: 12 }, // Holbergs plass
+    ];
+    T.cobbles = [{ s0: S(1) + 96, s1: S(1) + 106, d0: -7, d1: 7 }];
+    // tram rails: lengthwise in the street (two tracks, 1.435 m gauge, centred 1.6 m each side of the middle), or a
+    // crossing street's rails across it
+    const G2 = 1.435 / 2;
+    T.rails = {
+      along: [
+        { s0: S(5) + 10, s1: S(6), tracks: [-1.6, 1.6] }, // the lower Pilestredet
+        { s0: S(7) + 10, s1: S(8) - 4, tracks: [-1.6, 1.6] }, // Welhavens gate
+        { s0: S(9) + 12, s1: finish + BAY, tracks: [-1.6, 1.6] }, // the upper Pilestredet
+      ],
+      across: [
+        { s: S(3) + 73.3 + 48 + 18, tracks: [-1.6, 1.6] }, // crossing 1, Kristian Augusts gate
+        { s: S(6) + 28.8 + 14 + 20, tracks: [-1.6, 1.6] }, // crossing 2, Holbergs plass
+      ],
+      gauge: G2,
+    };
+    T.crossings = [
+      { n: 1, s: S(3) + 73.3 + 48 + 18, name: 'Kristian Augusts gate' },
+      { n: 2, s: S(6) + 28.8 + 14 + 20, name: 'Holbergs plass' },
+    ];
+
+    // ---------- finding a point on the corridors: a grid of the samples ----------
+    const CELL = 12;
+    const grid = new Map();
+    const key = (i, j) => i * 100003 + j;
+    T.corridors.forEach((c, ci) => {
+      for (let i = 0; i < c.n; i++) {
+        const k = key(Math.floor(c.x[i] / CELL), Math.floor(c.z[i] / CELL));
+        let list = grid.get(k);
+        if (!list) grid.set(k, (list = []));
+        list.push(ci, i);
+      }
+    });
+    const near = { c: -1, i: -1, s: 0, d: 0, w: 0, margin: -1e9 };
+    const best = new Array(T.corridors.length);
+    /**
+     * Where (x, z) is on each corridor near it: fills `best[ci]` with { i, s, d } for the nearest sample's segment,
+     * or null. Returns the corridor the point is most inside (the largest margin to its banks).
+     */
+    function locateAll(x, z) {
+      for (let c = 0; c < best.length; c++) best[c] = null;
+      const gi = Math.floor(x / CELL), gj = Math.floor(z / CELL);
+      const bestD2 = new Float64Array(best.length).fill(1e18);
+      const bestI = new Int32Array(best.length).fill(-1);
+      for (let a = -2; a <= 2; a++) {
+        for (let b = -2; b <= 2; b++) {
+          const list = grid.get(key(gi + a, gj + b));
+          if (!list) continue;
+          for (let q = 0; q < list.length; q += 2) {
+            const c = list[q], i = list[q + 1];
+            const C = T.corridors[c];
+            const dx = x - C.x[i], dz = z - C.z[i];
+            const d2 = dx * dx + dz * dz;
+            if (d2 < bestD2[c]) {
+              bestD2[c] = d2;
+              bestI[c] = i;
+            }
+          }
+        }
+      }
+      near.c = -1;
+      near.margin = -1e9;
+      for (let c = 0; c < best.length; c++) {
+        const i = bestI[c];
+        if (i < 0) continue;
+        const C = T.corridors[c];
+        // along and across the segment's own heading
+        const cp = Math.cos(C.psi[i]), sp = Math.sin(C.psi[i]);
+        const dx = x - C.x[i], dz = z - C.z[i];
+        let along = dx * cp + dz * sp;
+        const across = -dx * sp + dz * cp;
+        // off the ends of a shortcut it does not count
+        if ((i === 0 && along < -0.5) || (i === C.n - 1 && along > 0.5)) {
+          if (c !== 0) continue;
+        }
+        const s = clamp(i * STEP + along, 0, C.len);
+        const w = C.w[i];
+        const r = { c, i, s, d: across, w, margin: w / 2 - Math.abs(across) };
+        best[c] = r;
+        if (r.margin > near.margin) {
+          near.c = c;
+          near.i = i;
+          near.s = s;
+          near.d = across;
+          near.w = w;
+          near.margin = r.margin;
+        }
+      }
+      return near;
+    }
+    T.locateAll = locateAll;
+    /** Where a point is along the main route: { s, d, sec, k, psi, w }. */
+    T.locate = (x, z) => {
+      locateAll(x, z);
+      const m = best[0];
+      if (!m) return null;
+      return { s: m.s, d: m.d, sec: main.sec[m.i], k: main.k[m.i], psi: main.psi[m.i], w: main.w[m.i], h: main.h[m.i] };
+    };
+    T.pointAt = (s, d = 0) => {
+      const f = clamp(s / STEP, 0, main.n - 1.001);
+      const i = Math.floor(f), t = f - i;
+      const x = main.x[i] + (main.x[i + 1] - main.x[i]) * t, z = main.z[i] + (main.z[i + 1] - main.z[i]) * t;
+      const psi = main.psi[i] + wrap(main.psi[i + 1] - main.psi[i]) * t;
+      return { x: x - Math.sin(psi) * d, z: z + Math.cos(psi) * d, psi, h: main.h[i] + (main.h[i + 1] - main.h[i]) * t, w: main.w[i], sec: main.sec[i] };
+    };
+
+    // ---------- the world the physics asks ----------
+    const inPatch = (list, s, d) => {
+      for (const p of list) if (s >= p.s0 && s <= p.s1 && d >= p.d0 && d <= p.d1) return p;
+      return null;
+    };
+    function surfaceAt(x, z) {
+      const n = locateAll(x, z);
+      if (n.c < 0) return SURF.loose;
+      const C = T.corridors[n.c];
+      if (n.margin < 0.7) return SURF.loose; // the last bit before a bank
+      if (n.c !== 0) {
+        // a shortcut: its own surface, ice in the yard's gateway
+        if (C.id === 'yard' && (n.s < 6 || n.s > C.len - 5)) return SURF.ice;
+        return SURF[C.surf] || SURF.loose;
+      }
+      const s = n.s, d = n.d;
+      if (inPatch(T.ice, s, d)) return SURF.ice;
+      // rails
+      const g = T.rails.gauge;
+      for (const r of T.rails.along) {
+        if (s < r.s0 || s > r.s1) continue;
+        for (const tc of r.tracks) if (Math.abs(Math.abs(d - tc) - g) < 0.09) return SURF.rail;
+      }
+      for (const r of T.rails.across) {
+        if (Math.abs(s - r.s) > 4) continue;
+        for (const tc of r.tracks) if (Math.abs(Math.abs(s - r.s - tc) - g) < 0.09) return SURF.rail;
+      }
+      if (inPatch(T.sand, s, d)) return SURF.sand;
+      if (inPatch(T.cobbles, s, d)) return SURF.cobbles;
+      // Slottsplassen off the driven line: loose
+      if (s < 45 && Math.abs(d) > 6) return SURF.loose;
+      return SURF.packed;
+    }
+    function heightAt(x, z) {
+      const n = locateAll(x, z);
+      if (n.c < 0) return main.h[0];
+      const C = T.corridors[n.c];
+      return C.h[n.i];
+    }
+    function slopeAt(x, z, out) {
+      const n = locateAll(x, z);
+      if (n.c < 0) {
+        out[0] = out[1] = 0;
+        return out;
+      }
+      const C = T.corridors[n.c];
+      const i = clamp(n.i, 1, C.n - 2);
+      const g = (C.h[i + 1] - C.h[i - 1]) / (2 * STEP);
+      out[0] = g * Math.cos(C.psi[i]);
+      out[1] = g * Math.sin(C.psi[i]);
+      return out;
+    }
+    // the banks: soft. Outside every corridor, the depth past the nearest bank and the way back in
+    const hit = { d: 0, nx: 0, nz: 0, hard: false, kind: 'bank' };
+    function probe(x, z) {
+      const n = locateAll(x, z);
+      if (n.c < 0 || n.margin >= 0) return null;
+      const C = T.corridors[n.c];
+      const psi = C.psi[n.i];
+      const side = n.d > 0 ? 1 : -1;
+      // the way back in: across the street, towards its middle
+      hit.d = n.margin;
+      hit.nx = Math.sin(psi) * side;
+      hit.nz = -Math.cos(psi) * side;
+      hit.hard = false;
+      hit.kind = 'bank';
+      // the end of the bay is the stadium's wall of people and snow: also soft
+      return hit;
+    }
+    T.world = { surface: surfaceAt, slope: slopeAt, probe, h: heightAt };
+    T.surfaceAt = surfaceAt;
+    T.heightAt = heightAt;
+
+    built = T;
+    return T;
+  }
+
+  // ---------- the scripted driver (4.3) ----------
+  // A line through the town (the main route, or with a shortcut), smoothed within the banks for the least bending; a
+  // speed plan from the grip under it; and hands that steer the front tyres' slip (from where they would roll, so the
+  // opposite lock a slide needs comes by itself), a throttle that holds a slide in the tight turns, and the brakes.
+  const DRV = {
+    margin: 1.6, // m kept from a bank by the line (the car is 1.95 wide)
+    gripUse: 0.5, // of g, round a bend at the plan's speed
+    brakeA: 4.2, // m/s² the plan brakes with on snow
+    look: 0.45, // s of look-ahead for the steering
+  };
+
+  function makeLine(T, shortcut) {
+    // the path: the main line, or the main line with a shortcut in it
+    const xs = [], zs = [], ws = [], cs = [], ss = [];
+    const main = T.main;
+    const push = (C, i, s) => {
+      xs.push(C.x[i]);
+      zs.push(C.z[i]);
+      ws.push(C.w[i]);
+      cs.push(C.psi[i]);
+      ss.push(s);
+    };
+    const sc = shortcut ? T.shortcuts[shortcut] : null;
+    for (let i = 0; i < main.n; i++) {
+      const s = i * STEP;
+      if (sc && s >= sc.join[0] && s < sc.join[1]) {
+        if (s < sc.join[0] + STEP) for (let j = 0; j < sc.n; j++) push(sc, j, sc.join[0] + (j / (sc.n - 1)) * (sc.join[1] - sc.join[0]));
+        continue;
+      }
+      push(main, i, s);
+    }
+    const n = xs.length;
+    // every other sample is enough for the smoothing
+    const d = new Float64Array(n);
+    const lim = new Float64Array(n);
+    for (let i = 0; i < n; i++) lim[i] = Math.max(0, ws[i] / 2 - DRV.margin);
+    const px = new Float64Array(n), pz = new Float64Array(n);
+    const nx = new Float64Array(n), nz = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      nx[i] = -Math.sin(cs[i]);
+      nz[i] = Math.cos(cs[i]);
+    }
+    const place = () => {
+      for (let i = 0; i < n; i++) {
+        px[i] = xs[i] + nx[i] * d[i];
+        pz[i] = zs[i] + nz[i] * d[i];
+      }
+    };
+    // least bending: on every third sample, move each point along its normal against the second difference of the
+    // second difference, within the banks; the samples between follow
+    const E = 3;
+    const m = Math.floor((n - 1) / E) + 1;
+    const qx = new Float64Array(m), qz = new Float64Array(m), qd = new Float64Array(m), ql = new Float64Array(m);
+    const qnx = new Float64Array(m), qnz = new Float64Array(m), bx = new Float64Array(m), bz = new Float64Array(m);
+    for (let q = 0; q < m; q++) {
+      const i = Math.min(n - 1, q * E);
+      let l = lim[i];
+      for (let j = Math.max(0, i - E); j <= Math.min(n - 1, i + E); j++) l = Math.min(l, lim[j]);
+      ql[q] = l;
+      qnx[q] = nx[i];
+      qnz[q] = nz[i];
+    }
+    for (let it = 0; it < 4000; it++) {
+      for (let q = 0; q < m; q++) {
+        const i = Math.min(n - 1, q * E);
+        qx[q] = xs[i] + qnx[q] * qd[q];
+        qz[q] = zs[i] + qnz[q] * qd[q];
+      }
+      for (let q = 1; q < m - 1; q++) {
+        bx[q] = qx[q - 1] - 2 * qx[q] + qx[q + 1];
+        bz[q] = qz[q - 1] - 2 * qz[q] + qz[q + 1];
+      }
+      for (let q = 3; q < m - 3; q++) {
+        const gx = bx[q - 1] - 2 * bx[q] + bx[q + 1];
+        const gz = bz[q - 1] - 2 * bz[q] + bz[q + 1];
+        qd[q] = clamp(qd[q] - (gx * qnx[q] + gz * qnz[q]) * 0.12, -ql[q], ql[q]);
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const f = i / E, q = Math.min(m - 2, Math.floor(f)), u = f - q;
+      d[i] = qd[q] + (qd[q + 1] - qd[q]) * u;
+    }
+    place();
+    // the line's own heading and bending, and its length
+    const lp = new Float64Array(n), lk = new Float64Array(n), ls = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1);
+      lp[i] = Math.atan2(pz[i1] - pz[i0], px[i1] - px[i0]);
+      if (i > 0) ls[i] = ls[i - 1] + Math.hypot(px[i] - px[i - 1], pz[i] - pz[i - 1]);
+    }
+    for (let i = 0; i < n; i++) {
+      const i0 = Math.max(0, i - 3), i1 = Math.min(n - 1, i + 3);
+      lk[i] = i1 > i0 ? wrap(lp[i1] - lp[i0]) / Math.max(0.5, ls[i1] - ls[i0]) : 0;
+    }
+    return { n, x: px, z: pz, psi: lp, k: lk, ls, s: Float64Array.from(ss), d, shortcut: shortcut || null, len: ls[n - 1] };
+  }
+
+  /** The fastest speed at each point of the line: the grip round its bends, and what can be braked before the next. */
+  function speedPlan(T, line, o = {}) {
+    const n = line.n;
+    const v = new Float64Array(n);
+    const g = 9.81;
+    const mu = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const sf = T.surfaceAt(line.x[i], line.z[i]);
+      mu[i] = sf.mu;
+    }
+    for (let i = 0; i < n; i++) {
+      // the grip a little ahead and behind counts (an ice patch in a bend)
+      let m = 1;
+      for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j++) m = Math.min(m, mu[j] / SURF.packed.mu);
+      let k = 0;
+      for (let j = Math.max(0, i - 4); j <= Math.min(n - 1, i + 4); j++) k = Math.max(k, Math.abs(line.k[j]));
+      const a = (o.gripUse || DRV.gripUse) * g * Math.max(0.3, m);
+      v[i] = Math.min(o.vmax || 40, Math.sqrt(a / Math.max(k, 1e-4)));
+    }
+    // braking: from each point back, no faster than can be braked to the next
+    for (let i = n - 2; i >= 0; i--) {
+      const ds = line.ls[i + 1] - line.ls[i];
+      const m = Math.max(0.25, mu[i] / SURF.packed.mu);
+      const a = (o.brakeA || DRV.brakeA) * Math.min(1, m * 1.1);
+      v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * a * ds));
+    }
+    return v;
+  }
+
+  class Driver {
+    constructor(T, o = {}) {
+      this.T = T;
+      this.o = o;
+      this.line = makeLine(T, o.shortcut);
+      this.plan = speedPlan(T, this.line, o);
+      this.i = 0;
+      this.pb = 0;
+      this.horn = 0;
+    }
+    /** Where the car is on the line (the nearest point, searched near the last one). */
+    find(s) {
+      const L = this.line;
+      let best = this.i, bd = 1e18;
+      for (let j = Math.max(0, this.i - 10); j < Math.min(L.n, this.i + 40); j++) {
+        const dx = s.x - L.x[j], dz = s.z - L.z[j];
+        const d2 = dx * dx + dz * dz;
+        if (d2 < bd) {
+          bd = d2;
+          best = j;
+        }
+      }
+      this.i = best;
+      return best;
+    }
+    input(s) {
+      const L = this.line;
+      const i = this.find(s);
+      const v = s.speed;
+      // where the line is at the look-ahead, and how far the car is off it
+      const ahead = Math.min(L.n - 1, i + Math.max(4, Math.round(v * DRV.look + 3)));
+      const chi = s.psi + Math.atan2(s.v, Math.max(0.5, s.u));
+      const ex = s.x - L.x[i], ez = s.z - L.z[i];
+      const off = -ex * Math.sin(L.psi[i]) + ez * Math.cos(L.psi[i]); // + to the right of the line
+      const want = Math.atan2(L.z[ahead] - (s.z), L.x[ahead] - (s.x));
+      const err = wrap(want - chi);
+      const k = L.k[Math.min(L.n - 1, i + Math.round(v * 0.15))];
+      const rWant = v * k + err * 1.2;
+      const fs = clamp(err * 0.6 + (rWant - s.r) * 1.6 + Math.atan(CAR.L * k) * 0.5, -12 * RAD, 9 * RAD);
+      const steer = clamp(((v > 2 ? s.align : 0) + fs) / CAR.steerMax, -1, 1);
+      // the speed: the plan a little ahead (the car takes time to answer)
+      const j = Math.min(L.n - 1, i + Math.round(v * 0.25 + 1));
+      const vt = this.plan[j];
+      let throttle = 0, brake = 0;
+      const dv = vt - v;
+      if (dv > 0.6) throttle = 1;
+      else if (dv > -0.4) throttle = clamp(0.3 + dv * 0.5, 0, 1);
+      else brake = clamp(-dv * 0.35, 0, 1);
+      // a slide that grows past 25° wants less throttle
+      const b = Math.abs(s.beta);
+      if (b > 25 * RAD) throttle *= 0.4;
+      // the horn before every crossing and turn with people (the run counts it)
+      return { steer, throttle, brake, hands: true, tc: true, abs: true, horn: false, off };
+    }
+  }
+
+  // ---------- one run: the car, the town and the clock ----------
+  const DIFF = {
+    easy: { clock: 105, help: 0.6, tc: true, abs: true, penalty: 3 },
+    normal: { clock: 90, help: 0.3, tc: true, abs: false, penalty: 5 },
+    hard: { clock: 84, help: 0, tc: false, abs: false, penalty: 5 },
+  };
+
+  class Run {
+    constructor(T, o = {}) {
+      this.T = T;
+      this.o = o;
+      this.diff = DIFF[o.difficulty] || DIFF.normal;
+      const st = T.start;
+      this.car = Phys.create({ x: st.x, z: st.z, psi: st.psi });
+      this.t = 0; // since the start
+      this.penalty = 0;
+      this.state = 'run'; // 'run', 'bay' (past the line, the clock stopped), 'done'
+      this.events = [];
+      this.s = 0;
+      this.sec = 1;
+      this.best = 0; // the furthest along the route
+      this.slideT = 0;
+      this.topV = 0;
+      this.minTurnV = { 8: 99 };
+      this.secTop = {};
+      this.hits = 0;
+      this.touched = false;
+      this.finishT = null;
+      this.still = 0;
+      if (o.driver) this.driver = new Driver(T, typeof o.driver === 'object' ? o.driver : {});
+    }
+    get clock() {
+      return this.diff.clock - this.t - this.penalty;
+    }
+    step(inp) {
+      const c = this.car;
+      this.events.length = 0;
+      if (this.driver) inp = this.driver.input(c);
+      const help = this.diff.help;
+      const full = Object.assign({ help, tc: this.diff.tc || inp.tc, abs: this.diff.abs || inp.abs }, inp);
+      if (this.driver) {
+        full.tc = true;
+        full.abs = true;
+        full.help = 0;
+      }
+      const hits0 = c.hits;
+      if (c.stuck > 0) {
+        // in the bank: the wheels spin, the car goes nowhere
+        c.stuck -= DT;
+        c.u *= 0.9;
+        c.v *= 0.9;
+        c.r *= 0.9;
+        full.throttle = 0;
+      }
+      Phys.step(c, full, this.T.world);
+      if (c.hits > hits0) {
+        this.hits++;
+        this.touched = true;
+        this.events.push({ type: 'bank', speed: c.lastHit.speed, hard: c.lastHit.hard });
+      }
+      if (this.state === 'run') this.t += DT;
+      // where the car is
+      const at = this.T.locate(c.x, c.z);
+      if (at) {
+        // progress only counts forwards and near the line (a shortcut is mapped onto the route by its ends)
+        if (at.s > this.best && at.s < this.best + 60) this.best = at.s;
+        this.s = at.s;
+        if (at.sec !== this.sec && at.s >= this.best - 1) {
+          this.sec = at.sec;
+          this.events.push({ type: 'section', sec: at.sec });
+        }
+      }
+      // a shortcut's far end puts progress past its corridor
+      const n = this.T.locateAll(c.x, c.z);
+      if (n.c > 0) {
+        const C = this.T.corridors[n.c];
+        const f = n.s / C.len;
+        const s = C.join[0] + f * (C.join[1] - C.join[0]);
+        if (s > this.best && s < this.best + 60) this.best = s;
+      }
+      // figures for the check and the result card
+      if (this.state === 'run') {
+        if (Math.abs(c.beta) > 10 * RAD && c.speed > 3) this.slideT += DT;
+        if (c.speed > this.topV) this.topV = c.speed;
+        const sec = this.sec;
+        this.secTop[sec] = Math.max(this.secTop[sec] || 0, c.speed);
+        // the slowest point of the hairpin (section 8's first 30 m)
+        if (sec === 8 && this.best < this.T.secStart[7] + 30) this.minTurnV[8] = Math.min(this.minTurnV[8], c.speed);
+        if (this.best >= this.T.finish) {
+          this.state = 'bay';
+          this.finishT = this.t;
+          this.events.push({ type: 'finish', t: this.t, clock: this.clock });
+        }
+      }
+      this.still = c.speed < 0.5 ? this.still + DT : 0;
+    }
+    /** R: back on the route's line, standing, facing the right way (3.3). Costs 3 s. */
+    reset() {
+      const p = this.T.pointAt(Math.max(0, this.best - 4));
+      Phys.place(this.car, p.x, p.z, p.psi);
+      this.penalty += 3;
+      this.events.push({ type: 'reset' });
+    }
+  }
+
+  const api = { SECTIONS, BAY, STEP, DRV, DIFF, town, makeLine, speedPlan, Driver, Run };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else (typeof window !== 'undefined' ? window : globalThis).DriveTown = api;
+})();
