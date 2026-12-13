@@ -597,6 +597,22 @@
       r.camYaw += dy * Math.min(1, dt * 4.5);
       const yaw = r.camYaw;
       const fx = Math.cos(yaw), fz = Math.sin(yaw);
+      if (r.phase === 'arrive' || r.phase === 'held') {
+        // the arrival (8.2): from the pavement beside the rear door, looking at it as it opens
+        const cs = Math.cos(c.psi), sn = Math.sin(c.psi);
+        const ax = c.x - cs * 0.9, az = c.z - sn * 0.9; // the rear door
+        const k2 = clamp((r.arriveT || 0) / 3, 0, 1);
+        camPos.set(ax - cs * (5.2 - k2 * 1.6) - sn * (4.6 - k2 * 1.0), h + 1.7 - k2 * 0.2, az - sn * (5.2 - k2 * 1.6) + cs * (4.6 - k2 * 1.0));
+        camLook.set(ax - sn * 0.6, h + 1.15, az + cs * 0.6);
+        if (!r.camP) r.camP = camPos.clone();
+        r.camP.lerp(camPos, Math.min(1, dt * 2.5));
+        r.fov += (52 - r.fov) * Math.min(1, dt * 2);
+        camera.position.copy(r.camP);
+        camera.lookAt(camLook);
+        camera.fov = r.fov;
+        camera.updateProjectionMatrix();
+        return;
+      }
       const v = r.view;
       const kmh = spd * 3.6;
       let back, up, ahead, fov;
@@ -851,6 +867,22 @@
           r.t += DT;
         }
       }
+      if (r.phase === 'arrive' || r.phase === 'held') {
+        // the car stands; the door opens after a moment
+        r.acc = Math.min(r.acc + dt, DT * 8);
+        while (r.acc >= DT) {
+          r.acc -= DT;
+          run.driver = null;
+          run.step({ brake: 1, steer: 0 });
+        }
+        r.arriveT += dt;
+        r.street.car.door?.(clamp((r.arriveT - 0.7) / 1.1, 0, 1));
+        if (r.phase === 'arrive' && r.arriveT > 3.4) {
+          r.phase = 'held';
+          snd.quiet();
+          r.resolve(r.arriveRes);
+        }
+      }
       if (r.phase === 'bay') {
         r.bayT = (r.bayT || 0) + dt;
         if ((c.speed < 0.3 && r.bayT > 0.6) || r.bayT > 9) endRun(r);
@@ -926,12 +958,17 @@
       const rx = bay.x - Math.sin(bay.psi) * (bay.w / 2 - 1.2), rz = bay.z + Math.cos(bay.psi) * (bay.w / 2 - 1.2);
       r.parked = c.speed < 0.5 && Math.hypot(door.x - rx, door.z - rz) < 2.5 + 1.2 && run.hits === (r.hitsAtLine ?? run.hits);
       const res = result(r, run.diff.clock - (run.finishT + run.penalty) >= 0 ? 'ok' : 'late');
-      saveBest(res);
+      if (!r.o.auto) saveBest(res); // the scripted driver's runs are not the player's
       snd.quiet();
       if (r.o.test) showTestPanel(r, res);
       else {
-        finishRun();
-        r.resolve(res);
+        // the arrival (8.2): the film goes to full, the chauffeur opens the door, the crowd roars; then the Games
+        r.phase = 'arrive';
+        r.arriveT = 0;
+        r.arriveRes = res;
+        r.hud?.node.classList.add('gone');
+        film.set(1);
+        snd.cheer(1);
       }
     }
 

@@ -201,6 +201,24 @@
       "tier": "gold"
     },
     {
+      "id": "drive-on-time",
+      "title": "Royal Punctuality",
+      "text": "Drive Princess Ragnhild from the Palace to Bislett before the opening ceremony of Oslo 1952 starts.",
+      "tier": "bronze"
+    },
+    {
+      "id": "drive-clean",
+      "title": "Not a Scratch",
+      "text": "Arrive at Bislett on time having touched no vehicle, no person and no snowbank.",
+      "tier": "silver"
+    },
+    {
+      "id": "drive-chauffeur",
+      "title": "Parked Like a Chauffeur",
+      "text": "Stop the court's car with the Princess's door at the runner at Bislett.",
+      "tier": "silver"
+    },
+    {
       "id": "alpine-double",
       "title": "Hafjell Double",
       "text": "Win both alpine golds at Lillehammer: the giant slalom and the slalom.",

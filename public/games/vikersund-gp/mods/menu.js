@@ -248,7 +248,12 @@
     { en: 'Silver', nb: 'Sølv' },
     { en: 'Bronze', nb: 'Bronse' },
   ];
-  const SPORT = { jump: { en: 'Ski jumping', nb: 'Skihopp' }, alpine: { en: 'Alpine skiing', nb: 'Alpint' } };
+  const SPORT = { jump: { en: 'Ski jumping', nb: 'Skihopp' }, alpine: { en: 'Alpine skiing', nb: 'Alpint' }, drive: { en: 'The opening', nb: 'Åpningen' } };
+  /** the drive's best time on this difficulty (drive.js keeps it), as text, or '' */
+  const driveBest = () => {
+    const b = vgp.store.get('drive.v1', {}).best?.[window.__game?.settings?.difficulty || 'normal'];
+    return b && vgp.drive ? vgp.drive.fmt(b) : '';
+  };
   const ROMAN = { 1924: 'I', 1952: 'VI', 1994: 'XVII' };
 
   let showPage = () => {};
@@ -326,8 +331,8 @@
       }
 
       function gamesPage(s) {
-        const venueOf = (g, ev) => (ev.sport === 'alpine' ? vgp.t(globalThis.AlpineCourse?.VENUES?.[ev.venue]?.name || '') : vgp.t(g.hill));
-        const formatOf = (ev) => (ev.kind === 'team' ? tx('fmtTeam') : ev.kind === 'alp' ? tx('fmtRuns', ev.runs) : tx('fmtInd'));
+        const venueOf = (g, ev) => (ev.where ? vgp.t(ev.where) : ev.sport === 'alpine' ? vgp.t(globalThis.AlpineCourse?.VENUES?.[ev.venue]?.name || '') : vgp.t(g.hill));
+        const formatOf = (ev) => (ev.format ? vgp.t(ev.format) : ev.kind === 'team' ? tx('fmtTeam') : ev.kind === 'alp' ? tx('fmtRuns', ev.runs) : tx('fmtInd'));
         const cards = O.games.map((g) => {
           // the programme: the events in the order they are held, under their sport
           const groups = [];
@@ -404,8 +409,12 @@
             const best = alpine ? bests[`${ev.venue}/${ev.disc}/1/${ev.kit}`] : null;
             return el('li', '', [
               el('span', 'nm', [el('small', '', vgp.t(SPORT[ev.sport])), vgp.t(ev.name)]),
-              el('span', 'got', m ? [medalDot(m.medal), vgp.t(medalWord[m.medal])] : best ? vgp.alpine.fmt(best.time, g.era < 1960) : ''),
-              el('span', 'acts', [alpine && vgp.alpine ? button(tx('freeRun'), () => freeRun(g, ev), 'ghost small') : null, button(tx('compete'), () => O.single(g, ev), 'small')]),
+              el('span', 'got', m ? [medalDot(m.medal), vgp.t(medalWord[m.medal])] : best ? vgp.alpine.fmt(best.time, g.era < 1960) : ev.sport === 'drive' ? driveBest() : ''),
+              el('span', 'acts', [
+                alpine && vgp.alpine ? button(tx('freeRun'), () => freeRun(g, ev), 'ghost small') : null,
+                ev.sport === 'drive' && vgp.drive ? button(tx('freeRun'), () => vgp.drive.run({ test: true, difficulty: game?.settings?.difficulty }).catch((err) => console.error('[vgp] practice drive failed', err)), 'ghost small') : null,
+                button(tx('compete'), () => O.single(g, ev), 'small'),
+              ]),
             ]);
           });
           return el('section', `vgp-edition era${g.era}`, [el('div', 'art', [el('i', 'year', String(g.era)), el('div', 'ttl', [el('b', '', `${g.city} ${g.era}`), el('small', '', tx('singleHint'))])]), el('ol', 'vgp-events with-acts', rows)]);
@@ -453,6 +462,10 @@
           for (const ev of g.events) {
             const label = el('span', 'nm', [el('small', '', String(g.era)), vgp.t(ev.name)]);
             const best = ev.sport === 'alpine' ? bests[`${ev.venue}/${ev.disc}/1/${ev.kit}`] : null;
+            if (ev.sport === 'drive') {
+              times.push(el('li', driveBest() ? '' : 'none', [label, el('b', '', driveBest() || '–')]));
+              continue;
+            }
             if (ev.sport === 'alpine') times.push(el('li', best ? '' : 'none', [label, el('b', '', best && vgp.alpine ? vgp.alpine.fmt(best.time, g.era < 1960) : '–')]));
             const m = s.medals[ev.id];
             medals.push(el('li', m ? '' : 'none', [label.cloneNode(true), m ? el('span', 'got', [medalDot(m.medal), vgp.t(medalWord[m.medal])]) : el('b', '', '–')]));
@@ -528,7 +541,7 @@
       // Space and Enter start the Games from the front end (the game's own Space would start a jump on the flying hill)
       const atMenu = () => {
         const ui = vgp.ui();
-        return ui?.dataset.phase === 'menu' && !O.state && !vgp.alpine?.active && !ui.querySelector('.mb-modal') && home.offsetParent !== null;
+        return ui?.dataset.phase === 'menu' && !O.state && !vgp.alpine?.active && !vgp.drive?.active && !ui.querySelector('.mb-modal') && home.offsetParent !== null;
       };
       vgp.onKey((ev) => {
         if (!atMenu()) return false;

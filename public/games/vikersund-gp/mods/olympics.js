@@ -52,6 +52,9 @@
       city: 'Oslo',
       hill: { en: 'Holmenkollen', nb: 'Holmenkollbakken' },
       events: [
+        // the opening (drive-event.js, vikersund-gp/DRIVE.md 8.1): Princess Ragnhild driven to Bislett. No medal; a run
+        // that already has an Oslo result does not go back for it
+        { id: 'oslo52-drive', kind: 'drive', sport: 'drive', medal: false, name: { en: 'The drive to Bislett', nb: 'Kjøreturen til Bislett' }, where: { en: 'The Palace to Bislett', nb: 'Slottet til Bislett' }, format: { en: 'The opening · no medal', nb: 'Åpningen · ingen medalje' }, onTime: { en: 'On time', nb: 'I tide' }, late: { en: 'Too late', nb: 'For sent' } },
         { id: 'oslo52-k72', kind: 'ind', sport: 'jump', hill: 'k72', K: 72, ppm: 2, name: { en: 'Individual · K-72', nb: 'Individuelt · K-72' } },
         // the alpine events of 1952 (alpine-event.js), in the order they were raced: giant slalom at Norefjell in one run,
         // the downhill there (vikersund-gp/DOWNHILL.md), slalom at Rødkleiva. A run saved before the downhill was added
@@ -335,7 +338,7 @@
   }
   /** Where a run stands: the index in ORDER of its next event (ORDER.length when every event is done). */
   const runAt = (run) => {
-    const i = ORDER.findIndex((o) => !(o.ev.id in run.medals));
+    const i = ORDER.findIndex((o) => !(o.ev.id in run.medals) && !(o.ev.medal === false && o.g.events.some((e) => e.id in run.medals)));
     return i < 0 ? ORDER.length : i;
   };
   const save = () => {
@@ -594,6 +597,13 @@
       state = { games, ev, nation: nationCode, era: games.era, jumping: false, last: null, inRun };
       saved.nation = nationCode;
       save();
+      if (ev.kind === 'drive') {
+        // the drive to Bislett: drive-event.js runs it and ends it through finish(), with no medal
+        ui()?.classList.add('vgp-oly');
+        if (vgp.driveEvent) vgp.driveEvent.start(state);
+        else abandon(false);
+        return;
+      }
       if (ev.kind === 'alp') {
         // an alpine event: no hill, no venue, no scoring of jumps. alpine-event.js runs it, with its own opening
         ui()?.classList.add('vgp-oly');
@@ -647,6 +657,7 @@
     }
 
     function restoreGame() {
+      vgp.drive?.leave?.();
       vgp.alpine?.leave();
       vgp.cham24?.leave();
       if (scoringCfg && savedCfg) Object.assign(scoringCfg, savedCfg);
@@ -961,7 +972,7 @@
     // ---------- the end of an event: the result, the medals, the ceremony ----------
     function finish({ place, points, time, podium, board, headline: said }) {
       const { ev, games, nation, era } = state;
-      const medal = place >= 1 && place <= 3 ? place - 1 : -1;
+      const medal = ev.medal !== false && place >= 1 && place <= 3 ? place - 1 : -1;
       saved.played[ev.id] = true;
       const had = saved.medals[ev.id];
       const newGold = medal === 0 && had?.medal !== 0;
@@ -982,9 +993,11 @@
         (run.results ||= {})[ev.id] = { place: place >= 1 ? place : 0, points: time == null ? points : null, time: time ?? null };
         // who took the medals, for the medal table between the events
         (run.podiums ||= {})[ev.id] = (podium || []).slice(0, 3).map((x) => x.nation);
+        // the drive: driven, and on time or not (DRIVE.md 8.1)
+        if (ev.medal === false) run.drive = { onTime: place === 1, time: time ?? null };
       }
       // every gold there is, at both Games, in one run
-      const grand = !!run && runAt(run) >= ORDER.length && ORDER.every((o) => run.medals[o.ev.id] === 0);
+      const grand = !!run && runAt(run) >= ORDER.length && ORDER.every((o) => o.ev.medal === false || run.medals[o.ev.id] === 0);
       if (grand) saved.grand = true;
       save();
 
@@ -997,7 +1010,7 @@
       // Oslo's gold and then Lillehammer's first, for Norway, in one run and one sitting: both kings met
       // (Oslo's alpine events, which come between the two, do not break it)
       if (ev.id === 'oslo52-k72') osloGoldNow = !!run && nation === 'NOR' && medal === 0;
-      else if (!(games.id === 'oslo52' && ev.sport === 'alpine')) {
+      else if (!(games.id === 'oslo52' && (ev.sport === 'alpine' || ev.sport === 'drive'))) {
         if (ev.id === 'lh94-k90' && run && osloGoldNow && nation === 'NOR' && medal === 0) a?.award('for-vart-fedreland');
         osloGoldNow = false;
       }
@@ -1023,7 +1036,7 @@
         panelNow?.close();
         if (run && (medal >= 0 || grand || close)) dressHill();
         if (run && medal >= 0) await vgp.venue?.ceremony(ceremonyFor({ medal, podium, sweep, lh, ukraineSweep }));
-        if (grand && state) await vgp.venue?.grandClosing({ nation, lines: t(T.grand, vgp.nations.name(nation, era), words(ORDER.length)), out: t(T.grandOut) });
+        if (grand && state) await vgp.venue?.grandClosing({ nation, lines: t(T.grand, vgp.nations.name(nation, era), words(ORDER.filter((o) => o.ev.medal !== false).length)), out: t(T.grandOut) });
         else if (close && state) await vgp.venue?.closing(t(T.closing, games.city, era));
         if (!state) return;
         state = null;
@@ -1099,8 +1112,8 @@
       begin(o.g, o.ev, saved.run.nation, true);
     };
 
-    const venueOf = (o) => (o.ev.sport === 'alpine' ? t(globalThis.AlpineCourse?.VENUES?.[o.ev.venue]?.name || '') : t(o.g.hill));
-    const formatOf = (ev) => (ev.rules === 1924 ? t(T.fmt1924) : ev.kind === 'team' ? t(T.fmtTeam) : ev.kind === 'alp' ? t(T.fmtRuns, ev.runs) : t(T.fmtInd));
+    const venueOf = (o) => (o.ev.where ? t(o.ev.where) : o.ev.sport === 'alpine' ? t(globalThis.AlpineCourse?.VENUES?.[o.ev.venue]?.name || '') : t(o.g.hill));
+    const formatOf = (ev) => (ev.format ? t(ev.format) : ev.rules === 1924 ? t(T.fmt1924) : ev.kind === 'team' ? t(T.fmtTeam) : ev.kind === 'alp' ? t(T.fmtRuns, ev.runs) : t(T.fmtInd));
     /** The medal table of a run so far: [{ nation, count: [gold, silver, bronze], rank }], best first. */
     function medalTable(run) {
       const by = new Map();
@@ -1138,8 +1151,8 @@
           el('span', 'where', `${last.g.city} ${last.g.era} · ${venueOf(last)}`),
           el('div', 'res', [
             m >= 0 ? dot(m) : null,
-            el('b', 'mb-num', res?.place ? `${res.place}.` : '–'),
-            el('div', '', [el('span', '', res?.place ? (m >= 0 ? t(T.medal[m]) : t(T.livePlace)) : t(T.btwNoResult)), score ? el('small', 'mb-num', score) : null]),
+            last.ev.medal === false ? null : el('b', 'mb-num', res?.place ? `${res.place}.` : '–'),
+            el('div', '', [el('span', '', last.ev.medal === false ? t(run.drive?.onTime ? last.ev.onTime : last.ev.late) : res?.place ? (m >= 0 ? t(T.medal[m]) : t(T.livePlace)) : t(T.btwNoResult)), score ? el('small', 'mb-num', score) : null]),
           ]),
         ]);
       }

@@ -26,6 +26,12 @@
 //   alpine-skier.js   the alpine skier's figure, posed from the simulation
 //   alpine.js         one alpine run: taking over from the jumping game, keys and touch, camera, HUD, sound
 //   alpine-event.js   an alpine event of the Olympic mode: the field, two runs, the boards
+//   drive-physics.js  the drive to Bislett: the court's car on snow and ice, the fixed step (vikersund-gp/DRIVE.md)
+//   drive-town.js     Oslo's streets as numbers, the route, the clocks, the scripted driver, one run
+//   drive-traffic.js  the traffic, the trams and the people in the street, the horn, the penalties
+//   drive-world.js    the town on screen: streets, fronts, landmarks, the car, the traffic, plumes and tracks
+//   drive.js          one drive: taking over from the jumping game, keys, touch, pad, camera, HUD, sound, arrival
+//   drive-event.js    the drive as the opening of the Oslo Games: the errand, on time or too late
 //   olympics.js       the Olympic mode: Oslo 1952 and Lillehammer 1994 as one run, from the menu button to the medals
 //   mods.css          how all of it looks
 //
