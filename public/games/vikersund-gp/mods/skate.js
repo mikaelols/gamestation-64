@@ -400,14 +400,16 @@
         r.oppFoot = r.oppFoot === 'L' ? 'R' : 'L';
       }
       const oFinal = r.D - r.oppS < 400 || r.oppS < 40;
-      r.oppFig.pose({ crouch: r.oppS >= r.D ? 0.3 : r.started ? 0.85 : 0.6, stroke: r.oppStrokeT / P.C.beat, foot: r.oppFoot, arms: oFinal || P.where(r.D, r.oppS).turn ? 'swing' : 'back', t: r.clock });
+      // before the pistol both hold the start stance, still (his first stroke after it is the right foot's)
+      r.oppFig.pose({ crouch: r.oppS >= r.D ? 0.3 : r.started ? 0.85 : 0.6, stroke: r.oppStrokeT / P.C.beat, foot: r.started ? r.oppFoot : null, arms: !r.started ? 'stance' : oFinal || P.where(r.D, r.oppS).turn ? 'swing' : 'back', lead: 1, t: r.clock });
       // the player
       const w = P.where(r.D, st.s);
       const d = SW.offset(w.phase, st.lane, st.off);
       SW.put(r.me, w.phase, d, st.lean);
       const beat = P.beatOf(st);
       const swing = st.s < 40 || st.sprint || r.D - st.s < 400 || w.turn;
-      r.me.pose({ crouch: st.done ? 0.35 : r.started ? 0.85 : 0.6, stroke: Math.min(1, st.sinceStroke / beat), foot: st.lastFoot, arms: swing ? 'swing' : 'back', t: r.clock });
+      // the start stance, still, until the first stroke (marker 1, the left foot); then the arms follow the strokes
+      r.me.pose({ crouch: st.done ? 0.35 : r.started ? 0.85 : 0.6, stroke: Math.min(1, st.sinceStroke / beat), foot: st.lastFoot, arms: !st.lastFoot ? 'stance' : swing ? 'swing' : 'back', lead: -1, t: r.clock });
       // the camera: low and close, behind and outside, looking down the track (the skater a good sixth of the
       // picture's height, the front rows of the crowd passing near)
       // wide 1 on a wide picture, 0 on an upright one

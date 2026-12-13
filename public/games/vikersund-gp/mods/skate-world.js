@@ -431,13 +431,16 @@
       if (o.scale) root.scale.setScalar(o.scale);
       const stand = rig.ankle + rig.shin + rig.thigh - 0.004;
       const fig = { group: root, inside: 0 };
-      let lastT = null, swingK = 0;
+      let lastT = null, swingK = 0, posed = false;
       /**
        * pose: { crouch 0..1 (0.85 is the race's crouch), stroke 0..1 (how far through the push), foot 'L' | 'R' (the
-       * leg pushing), arms 'back' | 'swing' | 'down' | 'wave', t (seconds, for the blends) }. fig.inside (set by
-       * S.put) is −1 or +1 in a turn: the side the turn goes to.
+       * leg pushing), arms 'back' | 'swing' | 'stance' | 'down' | 'wave', lead (for 'stance': −1 the left arm forward, +1
+       * the right), t (seconds, for the blends) }. 'stance' is the start's still pose, one arm forward and one back, where
+       * the swing of the first stroke begins. fig.inside (set by S.put) is −1 or +1 in a turn: the side the turn goes to.
        */
       fig.pose = (p = {}) => {
+        const first = !posed;
+        posed = true;
         const dt = lastT == null || p.t == null ? 1 : Math.min(0.1, Math.max(0, p.t - lastT));
         lastT = p.t ?? null;
         const k = clamp01((p.crouch ?? 0) / 0.85);
@@ -492,9 +495,9 @@
           setM(P.shin[sd], frameDown(vsub(ankle, knee), fwd), knee);
         }
         // the arms: on the back, or swinging in time with the legs (the pushing side's arm goes back)
-        const want = p.arms === 'swing' ? 1 : 0;
-        swingK += (want - swingK) * Math.min(1, dt * 6);
-        const q = side && p.stroke != null ? side * Math.cos(clamp01(p.stroke) * Math.PI) : Math.sin((p.t || 0) * 7);
+        const want = p.arms === 'swing' || p.arms === 'stance' ? 1 : 0;
+        swingK = first ? want : swingK + (want - swingK) * Math.min(1, dt * 6); // the first pose takes its arms at once
+        const q = p.arms === 'stance' ? 0.8 * (p.lead ?? -1) : side && p.stroke != null ? side * Math.cos(clamp01(p.stroke) * Math.PI) : Math.sin((p.t || 0) * 7);
         for (const sd of [1, -1]) {
           let a;
           if (p.arms === 'down') a = ARMS.down;
@@ -554,7 +557,8 @@
       };
       const armL = arm(-1), armR = arm(1), legL = leg(-1), legR = leg(1);
       if (o.scale) root.scale.setScalar(o.scale);
-      /** pose: { crouch 0..1, stroke 0..1 phase, foot 'L'|'R', arms 'back'|'swing'|'down'|'wave', t } */
+      /** pose: { crouch 0..1, stroke 0..1 phase, foot 'L'|'R', arms 'back'|'swing'|'stance'|'down'|'wave', lead, t } (as the
+       * modelled figure: the swing follows the stroke when a foot is given, 'stance' holds still) */
       const pose = (p = {}) => {
         const crouch = p.crouch ?? 0;
         body.rotation.z = -1.05 * crouch; // the trunk forward, nearly flat on the straights
@@ -567,8 +571,9 @@
         if (p.arms === 'back') {
           armL.rotation.set(-0.35, 0, 2.3);
           armR.rotation.set(0.35, 0, 2.3);
-        } else if (p.arms === 'swing') {
-          const sw = Math.sin((p.t || 0) * 7);
+        } else if (p.arms === 'swing' || p.arms === 'stance') {
+          const side = p.foot === 'R' ? 1 : p.foot === 'L' ? -1 : 0;
+          const sw = p.arms === 'stance' ? 0.8 * (p.lead ?? -1) : side && p.stroke != null ? side * Math.cos(Math.min(1, Math.max(0, p.stroke)) * Math.PI) : Math.sin((p.t || 0) * 7);
           armL.rotation.set(-0.5 * sw - 0.3, 0, 1.2 * sw);
           armR.rotation.set(-0.5 * sw + 0.3, 0, -1.2 * sw);
         } else if (p.arms === 'wave') {
