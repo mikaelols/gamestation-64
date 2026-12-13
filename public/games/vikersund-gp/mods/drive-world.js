@@ -1028,7 +1028,7 @@
       MOUTHS.push({ s: T.secStart[2] + 200, half: 4.5, sides: [1], open: false }, { s: T.secStart[6] + 100, half: 4.5, sides: [-1], open: false });
       // the Palace's porch: open to the arcade on the right, nothing on its pavements
       const PORCH = T.porch || 0;
-      if (PORCH) MOUTHS.push({ s: PORCH / 2 - 6, half: PORCH / 2 + 4, sides: [1], open: true });
+      if (PORCH) MOUTHS.push({ s: PORCH / 2 - 6, half: PORCH / 2 + 4, sides: [1], open: true, corners: false });
       const inMouth = (s, side, pad = 0) => MOUTHS.some((m) => m.sides.includes(side) && Math.abs(s - m.s) < m.half + pad);
       // what already stands on the pavements: lamps, poles, kiosks (a point and its radius)
       const spots = [];
@@ -1305,7 +1305,7 @@
         for (const side of m.sides) {
           reserved[side].push([m.s - m.half - 4.5, m.s + m.half + 4.5]);
           const CF = KT.fronts?.frontCorner;
-          if (!kit('frontCorner') || !CF) continue;
+          if (!kit('frontCorner') || !CF || m.corners === false) continue; // the Palace's porch: no town at the Palace
           for (const dir of [-1, 1]) {
             const sc = m.s + dir * (m.half + 4.5);
             const q = T.pointAt(sc);
@@ -1634,6 +1634,49 @@
         lm.box(palO[0], h0, palO[1], bp, -12.85, 12.85, 0, 6.4, 5.9, 8.7, C.stone, C.roof);
         for (const a of [-12.85, 12.45]) lm.box(palO[0], h0, palO[1], bp, a, a + 0.4, 0, 6.4, 0, 5.9, C.stone);
       }
+      // Slottsparken: the Palace stands alone on its hill. Park trees in loose groups round the square and behind the
+      // wings, never before the Palace's front, nor within 45 m of Karl Johans gate, where the town begins
+      {
+        const sP = Math.sin(palPhi), cP = Math.cos(palPhi);
+        const palL = (x, z) => [(x - palO[0]) * sP - (z - palO[1]) * cP, (x - palO[0]) * cP + (z - palO[1]) * sP];
+        const foot = T.secStart[1];
+        const sq = T.pointAt(PORCH + 18);
+        const town = [];
+        for (let s = foot - 15; s < foot + 260; s += 8) town.push(T.pointAt(s));
+        const ok = (x, z) => {
+          const [lx, lz] = palL(x, z);
+          if (lx > -60 && lx < 60 && lz > -24 && lz < 44) return false; // the Palace, its porch and the square before it
+          return !insideAny(x, z, 5) && !blocked(x, z, 3) && town.every((p) => Math.hypot(p.x - x, p.z - z) > 45) && free(x, z, 3);
+        };
+        const ch = chunkOf(0);
+        const plant = (x, z) => {
+          take(x, z, 3);
+          const y = T.world.h(x, z) - 0.15;
+          if (kit('treePark')) ch.models2.part(kit('treePark'), x, y, z, r() * Math.PI * 2);
+          else ch.things.tube(x, y, z, -0.3, 3.4, 0.26, 0.18, C.trunk).tube(x, y, z, 2.8, 10 + r() * 3, 3.4, 0.7, C.crown, 7);
+        };
+        // the park closing the view behind the Palace and round both its ends: a loose belt, 30 to 90 m deep
+        for (let lx = -130; lx <= 130; lx += 8)
+          for (let lz = -95; lz <= 60; lz += 8) {
+            if (lz > -28 && Math.abs(lx) < 66) continue; // the Palace and the square before it
+            if (r() > 0.7) continue;
+            const jx = lx + (r() - 0.5) * 8, jz = lz + (r() - 0.5) * 8;
+            const x = palO[0] + jx * sP + jz * cP, z = palO[1] - jx * cP + jz * sP;
+            if (ok(x, z)) plant(x, z);
+          }
+        let groups = 0;
+        for (let k = 0; k < 1200 && groups < 60; k++) {
+          const a = r() * Math.PI * 2, d = 40 + r() * 230; // out to the fog, so no bare horizon shows
+          const gx = sq.x + Math.cos(a) * d, gz = sq.z + Math.sin(a) * d;
+          if (!ok(gx, gz)) continue;
+          groups++;
+          const n = 3 + Math.floor(r() * 4);
+          for (let j = 0; j < n; j++) {
+            const x = gx + (r() - 0.5) * 20, z = gz + (r() - 0.5) * 20;
+            if (ok(x, z)) plant(x, z);
+          }
+        }
+      }
       // Karl Johan's statue on the square: a plinth and the rider (the stand-in, beside the way out of the porch)
       if (!LM?.statue) {
         const q = T.pointAt((T.porch || 0) + 34, -16);
@@ -1937,6 +1980,14 @@
         g.visible = false;
         car.group.add(g);
         chauffeur = g;
+      }
+      // two guardsmen at their posts in the porch, under the outer arches, facing the square
+      for (const gx of [-9.2, 9.2]) {
+        const g = new Group();
+        const [x, y, z] = palaceAt(gx, 0, 5.7);
+        g.position.set(x, y, z);
+        g.rotation.y = -palPhi;
+        if (fig('guardsman', g)) group.add(g);
       }
       let princess = null;
       if (D.part('skPrincess') && car.extras?.rider) {
