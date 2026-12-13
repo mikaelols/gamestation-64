@@ -793,13 +793,6 @@ button.vgp-card-next:focus-visible {
   background: linear-gradient(90deg, rgba(240, 35, 63, 0.28), transparent);
   border-left-color: var(--red2);
 }
-.vgp-events .sp {
-  font-family: 'Barlow', system-ui, sans-serif;
-  font-size: calc(0.72 * var(--u));
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #9fb6d6;
-}
 .vgp-events .nm {
   font-style: italic;
   font-weight: 700;
@@ -824,20 +817,6 @@ button.vgp-card-next:focus-visible {
   display: flex;
   gap: calc(0.7 * var(--u));
   padding-left: calc(0.4 * var(--u));
-}
-.vgp-edition .blurb {
-  margin: 0;
-  padding: calc(1 * var(--u)) calc(1.2 * var(--u)) 0;
-  font-family: 'Barlow', system-ui, sans-serif;
-  font-size: calc(0.95 * var(--u));
-  line-height: 1.4;
-  color: #c9d8ee;
-}
-.vgp-edition.flying .acts {
-  display: grid;
-  gap: calc(0.6 * var(--u));
-  margin-top: auto;
-  padding: calc(1.2 * var(--u)) calc(1.6 * var(--u));
 }
 .vgp-progress {
   flex: none;
@@ -990,9 +969,6 @@ button.vgp-card-next:focus-visible {
   .vgp-events.with-acts li {
     grid-template-columns: 1fr auto;
   }
-  .vgp-events.with-acts .sp {
-    display: none;
-  }
   .vgp-events.with-acts .acts {
     grid-column: 1 / -1;
     padding: 0 0 calc(0.4 * var(--u));
@@ -1018,7 +994,7 @@ button.vgp-card-next:focus-visible {
   }
 }
 
-/* ---------- second pass: the practice page and tighter rows ---------- */
+/* ---------- second pass: tighter rows ---------- */
 .mb-ui .mb-btn {
   white-space: nowrap;
 }
@@ -1031,9 +1007,6 @@ button.vgp-card-next:focus-visible {
   letter-spacing: 0.1em;
   color: #9fb6d6;
 }
-.vgp-events .sp {
-  font-size: calc(0.66 * var(--u));
-}
 .vgp-stat.wide {
   min-width: 0;
 }
@@ -1042,41 +1015,10 @@ button.vgp-card-next:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.vgp-edition.flying {
-  flex: none;
-  display: grid;
-  grid-template-columns: calc(15 * var(--u)) 1fr auto;
-  align-items: center;
-}
-.vgp-edition.flying .art {
-  height: 100%;
-  min-height: calc(5 * var(--u));
-  border-bottom: 0;
-  border-right: 1px solid var(--line);
-}
-.vgp-edition.flying .year {
-  font-size: calc(7 * var(--u));
-  top: calc(-1 * var(--u));
-}
-.vgp-edition.flying .blurb {
-  padding: calc(0.6 * var(--u)) calc(1.2 * var(--u));
-}
-.vgp-edition.flying .acts {
-  display: flex;
-  margin: 0;
-  padding: calc(0.8 * var(--u)) calc(1.6 * var(--u));
-  gap: calc(1 * var(--u));
-}
 .vgp-progress .mid {
   min-width: 0;
 }
 @media (max-aspect-ratio: 1/1) {
-  .vgp-edition.flying {
-    grid-template-columns: 1fr;
-  }
-  .vgp-edition.flying .art {
-    border-right: 0;
-  }
   .vgp-lockup h1 {
     max-width: none;
   }
@@ -1100,23 +1042,6 @@ button.vgp-card-next:focus-visible {
 .vgp-events .got:empty {
   display: none;
 }
-.vgp-edition.flying .blurb {
-  min-width: 0;
-}
-@media (max-aspect-ratio: 3/2) {
-  .vgp-edition.flying {
-    grid-template-columns: calc(12 * var(--u)) 1fr auto;
-  }
-  .vgp-edition.flying .acts {
-    flex-direction: column;
-    gap: calc(0.4 * var(--u));
-    padding: calc(0.6 * var(--u)) calc(1.4 * var(--u));
-  }
-  .vgp-edition.flying .acts .mb-btn {
-    min-height: calc(2.2 * var(--u));
-    font-size: calc(1.05 * var(--u));
-  }
-}
 
 /* ---------- third pass: fit a 16:9 screen (40 units high) ---------- */
 .vgp-lockup {
@@ -1136,31 +1061,6 @@ button.vgp-card-next:focus-visible {
 .vgp-nav.primary {
   height: calc(3.9 * var(--u));
   margin-bottom: calc(0.45 * var(--u));
-}
-.vgp-edition.flying {
-  grid-template-columns: calc(13 * var(--u)) minmax(0, 1fr) auto;
-}
-.vgp-edition.flying .art {
-  min-height: calc(4.4 * var(--u));
-}
-.vgp-edition.flying .year {
-  font-size: calc(5.6 * var(--u));
-  top: calc(-0.8 * var(--u));
-}
-.vgp-edition.flying .ttl b {
-  font-size: calc(1.7 * var(--u));
-}
-.vgp-edition.flying .acts .mb-btn {
-  min-height: calc(2.3 * var(--u));
-  padding-inline: calc(1.1 * var(--u));
-  font-size: calc(1.1 * var(--u));
-}
-.vgp-home[data-page='practice'] .vgp-editions .art {
-  height: calc(3.9 * var(--u));
-}
-.vgp-home[data-page='practice'] .vgp-editions .year {
-  font-size: calc(6.5 * var(--u));
-  top: calc(-1.1 * var(--u));
 }
 .vgp-events.with-acts li {
   min-height: calc(2.85 * var(--u));
@@ -3267,4 +3167,455 @@ button.vgp-card-next:focus-visible {
   height: calc(1 * var(--u));
   width: auto;
   margin-right: calc(0.5 * var(--u));
+}
+
+/* ---------- the practice page: an accordion of four columns ----------
+   The flying hill and the three Games side by side. One column is open and takes the width; the others fold into
+   spines in their era's colours. The open column's pane keeps the width it will have when open (100cqw less the
+   three spines), so its text never reflows while the column grows or shrinks: the column clips it instead. */
+.vgp-acc {
+  --spine: calc(4.3 * var(--u));
+  --gap: calc(0.6 * var(--u));
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur: 0.48s;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--gap);
+  container-type: size;
+  pointer-events: auto;
+}
+.vgp-col {
+  --spine-bg: radial-gradient(160% 50% at 50% 0, rgba(80, 150, 255, 0.5), transparent 70%), linear-gradient(180deg, #17365f, #0b1c36);
+  --slash: var(--red2);
+  position: relative;
+  flex: 0 0 var(--spine);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--glass2), var(--glass));
+  border: 1px solid var(--line);
+  backdrop-filter: blur(8px);
+  transition:
+    flex-grow var(--dur) var(--ease),
+    flex-basis var(--dur) var(--ease),
+    transform 0.22s var(--ease),
+    filter 0.22s ease,
+    box-shadow 0.22s ease,
+    border-color 0.22s ease;
+}
+.vgp-col.open {
+  flex: 1 1 0;
+}
+.vgp-col.era1952 {
+  --spine-bg: radial-gradient(160% 50% at 50% 0, rgba(226, 190, 130, 0.45), transparent 70%), linear-gradient(180deg, #4a4033, #1c1a1a);
+}
+.vgp-col.era1924 {
+  --spine-bg: linear-gradient(180deg, #1f4a7a, #e08a2c 92%);
+}
+.vgp-col.flying {
+  --spine-bg: radial-gradient(160% 50% at 50% 0, rgba(255, 90, 110, 0.55), transparent 70%), linear-gradient(180deg, #7a0d20, #2a0710);
+  --slash: #fff;
+}
+/* the page comes in: the four columns rise one after another */
+.vgp-stage.in .vgp-col {
+  animation: vgp-stage-in 0.5s var(--ease) backwards;
+  animation-delay: calc(0.08s + var(--n) * 0.07s);
+}
+
+/* a closed column: the spine */
+.vgp-col > .spine {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--spine);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(0.7 * var(--u));
+  padding: calc(1 * var(--u)) 0 calc(0.9 * var(--u));
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: var(--spine-bg);
+  color: #fff;
+  font-family: var(--display);
+  cursor: pointer;
+  transition: opacity 0.26s ease 0.24s;
+}
+.vgp-col.era1924 > .spine {
+  box-shadow: inset 0 0 0 calc(0.25 * var(--u)) #e07a1f;
+}
+.vgp-col.open > .spine {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.1s ease;
+}
+.vgp-col > .spine:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+}
+/* the red slash down its edge, and a sheen that sweeps it on hover */
+.vgp-col > .spine::before,
+.vgp-col > .spine::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+.vgp-col > .spine::before {
+  width: calc(0.3 * var(--u));
+  background: var(--slash);
+  box-shadow: 0 0 calc(0.8 * var(--u)) rgba(240, 35, 63, 0);
+  transition: width 0.22s var(--ease), box-shadow 0.22s ease;
+}
+.vgp-col > .spine::after {
+  right: 0;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.22) 50%, transparent);
+  transform: translateY(-110%);
+}
+.vgp-col > .spine .yr {
+  position: relative;
+  font-style: italic;
+  font-weight: 800;
+  font-size: calc(1.2 * var(--u));
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-shadow: 0 calc(0.1 * var(--u)) calc(0.3 * var(--u)) rgba(0, 0, 0, 0.6);
+}
+.vgp-col > .spine .city {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg); /* reads bottom to top */
+  font-style: italic;
+  font-weight: 800;
+  font-size: calc(1.65 * var(--u));
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 calc(0.1 * var(--u)) calc(0.4 * var(--u)) rgba(0, 0, 0, 0.6);
+}
+.vgp-col.era1924 > .spine .city {
+  font-family: 'Limelight', Georgia, serif;
+  font-style: normal;
+  font-weight: 400;
+}
+.vgp-col:not(.open) > .spine .city {
+  animation: vgp-acc-city 0.45s var(--ease) 0.3s backwards;
+}
+@keyframes vgp-acc-city {
+  from {
+    opacity: 0;
+    transform: rotate(180deg) translateY(calc(-2 * var(--u)));
+  }
+}
+.vgp-col > .spine .dots {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.28 * var(--u));
+}
+.vgp-col > .spine .dots i {
+  width: calc(0.6 * var(--u));
+  height: calc(0.6 * var(--u));
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(0, 0, 0, 0.25);
+  transition: transform 0.24s cubic-bezier(0.3, 1.6, 0.5, 1) calc(var(--k) * 0.03s);
+}
+.vgp-col > .spine .dots i.m0 { background: #f2c230; border-color: #fff3c0; }
+.vgp-col > .spine .dots i.m1 { background: #dfe4ea; border-color: #fff; }
+.vgp-col > .spine .dots i.m2 { background: #c9803c; border-color: #f3c9a0; }
+.vgp-col > .spine .cnt {
+  position: relative;
+  max-width: 100%;
+  padding-inline: calc(0.2 * var(--u));
+  font-family: 'Barlow', system-ui, sans-serif;
+  font-size: calc(0.66 * var(--u));
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+  color: #d5e2f5;
+}
+/* hover or focus: the spine lifts and brightens, its slash thickens, the sheen sweeps, the medals pop */
+.vgp-col:not(.open):hover,
+.vgp-col:not(.open):focus-within {
+  transform: translateY(calc(-0.4 * var(--u)));
+  filter: brightness(1.2);
+  border-color: var(--line2);
+  box-shadow: 0 calc(0.6 * var(--u)) calc(1.6 * var(--u)) rgba(0, 0, 0, 0.5);
+}
+.vgp-col:not(.open):hover > .spine::before,
+.vgp-col:not(.open):focus-within > .spine::before {
+  width: calc(0.6 * var(--u));
+  box-shadow: 0 0 calc(0.8 * var(--u)) rgba(240, 35, 63, 0.7);
+}
+.vgp-col:not(.open):hover > .spine::after,
+.vgp-col:not(.open):focus-within > .spine::after {
+  animation: vgp-acc-sweep 0.6s ease-out;
+}
+@keyframes vgp-acc-sweep {
+  from {
+    transform: translateY(-110%);
+  }
+  to {
+    transform: translateY(110%);
+  }
+}
+.vgp-col:not(.open):hover > .spine .dots i,
+.vgp-col:not(.open):focus-within > .spine .dots i {
+  transform: scale(1.3);
+}
+
+/* the open column: the edition's own header and its events */
+.vgp-col > .pane {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: calc(100cqw - 3 * (var(--spine) + var(--gap)) - 2px);
+  overflow: hidden;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.12s ease,
+    visibility 0s linear 0.12s;
+}
+.vgp-col.open > .pane {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.24s ease 0.06s,
+    visibility 0s;
+}
+.vgp-acc .art {
+  height: calc(5.2 * var(--u));
+  align-items: center;
+  padding-right: calc(1 * var(--u));
+}
+.vgp-acc .art .year {
+  font-size: calc(8 * var(--u));
+  top: calc(-1.4 * var(--u));
+  right: calc(3.2 * var(--u));
+}
+.vgp-acc .ttl {
+  min-width: 0;
+}
+/* 1924's poster has a cream band along its foot: the title sits above it */
+.vgp-acc .pane.era1924 .art {
+  padding-bottom: calc(1.6 * var(--u));
+}
+.vgp-acc .ttl b {
+  font-size: calc(2 * var(--u));
+  white-space: nowrap;
+}
+.vgp-acc .ttl small {
+  display: block;
+  font-size: calc(0.78 * var(--u));
+  white-space: nowrap;
+}
+.vgp-acc .fold {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(2.4 * var(--u));
+  height: calc(2.4 * var(--u));
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.3);
+  color: #fff;
+  font-size: calc(1.2 * var(--u));
+  transform: skewX(var(--skew));
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s var(--ease);
+}
+.vgp-acc .fold .ic {
+  transform: skewX(calc(-1 * var(--skew))) rotate(180deg);
+}
+.vgp-acc .fold:hover,
+.vgp-acc .fold:focus-visible {
+  background: var(--red2);
+  outline: none;
+  transform: skewX(var(--skew)) translateX(calc(0.25 * var(--u)));
+}
+.vgp-acc .fold:active {
+  transform: skewX(var(--skew)) scale(0.9);
+}
+.vgp-acc .blurb {
+  flex: none;
+  margin: 0;
+  padding: calc(0.9 * var(--u)) calc(1.2 * var(--u)) calc(0.3 * var(--u));
+  font-family: 'Barlow', system-ui, sans-serif;
+  font-size: calc(0.95 * var(--u));
+  line-height: 1.4;
+  color: #c9d8ee;
+}
+.vgp-acc .vgp-events {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(159, 182, 214, 0.55) transparent;
+}
+.vgp-acc .vgp-events li {
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+.vgp-acc .vgp-events li:hover {
+  background: linear-gradient(90deg, rgba(150, 190, 245, 0.12), transparent 70%);
+  border-left-color: var(--red2);
+}
+.vgp-acc .vgp-events .nm {
+  min-width: 0;
+}
+/* the red buttons keep their slant and answer a press at once */
+.mb-ui .vgp-acc .mb-btn:active {
+  transform: translateX(calc(0.2 * var(--u))) scale(0.93);
+  transition-duration: 0.05s;
+}
+.mb-ui .vgp-acc .mb-btn:active::before {
+  filter: brightness(1.3);
+}
+/* opening: the year slides in from the right, the title follows, the events come up one by one */
+.vgp-col.open .art .year {
+  animation: vgp-acc-year 0.75s var(--ease) 0.1s backwards;
+}
+@keyframes vgp-acc-year {
+  from {
+    opacity: 0;
+    transform: translate(calc(5 * var(--u)), calc(1 * var(--u)));
+  }
+}
+.vgp-col.open .art .ttl {
+  animation: vgp-acc-ttl 0.5s var(--ease) 0.16s backwards;
+}
+@keyframes vgp-acc-ttl {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-2.2 * var(--u)));
+  }
+}
+.vgp-col.open .art .fold {
+  animation: vgp-acc-fold 0.4s var(--ease) 0.3s backwards;
+}
+@keyframes vgp-acc-fold {
+  from {
+    opacity: 0;
+    transform: skewX(var(--skew)) translateX(calc(-1 * var(--u)));
+  }
+}
+.vgp-col.open .blurb,
+.vgp-col.open .vgp-events li {
+  animation: vgp-acc-row 0.42s var(--ease) backwards;
+  animation-delay: calc(0.22s + var(--i, 0) * 0.045s);
+}
+.vgp-col.open .blurb ~ .vgp-events li {
+  animation-delay: calc(0.28s + var(--i, 0) * 0.045s);
+}
+@keyframes vgp-acc-row {
+  from {
+    opacity: 0;
+    transform: translateY(calc(1 * var(--u)));
+  }
+}
+
+/* upright screens: the columns stack, the spines are bars, and the open one grows downward */
+@media (max-aspect-ratio: 1/1) {
+  .vgp-acc {
+    --spine: calc(3.4 * var(--u));
+    --gap: calc(0.5 * var(--u));
+    flex-direction: column;
+  }
+  .vgp-col > .spine {
+    right: 0;
+    bottom: auto;
+    width: auto;
+    height: var(--spine);
+    flex-direction: row;
+    gap: calc(1 * var(--u));
+    padding: 0 calc(1.2 * var(--u)) 0 calc(1.4 * var(--u));
+    text-align: left;
+  }
+  .vgp-col > .spine::after {
+    bottom: 0;
+    right: auto;
+    width: 30%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22) 50%, transparent);
+    transform: translateX(-110%);
+  }
+  .vgp-col:not(.open):hover > .spine::after,
+  .vgp-col:not(.open):focus-within > .spine::after {
+    animation-name: vgp-acc-sweep-x;
+  }
+  .vgp-col > .spine .yr {
+    font-size: calc(1.5 * var(--u));
+  }
+  .vgp-col > .spine .city {
+    writing-mode: horizontal-tb;
+    transform: none;
+    font-size: calc(1.5 * var(--u));
+    text-overflow: ellipsis;
+  }
+  .vgp-col:not(.open) > .spine .city {
+    animation-name: vgp-acc-city-x;
+  }
+  .vgp-col > .spine .dots {
+    flex-direction: row;
+  }
+  .vgp-col > .spine .cnt {
+    max-width: none;
+    white-space: nowrap;
+  }
+  .vgp-col:not(.open):hover,
+  .vgp-col:not(.open):focus-within {
+    transform: translateX(calc(0.4 * var(--u)));
+  }
+  .vgp-col > .pane {
+    right: 0;
+    bottom: auto;
+    width: auto;
+    height: calc(100cqh - 3 * (var(--spine) + var(--gap)) - 2px);
+  }
+  .vgp-acc .vgp-events {
+    overflow-y: auto;
+  }
+}
+@keyframes vgp-acc-city-x {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-2 * var(--u)));
+  }
+}
+@keyframes vgp-acc-sweep-x {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+/* no motion: every change is instant */
+@media (prefers-reduced-motion: reduce) {
+  .vgp-acc,
+  .vgp-acc *,
+  .vgp-acc *::before,
+  .vgp-acc *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }

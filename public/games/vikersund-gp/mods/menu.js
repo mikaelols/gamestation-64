@@ -41,7 +41,7 @@
     placeN: { en: (n) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'} place`, nb: (n) => `${n}. plass` },
     noFinish: { en: 'No result', nb: 'Uten resultat' },
     doneOf: { en: (a, b) => `${a} of ${b} done`, nb: (a, b) => `${a} av ${b} ferdig` },
-    nEvents: { en: (n) => `${n} events`, nb: (n) => `${n} øvelser` },
+    nEvents: { en: (n) => `${n} ${n === 1 ? 'event' : 'events'}`, nb: (n) => `${n} ${n === 1 ? 'øvelse' : 'øvelser'}` },
     nMedals: { en: (n) => `${n} ${n === 1 ? 'medal' : 'medals'}`, nb: (n) => `${n} ${n === 1 ? 'medalje' : 'medaljer'}` },
     noMedalShort: { en: 'No medal', nb: 'Ingen medalje' },
     theGames: { en: 'The Games', nb: 'Lekene' },
@@ -252,6 +252,7 @@
   const ROMAN = { 1924: 'I', 1952: 'VI', 1994: 'XVII' };
 
   let showPage = () => {};
+  let practiceOpen = null; // the open column of the practice page, kept for the session
   vgp.menu = { practice: () => showPage('practice'), games: () => showPage('games') };
 
   vgp.ready((game) => {
@@ -390,27 +391,115 @@
         return [top, el('div', `vgp-editions${cards.length === 3 ? ' three' : ''}`, cards), strip];
       }
 
+      // Practice: an accordion of four columns (the flying hill, then the three Games). One is open and takes the
+      // width; the others fold into slim spines. Opening one only moves classes on the columns already in the page,
+      // so the width transition runs (paint() would replace them and the change would jump).
+      let practiceCols = [];
+      const openPractice = (key, focus = false) => {
+        if (!practiceCols.length) return;
+        practiceOpen = key;
+        for (const c of practiceCols) {
+          const on = c.key === key;
+          c.el.classList.toggle('open', on);
+          c.spine.setAttribute('aria-expanded', String(on));
+          c.spine.inert = on;
+          c.pane.inert = !on;
+        }
+        if (focus) practiceCols.find((c) => c.key === key)?.fold.focus({ preventScroll: true });
+      };
+      const stepPractice = (dir, focus) => {
+        const i = practiceCols.findIndex((c) => c.key === practiceOpen);
+        const n = practiceCols.length;
+        if (n) openPractice(practiceCols[(((i < 0 ? 0 : i) + dir) % n + n) % n].key, focus);
+      };
+
       function practicePage(s) {
         const bests = vgp.store.get('alpine.v1', { best: {} }).best || {};
-        const flying = el('section', 'vgp-edition flying', [
-          el('div', 'art', [el('i', 'year', 'K200'), el('div', 'ttl', [el('b', '', 'Vikersund'), el('small', '', tx('flying'))])]),
-          el('p', 'blurb', tx('flyingText')),
-          el('div', 'acts', [button(tx('freeJump'), () => own('start')?.click(), '', 'play'), button(tx('competition'), () => own('comp.start')?.click())]),
-        ]);
-        const cards = O.games.map((g) => {
-          const rows = g.events.map((ev) => {
-            const m = s.medals[ev.id];
-            const alpine = ev.sport === 'alpine';
-            const best = alpine ? bests[`${ev.venue}/${ev.disc}/1/${ev.kit}`] : null;
-            return el('li', '', [
-              el('span', 'nm', [el('small', '', vgp.t(SPORT[ev.sport])), vgp.t(ev.name)]),
-              el('span', 'got', m ? [medalDot(m.medal), vgp.t(medalWord[m.medal])] : best ? vgp.alpine.fmt(best.time, g.era < 1960) : ''),
-              el('span', 'acts', [alpine && vgp.alpine ? button(tx('freeRun'), () => freeRun(g, ev), 'ghost small') : null, button(tx('compete'), () => O.single(g, ev), 'small')]),
-            ]);
-          });
-          return el('section', `vgp-edition era${g.era}`, [el('div', 'art', [el('i', 'year', String(g.era)), el('div', 'ttl', [el('b', '', `${g.city} ${g.era}`), el('small', '', tx('singleHint'))])]), el('ol', 'vgp-events with-acts', rows)]);
+        let hill = [];
+        try {
+          hill = JSON.parse(localStorage.getItem('monsterbakken.scores.v1') || '{}').top || [];
+        } catch {}
+        const longest = hill.reduce((a, r) => Math.max(a, (r && r.distance) || 0), 0);
+        const m1 = (v) => v.toLocaleString(vgp.lang() === 'nb' ? 'nb-NO' : 'en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+        const row = (i, name, sub, got, acts) =>
+          el('li', '', [el('span', 'nm', [el('small', '', sub), name]), el('span', 'got', got), el('span', 'acts', acts)], { style: `--i:${i}` });
+
+        const cols = [
+          {
+            key: 'flying',
+            era: 'flying',
+            year: 'K200',
+            city: 'Vikersund',
+            title: 'Vikersund',
+            sub: tx('flying'),
+            count: 'K-200',
+            dots: [],
+            body: [
+              el('p', 'blurb', tx('flyingText')),
+              el('ol', 'vgp-events with-acts', [
+                row(0, tx('flying'), 'Vikersund', longest ? `${m1(longest)} m` : '', [
+                  button(tx('freeJump'), () => own('start')?.click(), 'ghost small', 'play'),
+                  button(tx('competition'), () => own('comp.start')?.click(), 'small'),
+                ]),
+              ]),
+            ],
+          },
+          ...O.games.map((g) => ({
+            key: String(g.era),
+            era: `era${g.era}`,
+            year: String(g.era),
+            city: g.city,
+            title: `${g.city} ${g.era}`,
+            sub: tx('singleHint'),
+            count: tx('nEvents', g.events.length),
+            dots: g.events.map((ev) => s.medals[ev.id]?.medal ?? null),
+            body: [
+              el(
+                'ol',
+                'vgp-events with-acts',
+                g.events.map((ev, i) => {
+                  const m = s.medals[ev.id];
+                  const alpine = ev.sport === 'alpine';
+                  const best = alpine ? bests[`${ev.venue}/${ev.disc}/1/${ev.kit}`] : null;
+                  return row(
+                    i,
+                    vgp.t(ev.name),
+                    vgp.t(SPORT[ev.sport]),
+                    m ? [medalDot(m.medal), vgp.t(medalWord[m.medal])] : best && vgp.alpine ? vgp.alpine.fmt(best.time, g.era < 1960) : '',
+                    [alpine && vgp.alpine ? button(tx('freeRun'), () => freeRun(g, ev), 'ghost small') : null, button(tx('compete'), () => O.single(g, ev), 'small')],
+                  );
+                }),
+              ),
+            ],
+          })),
+        ];
+
+        if (!cols.some((c) => c.key === practiceOpen)) practiceOpen = s.run && cols.some((c) => c.key === String(s.era)) ? String(s.era) : '1952';
+        practiceCols = cols.map((c, n) => {
+          const won = c.dots.filter((m) => m != null).length;
+          const spine = el(
+            'button',
+            'spine',
+            [
+              el('b', 'yr', c.year),
+              el('span', 'city', c.city),
+              el('span', 'dots', c.dots.map((m, k) => el('i', m == null ? '' : `m${m}`, '', { style: `--k:${k}` }))),
+              el('small', 'cnt', c.count),
+            ],
+            { type: 'button', 'aria-label': `${c.title} · ${c.dots.length ? tx('nMedals', won) : c.sub}` },
+          );
+          spine.addEventListener('click', () => openPractice(c.key, true));
+          const fold = el('button', 'fold', svg('back'), { type: 'button', 'aria-label': cols[(n + 1) % cols.length].title, title: cols[(n + 1) % cols.length].title });
+          fold.addEventListener('click', () => stepPractice(1, true));
+          const pane = el('div', `pane vgp-edition ${c.era === 'flying' ? 'flying' : c.era}`, [
+            el('div', 'art', [el('i', 'year', c.year), el('div', 'ttl', [el('b', '', c.title), el('small', '', c.sub)]), fold]),
+            ...c.body,
+          ]);
+          const col = el('section', `vgp-col ${c.era}`, [spine, pane], { style: `--n:${n}` });
+          return { key: c.key, el: col, spine, pane, fold };
         });
-        return [head('practice', tx('practiceTitle'), tx('practiceSub')), flying, el('div', 'vgp-editions', cards)];
+        openPractice(practiceOpen);
+        return [head('practice', tx('practiceTitle'), tx('practiceSub')), el('div', 'vgp-acc', practiceCols.map((c) => c.el))];
       }
 
       function boardPage(s) {
@@ -506,6 +595,7 @@
           if (it.badge) it.badge.textContent = a && a.total() ? `${a.count()}/${a.total()}` : '';
         }
         home.dataset.page = page;
+        if (page !== 'practice') practiceCols = [];
         stage.replaceChildren(...(page === 'games' ? gamesPage(s) : page === 'practice' ? practicePage(s) : page === 'scores' ? boardPage(s) : homePage(s)));
         const key = (k, text) => el('span', 'key', [el('kbd', '', k), text]);
         bar.replaceChildren(
@@ -534,6 +624,10 @@
         if (!atMenu()) return false;
         if (ev.code === 'Escape' && page !== 'home') {
           if (ev.type === 'keydown') showPage('home');
+          return true;
+        }
+        if (page === 'practice' && (ev.code === 'ArrowLeft' || ev.code === 'ArrowRight')) {
+          if (ev.type === 'keydown') stepPractice(ev.code === 'ArrowLeft' ? -1 : 1, true);
           return true;
         }
         if (ev.code !== 'Space' && ev.code !== 'Enter' && ev.code !== 'NumpadEnter') return false;
