@@ -27,7 +27,7 @@ Oslo in February 1952, for the look: about 430,000 people and few private cars (
 | Id | Event `oslo52-drive`, `kind: 'drive'`. Mods `drive-*.js`. Test with `?drive=1` (`&auto=1` the scripted driver, `&seed=n` the traffic). |
 | Start and finish | **The Royal Palace** (the user's word): Slottsplassen, under Karl Johan's statue. Finish at Bislett's corner building. |
 | The clock | **1:30.0** on normal, counting down (the user's "around 1,5 minute"); 1:45 on easy, 1:24 on hard. The scripted driver takes 1:22 to 1:26. |
-| The route | About 1,460 m, eight sections, fifteen turns, two shortcuts (section 4). Real streets and landmarks in their real order; the shapes and lengths are the game's. |
+| The route | **The user's own line**, drawn on an aerial photograph (`vikersund-gp/drive/route.webp`): Karl Johans gate, Universitetsgata, St. Olavs plass, St. Olavs gate, Pilestredet, Edvard Storms gate, Holbergs plass, Welhavens gate, Parkveien, Pilestredet to Bislett. 2.3 km on the ground, **drawn at two thirds of its length** so the run is a minute and a half: about 1,550 m, nine sections, two shortcuts (section 4). |
 | The car | The court's black limousine, after the 1939 Buick Roadmaster, plate A-1: 2,000 kg, a straight-eight of 141 hp, rear drive, narrow tyres (section 3). No make's badge on any car. |
 | Snow and ice | Packed snow everywhere (it slides, and it is meant to), loose snow by the banks, sand at some crossings, **ice patches** with a fifth of the grip, tram rails (section 3.4). |
 | People | They jump for it. One who is hit tumbles into the snowbank, gets up and shakes a fist: **+5 s** on the clock. Nobody is hurt, ever. |
@@ -95,8 +95,8 @@ Each wheel reads the surface under itself, so a car with two wheels on ice pulls
 | Loose snow | 0.38, and a drag of 0.08 g | the last 0.7 m before a bank; the shortcuts; Slottsplassen off the driven line | deeper, unmarked, it sprays |
 | Sand on snow | 0.75 | the braking zone of four turns and both tram crossings | brown speckle |
 | **Ice** | **0.12** | nine patches, 6 to 14 m long and half a street to a full street wide (section 4) | dark, blue-grey, glazed, a glint that moves with the camera |
-| Tram rail | 0.25 on the rail itself; crossing a rail at less than 15° tugs the front wheels along it | Universitetsgata's crossing, Holbergs plass, all of Pilestredet | two dark lines in the snow |
-| Cobbles under thin snow | 0.50, and a rattle | Slottsbakken's foot, the brewery yard | grey showing through |
+| Tram rail | 0.25 on the rail itself; crossing a rail at less than 15° tugs the front wheels along it | Universitetsgata's crossing, the lower Pilestredet, Holbergs plass, all of Welhavens gate and the upper Pilestredet | two dark lines in the snow |
+| Cobbles under thin snow | 0.50, and a rattle | Slottsbakken's foot, the yard of the second shortcut | grey showing through |
 
 Ice on a straight does nothing to a car that is left alone. Ice in a braking zone doubles the stopping distance across it, and ice in the middle of a turn lets the car go until the snow beyond it bites, with a snap. Three of the nine patches are in braking zones, three in turns, three on straights where traffic makes the car change lane.
 
@@ -108,7 +108,7 @@ Ice on a straight does nothing to a car that is left alone. Ice in a braking zon
 | Opposite lock given by the game | 60 % of what the slide needs | 30 % | none |
 | Wheelspin and locked wheels | the game eases the throttle and pumps the brake | the throttle only | none |
 | Ice | a warning sign on the HUD 40 m before | none | none |
-| Traffic | two thirds | all of it | all, and two more oncoming on Karl Johans gate and Pilestredet |
+| Traffic | two thirds | all of it | all, and two more oncoming on Karl Johans gate and Welhavens gate |
 | A person hit | +3 s | +5 s | +5 s |
 
 ## 4. The town
@@ -117,33 +117,42 @@ In `drive-town.js`, with the car's physics in Node: the route as numbers, the su
 
 ### 4.1 Why not the short way
 
-The Palace is a kilometre from Bislett by Wergelandsveien. That street and Parkveien are full of people walking up to the stadium, so the constables send the royal car round through the town. The opening card says so in one line.
+The Palace is a kilometre from Bislett by Wergelandsveien. That street is full of people walking up to the stadium, and so is the middle of Pilestredet, where a tram stands in the crowd, so the constables send the royal car round through the town. The opening card says so in one line.
 
 ### 4.2 The route
 
+**The route is the user's**, drawn by hand on an aerial photograph of the town: `vikersund-gp/drive/route.webp` (north is up, about 1.2 m to a pixel, the Palace lower left, Bislett at the top). Matched against today's street map, every leg lies on a street of the same direction within 16 m, so the names below are read, not remembered.
+
+The line as traced, in metres east and north of the start at the Palace's front (22 points, each within about 15 m):
+
+`(0, 0) (153, −102) (362, −227) (443, −273) (460, −208) (524, −152) (600, −34) (605, 29) (663, 126) (536, 118) (431, 266) (341, 266) (339, 303) (257, 403) (153, 459) (89, 490) (87, 505) (153, 577) (209, 633) (211, 714) (188, 926) (179, 995)`
+
+That is 2,300 m on the ground. At the car's pace on snow it would be a run of about 2:20, so **the game draws the town at about two thirds of its length**: every street, turn and landmark in its place and its order, the straights shortened. The turns keep their angles.
+
 A street is a centre line of straights and arcs with a width, a height above the sea and a camber along it. Squares are open ground with their own edges. Side streets are shut 8 to 15 m in by a snowbank, a trestle, a parked lorry or a crowd behind a rope, so the town looks open and the route is one. The driven width is what is left between the banks.
 
-| | Section | Length | Width | Height | What it is, and what it asks |
-| --- | --- | --- | --- | --- | --- |
-| 1 | **Slottsplassen and Slottsbakken** | 150 m | 30 m, then 14 | 27 → 16 m | From a standstill at the Palace steps, round the statue's foot, down the hill between the park's lindens. Open and forgiving: the throttle and the first long slide are learned here. Cobbles and sand at the foot, where the hill has to be braked on. |
-| 2 | **Karl Johans gate**, eastward | 250 m | 16 m | 16 → 11 m | A 70° left off the hill into the avenue. The University and its clock on the left, Studenterlunden's trees and Nationaltheatret on the right, flags and the rings on banners across the street, people three deep on both pavements. Taxis, a bus pulling out, a horse sledge in the lane. The fastest place: 95 to 110 km/h. Ice patch 1 on the straight, where the bus makes the car change lane. |
-| 3 | **Universitetsgata**, northward | 180 m | 9 m | 11 → 22 m | A 90° left, braked for from top speed: ice patch 2 in the braking zone, sand after it. A narrow climb between the University's side and apartment blocks; the open square of Tullinløkka on the left, full of parked cars under snow; the tram line of Kristian Augusts gate crosses (**crossing 1**, a tram is on it or near it). Wheelspin on the climb. |
-| 4 | **St. Olavs plass** | 110 m | 11 m, a ring 44 m across | 22 → 25 m | A round place: in at the south, three quarters round **to the left**, out to the west. One long held slide round the snow heap in its middle. Ice patch 3 on the ring's inside line. |
-| 5 | **St. Olavs gate to Holbergs plass**, westward | 120 m | 9 m | 25 → 20 m | Downhill and narrow, a kink right, then the square: two tram lines meet, a constable on his stand (**crossing 2**). Ice patch 4 on the downhill before the square, sand on the square. |
-| 6 | **Pilestredet**, northward | 230 m | 10 m, 6.5 between tram and bank | 20 → 30 m | A 90° right onto the tram street. Rails all the way, a tram to pass and one coming, the brewery's long brick wall, its gate, drays with barrels. Two gentle bends. Ice patches 5 (beside the rails, where the car pulls out to pass) and 6 (the second bend). |
-| 7 | **Homansbyen**: Josefines gate and Underhaugsveien | 240 m | 7 m | 30 → 26 → 38 m | A 90° left off the tram street into the villa quarter: wooden fences, gardens, parked cars under snow, children with sleds, kicksleds. Down into a dip and up: right, left, right, then a 100° right. The tightest and slowest place: 25 to 35 km/h in the turns. Ice patches 7 (the bottom of the dip) and 8 (the last right, in the shade). |
-| 8 | **Bislett**: Sofies gate to the corner building | 180 m | 12 m, the last 60 m a lane 8 m wide between crowds | 38 → 42 m | A 60° left and the stadium's floodlight masts stand over the roofs. Flags of the nations, the crowd behind ropes on both sides, constables waving the car in. Ice patch 9 forty metres before the line. The line is a banner across the street; beyond it a bay 35 m long with a red runner at the stadium's door. |
+| | Section | On the ground | In the game | Width | Height | What it is, and what it asks |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | **Slottsplassen and Slottsbakken**, south-east | 185 m | 120 m | 30 m, then 14 | 27 → 17 m | From a standstill at the Palace steps, round the statue's foot, down the hill between the park's lindens, straight into the avenue. Open and forgiving: the throttle and the first long slide are learned here. |
+| 2 | **Karl Johans gate**, south-east | 335 m | 220 m | 16 m | 17 → 12 m | The University's three buildings and the clock on the left, Studenterlunden's trees and Nationaltheatret on the right, flags and the rings on banners across the street, people three deep on both pavements. Taxis, a bus pulling out, a horse sledge in the lane. The fastest place: 95 to 110 km/h. Ice patch 1 on the straight, where the bus makes the car change lane. |
+| 3 | **Universitetsgata**, north-north-east | 470 m | 300 m | 9 m | 12 → 26 m | A 105° left past the University's east wing, braked for from top speed on a falling street: ice patch 2 in the braking zone, sand after it. Then a long narrow climb with two kinks (right, then left): the National Gallery's red brick and the open square of Tullinløkka with its parked cars under snow on the left, apartment blocks on the right. A van stands double-parked. **Crossing 1** at Kristian Augusts gate, where a tram is due. Wheelspin on the climb; ice patch 3 in the second kink. |
+| 4 | **St. Olavs plass and St. Olavs gate**, round and then west | 130 m | 140 m | 11 m on the ring, 9 m after | 26 → 25 m | A round place: in from the south, three quarters round **to the left** (traffic keeps right, so the ring is driven anticlockwise), out to the west. One long held slide round the snow heaps in its middle. Ice patch 4 on the ring's inside line. Then St. Olavs gate, short and narrow. |
+| 5 | **Pilestredet**, the lower part, north-west | 180 m | 120 m | 10 m | 25 → 24 m | A 60° right. The old Rikshospitalet's brick wall and gate on the right. Rails in the street. Ahead the street is shut: a tram stands in a crowd, and a constable points left. Ice patch 5 in the braking zone before him. |
+| 6 | **Edvard Storms gate and Holbergs plass**, west, then north | 125 m | 85 m | 8 m, the square 30 | 24 m | A 55° left into a short side street, then a 90° right across the square: two tram lines meet, a constable on his stand, cross traffic (**crossing 2**). Sand on the square. |
+| 7 | **Welhavens gate**, north-west | 320 m | 210 m | 9 m, 6 between tram and bank | 24 → 32 m | Out of the square on a 35° left, then a long climbing street of apartment blocks that bends 25° left half way. Rails all the way, a tram to pass and one coming, a horse sledge. The second fast place: 80 to 95 km/h. Ice patches 6 (beside the rails, where the car pulls out to pass) and 7 (the braking zone at the top). |
+| 8 | **Parkveien**, north-east | 180 m | 115 m | 8 m | 32 → 35 m | **The hairpin**: a 105° right at the top of Welhavens gate, the slowest place (25 to 35 km/h) and the handbrake's. Then the edge of Homansbyen: villas, wooden fences, gardens, parked cars under snow, children with sleds, kicksleds. Ice patch 8 on the hairpin's way out, in the shade. |
+| 9 | **Pilestredet**, the upper part, north, to Bislett | 365 m | 240 m | 10 m, the last 60 m a lane 8 m wide between crowds | 35 → 42 m | A 45° left onto the tram street. The brewery's long brick wall, its gate and its chimney on the right, drays with barrels, a lorry backing out. Then the stadium's floodlight masts over the roofs, the nations' flags, the crowd behind ropes on both sides, constables waving the car in. Ice patch 9 forty metres before the line. The line is a banner across the street where Pilestredet meets Thereses gate, at the stadium's north-west corner; beyond it a bay 35 m long with a red runner at the stadium's door. |
 
-About 1,460 m and fifteen turns. Up 15 m in all, with 22 m of climbing and 7 of falling after the first hill.
+About 1,550 m in the game: nine sections, seven turns that are braked for, four bends and the ring. Up 15 m in all.
 
 **Two shortcuts**, both shorter and both worse:
 
-- **Across Tullinløkka** (section 3 to 4): through a gap in the bank, diagonally over the square between the rows of snowed-in cars, out by the far corner. Saves about 35 m; loose snow all the way, 4 m between the rows, and a man digging his car out.
-- **Through the brewery yard** (section 6 to 7): in at the brewery's gate (3.2 m wide), across the cobbled yard between drays and barrels, out by the back gate into Josefines gate. Saves about 45 m and the tram; ice in the gateway, a horse being led across.
+- **Across St. Olavs plass**: instead of three quarters round the ring, straight over its middle through a gap between the snow heaps. Saves about 30 m; loose snow all the way, 3.5 m between the heaps, and a man with a shovel in the gap.
+- **Through the yard at the hairpin**: in at a gateway on Welhavens gate (3.2 m wide, the `frontD` of section 10.2), across the yard between washing lines, a woodpile and a parked sledge, out by the back gate into Parkveien. Saves about 40 m and the hairpin; ice in the gateway, a boy with a sled in the yard.
 
 The driver takes neither. A run that takes both cleanly gains 3 to 5 s.
 
-**The street names and their order are from memory of the map.** The coding session checks them against a map of Oslo from about 1950 (Oslo byarkiv, kartverket's historical maps) before the names go on screen, and corrects a name or swaps a street where the order is wrong. The shapes stay the game's.
+**What is still from memory**, for the coding session to check against a map or photographs from about 1950 (Oslo byarkiv, oslobilder.no, kartverket's historical maps): which of these streets had tram rails in 1952 (the plan puts them on Kristian Augusts gate, the lower Pilestredet, Holbergs plass, Welhavens gate and the upper Pilestredet), which side of each street the landmarks stand on, and which corner of the stadium the corner building is (`vikersund-gp/models/SKATE-MODELS.md` on the skating's branch says where it is in the stadium's own frame). The route itself is not open: it is the user's.
 
 ### 4.3 The scripted driver
 
@@ -177,12 +186,13 @@ The clock stops when the car's nose crosses the line. Then the bay: the player s
 
 | Figure | Window |
 | --- | --- |
-| Length along the driver's line | 1,400 to 1,520 m |
+| Length along the driver's line | 1,450 to 1,650 m |
 | The driver's time on normal, without traffic | 1:20 to 1:24 |
 | The driver's time on normal, with traffic | 1:22 to 1:26 |
 | The driver's top speed (Karl Johans gate) | 95 to 110 km/h |
-| The driver's slowest turn (Homansbyen) | 25 to 35 km/h |
-| The driver's average | 60 to 66 km/h |
+| The driver's slowest turn (the hairpin into Parkveien) | 25 to 35 km/h |
+| The driver's top speed on Welhavens gate | 80 to 95 km/h |
+| The driver's average | 62 to 70 km/h |
 | Time sliding at more than 10° | 12 to 25 s of the run |
 | The driver touches | nothing |
 | Each shortcut, driven by the driver when told to | gains 1.5 to 3 s |
@@ -208,8 +218,8 @@ Traffic keeps to the right. Each vehicle is set off when the limousine passes a 
 | Lorry | 20 to 30 km/h | One backs out of the brewery's gate as the car comes (it stops if the horn sounds in time). One with crates on Karl Johans gate. |
 | Bus | 30 km/h | Pulls out from its stop on Karl Johans gate. |
 | Tram, the streamlined kind and the old kind with a trailer | 25 km/h, stops at its stops | On its rails, never off them, never gives way. People step down from it into the street at the stop on Pilestredet. |
-| Horse and sledge | 8 km/h | In the lane on Karl Johans gate and on Pilestredet: to be passed. The horse shies at the horn (it stops, the sledge slews half a metre). |
-| Kicksled | 12 km/h | Along the edge in Homansbyen. Counts as a person. |
+| Horse and sledge | 8 km/h | In the lane on Karl Johans gate and on Welhavens gate: to be passed. The horse shies at the horn (it stops, the sledge slews half a metre). |
+| Kicksled | 12 km/h | Along the edge on Parkveien. Counts as a person. |
 
 **Crossings.** At crossing 1 a tram is due. At crossing 2 a constable stands on his stand with cross traffic moving: if the horn sounds while the car is 60 to 25 m away he stops the cross traffic and waves the car through; if not, a van and a tram cross as the car arrives.
 
@@ -254,7 +264,7 @@ Keys are on or off, so the game ramps them: steering towards the key at the rate
 - **The car:** it heels in turns, squats under power and dives under the brakes; the front wheels steer and all four turn; the rear wheels throw snow in two plumes that fan out in a slide; tracks stay in the snow, straight, curved, or four wide scrapes; the pennant on the wing streams; the Princess's fur hat and the chauffeur's cap show through the glass, and she sways with the car.
 - **Sound**, made in Web Audio as the other events': the straight-eight (a deep burble that follows the revs and the load, the revs flaring in wheelspin), the gears' whine, snow under the tyres (a crunch that turns to a hiss in a slide and goes silent on ice), the horn (one deep note), the tram's bell and its wheels on the rails, sleigh bells, a horse, other cars' horns, shouts and cheers from the pavements that rise as the car passes, a thump into a bank, and brass at the finish.
 - **The Princess** speaks in short captions, lower left, in English and Norwegian: at the start ("To Bislett, and quickly, please."), at a near miss, into a bank, at a person hit ("Oh! Do mind the people!"), on ice, with 30 s and 10 s left, and at the line. Ten or twelve lines, never two within 4 s.
-- **HUD:** the time left, large, in tenths, turning amber under 20 s and red under 10; a round speedometer in the car's own style with the gear in it; the way to go (an arrow and the street's name, 80 m before each turn); a strip with the eight sections and where the car is on it; penalties as they fall; "Near miss". On easy, the ice sign.
+- **HUD:** the time left, large, in tenths, turning amber under 20 s and red under 10; a round speedometer in the car's own style with the gear in it; the way to go (an arrow and the street's name, 80 m before each turn); a strip with the nine sections and where the car is on it; penalties as they fall; "Near miss". On easy, the ice sign.
 - **Finding the way:** a constable in white gloves points at every turn, the shut streets are plainly shut, and the HUD's arrow says the rest. Nobody should lose the route on a first attempt.
 - **Every clock in town tells the game's time**: the University's, a watchmaker's over his door on Pilestredet, the stadium's. They show the seconds running up to the hour.
 - **Before and after:** an opening of three shots (the Palace from the foot of the hill with the car at the steps; the Princess coming down them to the open door; a map of the route drawn on a town plan of the time, with the clock) and the arrival scene (section 8.2). After a run alone, a replay of the three longest slides from the kerb, about 15 s, Space skips.
@@ -266,8 +276,8 @@ In `drive-world.js`: stand-ins first, the modelled parts of section 10 when the 
 - **Light:** a February midday at 60° north: the sun 15° up in the south, behind the car for most of the way, so the fronts ahead are lit and the side streets lie in blue shade; thin cloud, a light snowfall, haze closing the long views at 400 m. Lamps hang unlit; a few shop windows glow.
 - **The streets:** packed snow with two polished wheel tracks each way, loose snow by the banks, the banks themselves (hand-shovelled, uneven, 0.5 to 0.9 m, higher at corners), sand, ice, rails, tram wires overhead on Pilestredet, cobbles showing at two places.
 - **The fronts:** built from the kit of section 10.2, each front tinted (ochre, grey-green, dull red, cream, grey-blue), with shops at the foot on Karl Johans gate, Universitetsgata and Pilestredet, their signs painted by the code (BAKERI, KOLONIAL, FRUKT & TOBAKK, MELK, URMAKER, SKOTØY, BOKHANDEL, KAFÉ, BLOMSTER, JERNVARER). Snow on every sill, cornice and roof.
-- **The landmarks, in the order they pass:** the Palace and Karl Johan's statue; the lindens of Slottsbakken; the University's three buildings with the clock; Studenterlunden and Nationaltheatret; Tullinløkka; St. Olavs plass's ring of fronts; Holbergs plass; the brewery with its chimney; Homansbyen's villas; Bislett's corner building with the rings, the lettering "DE VI. OLYMPISKE VINTERLEKER, 1952", the floodlight masts and the flags.
-- **Dressing for the Games:** Norwegian flags from the fronts, the nations' flags at Bislett, fir garlands, banners with the five rings across Karl Johans gate and Sofies gate.
+- **The landmarks, in the order they pass:** the Palace and Karl Johan's statue; the lindens of Slottsbakken; the University's three buildings with the clock; Studenterlunden and Nationaltheatret; the National Gallery and Tullinløkka; St. Olavs plass's ring of fronts; the old Rikshospitalet's wall and gate; Holbergs plass; Welhavens gate's apartment blocks; Homansbyen's villas along Parkveien; the brewery with its chimney; Bislett's corner building with the rings, the lettering "DE VI. OLYMPISKE VINTERLEKER, 1952", the floodlight masts and the flags.
+- **Dressing for the Games:** Norwegian flags from the fronts, the nations' flags at Bislett, fir garlands, banners with the five rings across Karl Johans gate and the upper Pilestredet.
 - **Built in blocks along the route**, 60 m each, shown from 60 m behind the car to 350 m ahead (the haze hides the rest), as the downhill is. The frame rate of the downhill is held with the traffic and the people on screen.
 
 ### 7.4 Bislett, and the skating's models
@@ -392,6 +402,8 @@ The check pictures show each vehicle on its wheels from the front quarter, the s
 | `lmUniversityWing` | One of its two side buildings, set forward of it, plain, a pediment at its end. Used twice, mirrored. | 30 × 15, 45 deep | 300 |
 | `lmTheatre` | Nationaltheatret from the Karl Johan side: yellow brick and granite, a tall arched middle between two lower wings, a curved roof behind, two statues before it (plain shapes under snow) | 46 × 22 | 800 |
 | `lmBrewery` | The brewery on Pilestredet: a long brick wall with blind arches and a stepped gable, an arched gateway (3.2 wide, open right through), a tall round chimney behind (its smoke is the code's), a hoist | 70 × 12, the chimney to 38 | 700 |
+| `lmHospital` | The old Rikshospitalet on Pilestredet: a long red-brick wall with railings on it, a gate lodge, an arched gate standing shut, the gable of a ward pavilion and bare trees behind | 60 × 4 (the wall), the gable to 14 | 480 |
+| `lmGallery` | The National Gallery from Universitetsgata: red brick with pale stone bands, tall arched windows, a raised middle with the entrance up a flight of steps | 50 × 17 | 520 |
 | `lmSquareRing` | One sixth of St. Olavs plass's ring of fronts: a five-storey front curved to the place's radius (inner radius 22 m plus the pavement's 4) | a 60° arc × 19 | 420 |
 | `treeLinden` | A bare linden of an avenue, pruned, snow in its forks; an iron guard round the foot | 9 high, 6 across | 160 |
 | `treePark` | A large bare park tree | 14 high, 11 across | 220 |
@@ -483,17 +495,17 @@ Each session works in a worktree of its own, on a branch of its own, from `main`
 | **M2** | The street kit: the eight fronts, the shops and signs, banks, heap, lamp posts, tram poles, trestle, banners, garland, flags. | as above, and the 60 m street picture reads as Oslo |
 | **M3** | The traffic: the four cars, the taxi sign, van, lorry and loads, bus, both trams and the trailer, horse and sledge, the snowed-in cars, the wheels. | as above |
 | **M4** | The people: all of 10.3. | as above; the five poses of a walker read at 30 m |
-| **M5** | The landmarks: the Palace, the statue, the University and its wings, the theatre, the brewery, St. Olavs plass's ring, the villas and fences, the trees, kiosk, telephone box and the rest of 10.2. | as above; Slottsplassen and Karl Johans gate are known at a glance |
+| **M5** | The landmarks: the Palace, the statue, the University and its wings, the theatre, the National Gallery, the old Rikshospitalet, the brewery, St. Olavs plass's ring, the villas and fences, the trees, kiosk, telephone box and the rest of 10.2. | as above; Slottsplassen and Karl Johans gate are known at a glance |
 
 ### The finish line
 
-The drive plays from the Olympic menu, as the opening of a run of the Oslo Games and alone: the opening shots, a run of about a minute and a half through the eight sections with traffic, trams and people, the line, the bay, the arrival scene or "too late", and on into the first event. On a desktop window with keys and at 390 × 844 with touch, with the modelled parts and with `?models=0`, with and without the skating's files, in English and Norwegian, with no errors in the console. The check passes. A run of the Games saved before this still works. The other events and an ordinary jump play as before.
+The drive plays from the Olympic menu, as the opening of a run of the Oslo Games and alone: the opening shots, a run of about a minute and a half through the nine sections with traffic, trams and people, the line, the bay, the arrival scene or "too late", and on into the first event. On a desktop window with keys and at 390 × 844 with touch, with the modelled parts and with `?models=0`, with and without the skating's files, in English and Norwegian, with no errors in the console. The check passes. A run of the Games saved before this still works. The other events and an ordinary jump play as before.
 
 ## 12. Decided by the user, and still open
 
-Decided by the user (2026-12-13): a driving game opens the Oslo Games; Princess Ragnhild to Bislett before the ceremony starts; about a minute and a half; snow, and ice patches that are worse; Oslo as it looked in 1952; an intricate route with swinging; car physics good enough to be the fun of it; traffic on the road; people can be hit, and it costs time; the feel of an open-road racing game; cars of the time; **the start is the Royal Palace**. Coding on Opus at medium effort, modelling on Fable at max.
+Decided by the user (2026-12-13): a driving game opens the Oslo Games; Princess Ragnhild to Bislett before the ceremony starts; about a minute and a half; snow, and ice patches that are worse; Oslo as it looked in 1952; an intricate route with swinging; car physics good enough to be the fun of it; traffic on the road; people can be hit, and it costs time; the feel of an open-road racing game; cars of the time; **the start is the Royal Palace**; **the route**, drawn by the user on an aerial photograph (`vikersund-gp/drive/route.webp`, section 4.2); and the nine choices below, kept as they are ("Keep them"). Coding on Opus at medium effort, modelling on Fable at max.
 
-Chosen by the plan, for the user to overturn:
+Chosen by the plan and kept by the user, but for the tenth, which is new:
 
 1. **The car is the King's A-1**, borrowed for the day. The other choice: an unnamed black court limousine.
 2. **The detour's reason**: the short way is full of people on foot.
@@ -504,6 +516,7 @@ Chosen by the plan, for the user to overturn:
 7. **The hour on the town's clocks** is 13:00 until the real hour is found.
 8. **The base is `main`**, with the skating's Bislett used when it is merged.
 9. **A full ceremony inside the stadium** (the march of the nations, the flame, the oath) is not in this plan: the arrival scene ends at the door.
+10. **The town is drawn at two thirds of its length**, so the user's 2.3 km route is a run of a minute and a half. The other choice: the true length and a clock of about 2:20.
 
 ## History
 
@@ -512,3 +525,4 @@ Chosen by the plan, for the user to overturn:
 | 2026-12-13 | First plan, from the user's brief (and the user's word that the start is the Royal Palace), olympics.com, olympedia.org and snl.no on the opening, and the Royal Court's page on its cars. Nothing built. |
 | 2026-12-13 | **M1, the court's car, built** (`drive_cars.py`, `drive_kit.py`, `drive-cars.vgm`: 3,861 triangles in nine parts, 84 kB, the same bytes on a second build), from photographs of the King's A-1 (Oslo Museum's of 7 June 1945 on DigitaltMuseum, the car in Dronning Sonjas KunstStall on Wikimedia Commons, the Royal Court's page) and of other 1939 cars of its make. The photographs show an open four-door car, so it is modelled with its canvas top raised, not as a closed limousine. Section 10.1's rows for the car are corrected to what was built: two new parts for the glass (`limoGlass`, `limoDoorGlass`), the riders whole from the seat up with their origins on the seat, the door 0.83 m long and hinged at (−1.33, 0, 0.785), `meta.driveCars.limo`. The check pictures are lit as the game lights (a Lambert sum worked onto a copy and drawn flat), so they show what the game will. |
 | 2026-12-13 | **M2, the street kit, built** (`drive_town.py`, `drive-town.vgm` so far: 4,311 triangles in 26 parts, 141.7 kB, the same bytes on a second build): the eight fronts, three shops and the sign, banks with two ends, the heap, lamp post and globe, span lamp, tram pole, trestle, both banners, the garland and the flag, from photographs of Pilestredet, Bogstadveien, Bislett and the winter of 1954 (Oslo Museum and Nasjonalbiblioteket on Wikimedia Commons; DigitaltMuseum answers a script with a robot check and was left alone). Section 10.2's rows for these parts say what was built; `snowBankEndB` is new. A street built from the kit was looked at from the chase camera's height, from both pavements and from above. |
+| 2026-12-13 | **The route is the user's own**, drawn on an aerial photograph and matched to the street map: Karl Johans gate, Universitetsgata, St. Olavs plass, St. Olavs gate, Pilestredet, Edvard Storms gate, Holbergs plass, Welhavens gate, Parkveien, Pilestredet to Bislett's north-west corner; 2.3 km, drawn at two thirds. Section 4.2 is rewritten (nine sections, the traced points, new shortcuts: across St. Olavs plass and through a yard at the hairpin); the windows of 5.2 follow (length, average, a top speed for Welhavens gate); section 10.2 gains `lmHospital` and `lmGallery`. The user kept the plan's other choices. |
