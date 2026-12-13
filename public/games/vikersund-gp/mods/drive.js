@@ -73,7 +73,7 @@
       slide: { en: 'Goodness!', nb: 'Du store!' },
       car: { en: 'Olsen! That was a motor car.', nb: 'Olsen! Det var en bil.' },
       tram: { en: 'Not the tram, Olsen!', nb: 'Ikke trikken, Olsen!' },
-      person: { en: 'Oh! Is he all right?', nb: 'Å! Gikk det bra med ham?' },
+      person: { en: 'Oh! Do mind the people!', nb: 'Å! Pass på folk, Olsen!' },
       near: { en: 'That was close.', nb: 'Det var nære på.' },
       constable: { en: 'Thank you, constable!', nb: 'Takk, konstabel!' },
     },
@@ -377,6 +377,71 @@
           o.stop(now + at + 1.6);
         });
       }
+      /** a short burst of filtered noise: the base of the bells, the cheers and the snow */
+      function burst(at, len, f, q, gain, type = 'bandpass') {
+        const n = ctx.createBufferSource();
+        n.buffer = noise;
+        n.playbackRate.value = 0.7 + Math.random() * 0.6;
+        const bp = ctx.createBiquadFilter();
+        bp.type = type;
+        bp.frequency.value = f;
+        bp.Q.value = q;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, at);
+        g.gain.linearRampToValueAtTime(gain, at + Math.min(0.02, len * 0.2));
+        g.gain.exponentialRampToValueAtTime(0.001, at + len);
+        n.connect(bp);
+        bp.connect(g);
+        g.connect(out);
+        n.start(at, Math.random() * 1.5);
+        n.stop(at + len + 0.05);
+      }
+      function tone(at, f, len, gain, type = 'sine') {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = type;
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0, at);
+        g.gain.linearRampToValueAtTime(gain, at + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.001, at + len);
+        o.connect(g);
+        g.connect(out);
+        o.start(at);
+        o.stop(at + len + 0.05);
+      }
+      /** the tram's bell: two dings (near 0 to 1) */
+      function bell(near) {
+        if (!ensure()) return;
+        const now = ctx.currentTime, k = 0.1 * near;
+        for (const at of [0, 0.22]) {
+          tone(now + at, 1180, 0.9, k);
+          tone(now + at, 2950, 0.5, k * 0.4);
+        }
+      }
+      /** sleigh bells: a shake of small bells */
+      function sleigh(near) {
+        if (!ensure()) return;
+        const now = ctx.currentTime;
+        for (let i = 0; i < 5; i++) {
+          const at = now + i * 0.07 + Math.random() * 0.03;
+          tone(at, 3100 + Math.random() * 900, 0.18, 0.025 * near, 'triangle');
+          burst(at, 0.08, 7000, 6, 0.03 * near);
+        }
+      }
+      /** another car's horn, higher and shorter than the limousine's */
+      function honk(near) {
+        if (!ensure()) return;
+        const now = ctx.currentTime;
+        tone(now, 410, 0.35, 0.05 * near, 'square');
+        tone(now, 520, 0.35, 0.04 * near, 'square');
+      }
+      /** a cheer from the pavements as the car passes */
+      function cheer(strength) {
+        if (!ensure()) return;
+        const now = ctx.currentTime;
+        burst(now, 1.8, 900, 0.8, 0.12 * strength);
+        burst(now + 0.1, 1.5, 1800, 1.2, 0.06 * strength);
+        for (let i = 0; i < 4; i++) burst(now + 0.15 + Math.random() * 0.8, 0.35, 1200 + Math.random() * 900, 4, 0.05 * strength);
+      }
       function quiet() {
         if (!eng || !ctx) return;
         const now = ctx.currentTime;
@@ -404,7 +469,7 @@
         if (on) ctx.suspend().catch(() => {});
         else ctx.resume().catch(() => {});
       }
-      return { start, tick, thump, brass, quiet, stop, pause };
+      return { start, tick, thump, brass, bell, sleigh, honk, cheer, quiet, stop, pause };
     })();
 
     // ---------- the HUD (7.2) ----------
@@ -793,10 +858,37 @@
       r.street.update(dt, run);
       cameraFor(r, dt);
       snd.tick(c, (run.hornOn || horn) && r.phase !== 'done');
+      if (r.phase === 'drive' || r.phase === 'bay') streetSounds(r, dt);
       hud(r);
     }
 
+    /** the street's own sounds: trams ring, sledges jingle, the pavements cheer (7.2) */
+    function streetSounds(r, dt) {
+      const run = r.run, c = run.car, tr = run.traffic;
+      r.sndT = r.sndT || {};
+      const due = (k, every) => {
+        if ((r.sndT[k] ?? -1e9) + every > r.t) return false;
+        r.sndT[k] = r.t;
+        return true;
+      };
+      if (tr) {
+        for (const it of tr.items) {
+          if (it.state === 'gone' || it.state === 'free') continue;
+          const dist = Math.hypot(it.x - c.x, it.z - c.z);
+          const near = clamp(1 - dist / 70, 0, 1);
+          if (it.kind === 'tram' && dist < 55 && it.mode !== 'still' && due('tram' + it.id, 6)) snd.bell(near);
+          else if (it.kind === 'sledge' && dist < 40 && due('sl' + it.id, 0.5)) snd.sleigh(near);
+        }
+      }
+      // the crowds: Karl Johans gate at the University, and the last stretch to Bislett
+      const T = r.town;
+      for (const s of [T.secStart[1] + 60, T.secStart[1] + 180, T.secStart[2] + 40, T.finish - 160, T.finish - 60]) {
+        if (run.best > s - 25 && run.best < s && due('cheer' + s, 1e9)) snd.cheer(clamp(c.speed / 20, 0.5, 1));
+      }
+    }
+
     function onEvent(r, ev) {
+      if (ev.type === 'honk') snd.honk(0.8);
       const run = r.run;
       if (ev.type === 'bank') {
         snd.thump(clamp(ev.speed / 10, 0.2, 1));

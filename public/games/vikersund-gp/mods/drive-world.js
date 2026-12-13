@@ -601,6 +601,116 @@
       };
     };
 
+    // ---------- snow thrown by the wheels, and the tracks they leave (7.2) ----------
+    const SPRAY_V = `attribute float size; attribute float alpha; uniform float scale; varying float vA;
+      void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * scale / max(0.1, -mv.z);
+      gl_Position = projectionMatrix * mv; vA = alpha; }`;
+    const SPRAY_F = `varying float vA; void main() { vec2 c = gl_PointCoord - 0.5; float d = dot(c, c); if (d > 0.25) discard;
+      gl_FragColor = vec4(0.95, 0.965, 0.99, vA * (1.0 - d * 3.2)); }`;
+    function spray(group, owned) {
+      const TT = W.T;
+      if (!TT.Points || !TT.Shader) return { emit() {}, update() {} };
+      const N = 1400;
+      const pos = new Float32Array(N * 3), alpha = new Float32Array(N), size = new Float32Array(N), vel = new Float32Array(N * 3), life = new Float32Array(N), max = new Float32Array(N);
+      const g = new Geometry();
+      g.setAttribute('position', new Attribute(pos, 3));
+      g.setAttribute('alpha', new Attribute(alpha, 1));
+      g.setAttribute('size', new Attribute(size, 1));
+      const m = new TT.Shader({ uniforms: { scale: { value: 500 } }, vertexShader: SPRAY_V, fragmentShader: SPRAY_F, transparent: true, depthWrite: false });
+      const pts = new TT.Points(g, m);
+      pts.frustumCulled = false;
+      pts.renderOrder = 5;
+      group.add(pts);
+      owned.push(g, m);
+      let next = 0;
+      return {
+        emit(n, x, y, z, vx, vy, vz, spread, sz, lifeS) {
+          for (let k = 0; k < n; k++) {
+            const i = next;
+            next = (next + 1) % N;
+            pos[i * 3] = x + (Math.random() - 0.5) * 0.25;
+            pos[i * 3 + 1] = y + Math.random() * 0.1;
+            pos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.25;
+            vel[i * 3] = vx + (Math.random() - 0.5) * spread * 2;
+            vel[i * 3 + 1] = vy + Math.random() * spread;
+            vel[i * 3 + 2] = vz + (Math.random() - 0.5) * spread * 2;
+            max[i] = life[i] = lifeS * (0.6 + Math.random() * 0.8);
+            size[i] = sz * (0.6 + Math.random() * 0.9);
+          }
+        },
+        update(dt) {
+          const cam = vgp.game.camera, r = vgp.game.renderer;
+          m.uniforms.scale.value = (r.domElement.height || 600) / (2 * Math.tan((cam.fov * Math.PI) / 360));
+          const drag = Math.max(0, 1 - 2.4 * dt);
+          for (let i = 0; i < N; i++) {
+            if (life[i] <= 0) {
+              alpha[i] = 0;
+              continue;
+            }
+            life[i] -= dt;
+            vel[i * 3] *= drag;
+            vel[i * 3 + 2] *= drag;
+            vel[i * 3 + 1] = vel[i * 3 + 1] * drag - 6 * dt;
+            for (let a = 0; a < 3; a++) pos[i * 3 + a] += vel[i * 3 + a] * dt;
+            size[i] *= 1 + 0.9 * dt;
+            alpha[i] = Math.max(0, life[i] / max[i]) * 0.8;
+          }
+          g.attributes.position.needsUpdate = g.attributes.alpha.needsUpdate = g.attributes.size.needsUpdate = true;
+        },
+      };
+    }
+    /** the tracks: a ring of quads behind each wheel, narrow when it rolls, wide when it slides */
+    function tracks(group, owned) {
+      const N = 900; // quads per wheel
+      const ws = [0, 1, 2, 3].map(() => {
+        const pos = new Float32Array(N * 12), col = new Float32Array(N * 12), idx = new Uint32Array(N * 6);
+        for (let i = 0; i < N; i++) idx.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2], i * 6);
+        const g = new Geometry();
+        g.setAttribute('position', new Attribute(pos, 3));
+        g.setAttribute('color', new Attribute(col, 3));
+        g.setIndex(new Attribute(idx, 1));
+        const m = new Basic({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+        const mesh = new Mesh(g, m);
+        mesh.frustumCulled = false;
+        mesh.renderOrder = 2;
+        group.add(mesh);
+        owned.push(g, m);
+        return { pos, col, g, next: 0, last: null };
+      });
+      return {
+        /** wheel i at (x, y, z) heading psi, `wide` 0 rolling to 1 sliding; nothing drawn when off */
+        at(i, x, y, z, psi, wide, on) {
+          const w = ws[i];
+          if (!on) {
+            w.last = null;
+            return;
+          }
+          const hw = 0.08 + wide * 0.16;
+          const nx = -Math.sin(psi) * hw, nz = Math.cos(psi) * hw;
+          const cur = [x - nx, y + 0.035, z - nz, x + nx, y + 0.035, z + nz];
+          if (w.last && Math.hypot(x - w.last.x, z - w.last.z) < 0.5) return;
+          if (w.last && Math.hypot(x - w.last.x, z - w.last.z) < 3) {
+            const k = w.next;
+            w.next = (w.next + 1) % N;
+            const L = w.last.p;
+            w.pos.set([L[0], L[1], L[2], L[3], L[4], L[5], cur[3], cur[4], cur[5], cur[0], cur[1], cur[2]], k * 12);
+            const sh = 0.55 + (1 - wide) * 0.15;
+            for (let v = 0; v < 4; v++) w.col.set([sh * 0.82, sh * 0.86, sh * 0.92], k * 12 + v * 3);
+            w.g.attributes.position.needsUpdate = w.g.attributes.color.needsUpdate = true;
+          }
+          w.last = { x, z, p: cur };
+        },
+        clear() {
+          for (const w of ws) {
+            w.pos.fill(0);
+            w.next = 0;
+            w.last = null;
+            w.g.attributes.position.needsUpdate = true;
+          }
+        },
+      };
+    }
+
     // ---------- the town ----------
     D.build = (T, o = {}) => {
       pictures();
@@ -965,6 +1075,9 @@
 
       let clockT = -1;
       let traffic = null;
+      const snowAir = spray(group, owned);
+      const trk = tracks(group, owned);
+      let lastRun = null;
       return {
         group,
         car,
@@ -989,6 +1102,34 @@
             if (traffic) group.add(traffic.group);
           }
           traffic?.update(c);
+          // a new run: the old tracks go
+          if (lastRun !== run) {
+            lastRun = run;
+            trk.clear();
+          }
+          // the wheels: tracks in the snow, and snow thrown up behind in two plumes that fan out in a slide
+          const cs = Math.cos(c.psi), sn = Math.sin(c.psi);
+          const slide = Math.min(1, Math.abs(c.beta || 0) / (14 * RAD));
+          for (let i = 0; i < 4; i++) {
+            const [fx, fz] = Phys.WHEELS[i];
+            const wx = c.x + cs * fx - sn * fz, wz = c.z + sn * fx + cs * fz;
+            const surf = c.surf[i]?.id || 'packed';
+            const soft = surf === 'packed' || surf === 'loose' || surf === 'sand';
+            const wide = Math.min(1, Math.max(slide, (c.slip?.[i] || 0) - 0.8));
+            trk.at(i, wx, h, wz, c.psi + (c.beta || 0), wide, soft && c.speed > 0.5 && (i >= 2 || wide > 0.3));
+            if (i >= 2 && soft && dt > 0) {
+              const rate = (c.speed * 1.2 + wide * 70 + Math.abs(c.kap?.[i] || 0) * 60) * dt;
+              const n = Math.floor(rate) + (Math.random() < rate % 1 ? 1 : 0);
+              if (n) {
+                // thrown back off the tyre, and out to the side the tail swings
+                const side = Math.sign(fz);
+                const vx = cs * (c.u * 0.55) - sn * (c.v * 0.6 + side * (0.4 + wide * 1.8));
+                const vz = sn * (c.u * 0.55) + cs * (c.v * 0.6 + side * (0.4 + wide * 1.8));
+                snowAir.emit(Math.min(n, 12), wx - cs * 0.4, h + 0.15, wz - sn * 0.4, vx * 0.6, 0.8 + wide * 1.2, vz * 0.6, 0.5 + wide * 0.8, 0.14 + wide * 0.12, 0.6 + wide * 0.5);
+              }
+            }
+          }
+          snowAir.update(dt);
           const left = Math.ceil(run.clock);
           if (left !== clockT) {
             clockT = left;
