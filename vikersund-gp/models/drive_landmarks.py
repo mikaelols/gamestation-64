@@ -26,10 +26,11 @@ from drive_kit import B, S, P, wob
 from drive_town import qz, qy, qx, lip, turned, SNOW, LIP, IRON, SLATE, GLASS, LIT, SHADOW, SOFFIT
 
 # The plan's rows (10.2) are the ceilings. The Palace's row is spent on two parts: the Palace, and the terrace with
-# the steps that the row asks for, which the photographs show round the statue and not at the Palace's foot.
+# the steps that the row asks for, which the photographs show round the statue and not at the Palace's foot. The
+# ring's row was raised from 420 to 600 when its two ends became fronts onto the streets that leave the place.
 BUDGET = {
     'lmPalace': 1140, 'lmPalaceTerrace': 160, 'lmStatue': 360, 'lmUniversity': 900, 'lmUniversityWing': 300, 'lmClockFace': 4,
-    'lmTheatre': 800, 'lmGallery': 520, 'lmHospital': 480, 'lmBrewery': 700, 'lmSquareRing': 420,
+    'lmTheatre': 800, 'lmGallery': 520, 'lmHospital': 480, 'lmBrewery': 700, 'lmSquareRing': 600,
 }
 
 E1, E2 = 0.07, 0.13  # a surround and its panes: how far each stands proud of the wall
@@ -838,8 +839,9 @@ def build_square_ring():
     """One sixth of the ring of houses round St. Olavs plass: three storeys of plaster on a concave front, six
     stretches of two windows, round-headed windows on the first floor, a heavy cornice under a low attic, two
     street doors with a balcony over each. Its frame is a front's: the origin in the middle of its foot, the place's
-    middle 26 m before it at (0, 0, 26). Six of them, each turned 60 degrees on, close the ring; both ends are
-    closed walls on the ring's radii, so a piece can be left out where a street comes in."""
+    middle 26 m before it at (0, 0, 26). Six of them, each turned 60 degrees on, close the ring. A piece is left out
+    where a street leaves the place, so both ends, on the ring's radii, are fronts onto a street: the same storeys,
+    five windows long with a door in the middle, the belt and the cornice returned along them, the roof hipped."""
     part = Part()
     b, r = part.b, part.r
     R = RING['inner'] + RING['pavement']
@@ -858,8 +860,8 @@ def build_square_ring():
             band(0.0, 0.8, 0.08, RING_BASE)
             band(4.6, 4.95, 0.14, RING_TRIM)  # the belt over the ground floor, snow on it
             band(4.93, 5.06, 0.16, LIP)
-            band(5.72, 5.9, 0.1, RING_TRIM)  # the sills' courses
-            band(9.92, 10.1, 0.1, RING_TRIM)
+            band(5.72, 5.9, 0.1, RING_TRIM)  # the first floor's sill course, snow on it
+            band(5.88, 5.99, 0.12, LIP)
             rows = [[(-w / 2 + o * t, y, o), (w / 2 - o * t, y, o)] for o, y in ((0.0, 13.3), (0.7, 13.75), (0.7, top))]
             b.poly(rows[0] + rows[1][::-1], RING_TRIM_S, (0, -0.5, 1))  # the cornice
             b.poly(rows[1] + rows[2][::-1], RING_TRIM, (0, 0, 1))
@@ -884,18 +886,64 @@ def build_square_ring():
         a = -arc / 2 + step * (i + 0.5)
         part.faced((Rc * math.sin(a), 0.0, R - Rc * math.cos(a)), -math.degrees(a), seg)
 
-    for i in range(n):
+    eave = attic + 0.1
+    for i in range(n):  # the roof: it rises to the back wall, and is hipped down to each end
         segment(i)
         a0, a1 = -arc / 2 + step * i, -arc / 2 + step * (i + 1)
-        b.poly([pol(a0, R + 0.1, attic + 0.1), pol(a1, R + 0.1, attic + 0.1), back(a1, ridge), back(a0, ridge)], SNOW, (0, 1, 0))  # the roof
-    for s in (-1, 1):  # the ends: plain walls on the ring's radii
+        f0, f1 = pol(a0, R + 0.1, eave), pol(a1, R + 0.1, eave)
+        if i == 0:
+            b.poly([f0, f1, back(a1, ridge)], SNOW, (0, 1, 0))
+            b.poly([f0, back(a1, ridge), back(a0, eave)], SNOW, (0, 1, 0))
+        elif i == n - 1:
+            b.poly([f0, f1, back(a0, ridge)], SNOW, (0, 1, 0))
+            b.poly([f1, back(a1, eave), back(a0, ridge)], SNOW, (0, 1, 0))
+        else:
+            b.poly([f0, f1, back(a1, ridge), back(a0, ridge)], SNOW, (0, 1, 0))
+
+    def end(s):
+        """An end on the ring's radius: a front onto the street that leaves the place there. In its own frame u runs
+        from the corner at the place (0) back to the back wall, and the wall looks out along +z."""
+        long = Rb - R
+        ux = lambda u: s * u
+
+        def wall(b, r):
+            band = lambda u0, y0, y1, out, m: qz(b, ux(u0), y0, ux(long), y1, out, m)
+            band(0.0, 0.0, 4.6, 0.0, RING_GROUND)
+            band(0.0, 4.6, 13.3, 0.0, RING_WALL)
+            band(-0.08, 0.0, 0.8, 0.08, RING_BASE)
+            band(-0.14, 4.6, 4.95, 0.14, RING_TRIM)  # the belt, the sill course and the cornice come round the corner
+            band(-0.16, 4.93, 5.06, 0.16, LIP)
+            band(-0.1, 5.72, 5.9, 0.1, RING_TRIM)
+            band(-0.12, 5.88, 5.99, 0.12, LIP)
+            rows = [[(ux(-o), y, o), (ux(long), y, o)] for o, y in ((0.0, 13.3), (0.7, 13.75), (0.7, top))]
+            b.poly(rows[0] + rows[1][::-1], RING_TRIM_S, (0, -0.5, 1))
+            b.poly(rows[1] + rows[2][::-1], RING_TRIM, (0, 0, 1))
+            band(-0.72, top - 0.02, top + 0.16, 0.72, LIP)
+            b.poly([(ux(-0.72), top + 0.17, 0.72), (ux(long), top + 0.17, 0.72), (ux(long), top + 0.17, -0.1), (ux(0.1), top + 0.17, -0.1), (ux(-0.72), top + 0.17, 0.0)], SNOW, (0, 1, 0))
+            # the cornice's end towards the place, where the curved front's stops
+            b.poly([(ux(-0.7), 13.75, 0.0), (ux(-0.7), 13.75, 0.7), (ux(-0.7), top + 0.16, 0.7), (ux(-0.7), top + 0.16, 0.0)], RING_TRIM, (-s, 0, 0))
+            b.poly([(ux(0.0), 13.3, 0.0), (ux(-0.7), 13.75, 0.0), (ux(-0.7), 13.75, 0.7)], RING_TRIM_S, (-s, -1, 0.5))
+            band(0.1, top, attic, -0.1, RING_WALL)  # the attic
+            band(0.08, attic - 0.02, attic + 0.14, -0.08, LIP)
+            for j in range(5):  # five axes in the front's rhythm, the street door in the middle one
+                x, k = ux(long / 2 + (j - 2) * w / 2), 960.0 + 30 * (s > 0) + 5 * j
+                if j == 2:
+                    qz(b, x - 0.9, 0.0, x + 0.9, 3.6, E1, RING_TRIM)
+                    qz(b, x - 0.62, 0.0, x + 0.62, 3.0, E2, RING_DOOR)
+                else:
+                    window(b, x, 1.5, 1.15, 2.2, k, 0.0, sur=0.16, frame=RING_TRIM)
+                qz(b, x - 0.75, 5.9, x + 0.75, 9.2, E1, RING_TRIM)
+                arched(b, x, 6.0, 1.15, 2.95, E2, pane(k + 1.3))
+                window(b, x, 10.2, 1.15, 2.2, k + 2.3, 0.0, sur=0.16, frame=RING_TRIM)
         a = s * arc / 2
-        out = (s * math.cos(a), 0.0, s * math.sin(a))
-        b.poly([pol(a, R, 0.0), back(a, 0.0), back(a, ridge), pol(a, R + 0.1, attic + 0.1), pol(a, R + 0.1, top), pol(a, R, top)], RING_WALL, out)
-        b.poly([pol(a, R, 13.3), pol(a, R - 0.7, 13.75), pol(a, R - 0.7, top), pol(a, R, top)], RING_TRIM, out)
-    b.poly([back(-arc / 2, 0.0), back(arc / 2, 0.0), back(arc / 2, ridge), back(-arc / 2, ridge)], RING_WALL, (0, 0, -1))
+        part.faced(pol(a, R, 0.0), s * 90.0 - math.degrees(a), wall)
+
+    for s in (-1, 1):
+        end(s)
+    a_in = arc / 2 - step
+    b.poly([back(-arc / 2, 0.0), back(arc / 2, 0.0), back(arc / 2, eave), back(a_in, ridge), back(-a_in, ridge), back(-arc / 2, eave)], RING_WALL, (0, 0, -1))
     ch = lambda a, rad: pol(a, rad, 0.0)
-    for a, rad in ((-0.26, 31.0), (0.09, 30.5), (0.4, 31.5)):  # chimneys
+    for a, rad in ((-0.26, 31.0), (0.4, 31.5)):  # chimneys
         x, _, z = ch(a, rad)
         block(b, x - 0.55, x + 0.55, attic, 17.6, z - 0.4, z + 0.4, RING_BASE, top=SNOW)
     edge = [(-arc / 2 + step * k) for k in range(n + 1)]
@@ -1622,18 +1670,30 @@ def check_pictures(parts, folder):
         View('lm-university-corner.png', (62.0, 2.5, wz + 10.0), (47.0, 6.0, wz - 10.0), fov=60, show=shown)
         dk.clear(shown)
 
-    # St. Olavs plass: six pieces of the ring, five heaps of snow in its middle
+    # St. Olavs plass: one piece from each end, then four pieces where the game stands them (half a metre out from
+    # the ring's radius), the places of two left open where streets leave; five heaps of snow in the middle
     if 'lmSquareRing' in parts:
         R = RING['inner'] + RING['pavement']
+        dk.put(shown, parts['lmSquareRing'], (0.0, 0.0, 0.0), 0.0, paint='#c4a468')
+        dk.ground(shown)
+        for sd, tag in ((1, 'a'), (-1, 'b')):
+            View('lm-ring-end-%s.png' % tag, (sd * 42.5, 1.5, 12.4), (sd * 16.5, 7.0, -2.6), fov=50, show=shown)
+            View('lm-ring-corner-%s.png' % tag, (sd * 30.0, 6.0, 30.0), (sd * 14.0, 7.0, 1.0), fov=50, show=shown)
+        dk.clear(shown)
+        Rg, gaps = R + 0.5, (0, 2)
+        place = lambda k, rad, y=0.0: (-rad * math.sin(math.radians(60.0 * k)), y, R - rad * math.cos(math.radians(60.0 * k)))
         for k in range(6):
-            a = math.radians(60.0 * k)
-            dk.put(shown, parts['lmSquareRing'], (-R * math.sin(a), 0.0, R - R * math.cos(a)), 60.0 * k, paint=['#c4a468', '#b9b2a2', '#c9b48c', '#a9a08e', '#cfc0a0', '#b7a57f'][k])
+            if k not in gaps:
+                dk.put(shown, parts['lmSquareRing'], place(k, Rg), 60.0 * k, paint=['#c4a468', '#b9b2a2', '#c9b48c', '#a9a08e', '#cfc0a0', '#b7a57f'][k])
         for k in range(5):
             a = math.radians(72.0 * k + 20.0)
             dk.put(shown, town['snowHeap'], (4.2 * math.sin(a), 0.0, R + 4.2 * math.cos(a)), 72.0 * k)
         drive_cars.stand_limo(shown, cars, (17.0 * math.sin(math.radians(140.0)), 0.0, R - 17.0 * math.cos(math.radians(140.0))), 140.0 + 180.0)
         dk.ground(shown)
         View('lm-ring-above.png', (30.0, 70.0, R + 62.0), (0.0, 4.0, R), fov=44, show=shown)
+        for k, tag in zip(gaps, 'ab'):  # from a car's height, 40 m down each street, and from 25 m
+            View('lm-ring-street-%s.png' % tag, place(k, Rg + 40.0, 1.5), (0.0, 6.0, R), fov=62, show=shown)
+            View('lm-ring-near-%s.png' % tag, place(k, Rg + 25.0, 1.5), (0.0, 6.0, R), fov=62, show=shown)
         View('lm-ring-car.png', (17.0 * math.sin(math.radians(165.0)) + 1.0, 2.5, R - 17.0 * math.cos(math.radians(165.0)) + 2.0), (-6.0, 5.0, R - 26.0), show=shown)
         View('lm-ring-eye.png', (0.0, 1.7, R + 8.0), (0.0, 6.5, 0.0), fov=62, show=shown)
         dk.clear(shown)

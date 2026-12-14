@@ -8,7 +8,7 @@ blender --background --factory-startup --python vikersund-gp/models/build.py -- 
 # add  --render <a folder that is not committed>  for the check pictures
 ```
 
-5,639 triangles in eleven parts, 172.3 kB. Two builds give the same bytes.
+5,829 triangles in eleven parts, 178.3 kB. Two builds give the same bytes.
 
 ## The parts
 
@@ -29,9 +29,9 @@ brick, stone, glass, woodwork, iron, bronze and snow are `solid`. No part uses `
 | `lmGallery` | 510 (520) | The National Gallery from Universitetsgata, 50 m, 14 m deep; the middle stands 1.2 m forward and the steps 3.4 m. |
 | `lmHospital` | 480 (480) | The old Rikshospitalet's wall on Pilestredet, 60 m: the wall, the gate (shut), the lodge, a ward pavilion 9 m behind the wall, three bare trees. Built to be seen from the street side only: the wall, the lodge and the pavilion have no backs. |
 | `lmBrewery` | 619 (700) | The brewery on Pilestredet, 70 m, 12 m deep, the chimney 21 m behind the street wall. |
-| `lmSquareRing` | 408 (420) | One sixth of St. Olavs plass's ring of fronts: six flat stretches of 10° on a radius of 26 m. The origin is the middle of the arc's foot; the place's centre is at (0, 0, 26). Six pieces turned 60° apart close the ring. |
+| `lmSquareRing` | 598 (600) | One sixth of St. Olavs plass's ring of fronts: six flat stretches of 10° on a radius of 26 m. The origin is the middle of the arc's foot; the place's centre is at (0, 0, 26). Six pieces turned 60° apart close the ring. A piece is left out where a street leaves the place, so both ends (on the ring's radii, 14 m long) are fronts onto that street: the same three storeys, five windows in the front's rhythm with a door in the middle, the belt, the sill course and the cornice returned along them, the roof hipped down to each end. Only the straight back wall is plain. |
 
-Total: 5,639 of 5,784.
+Total: 5,829 of 5,964.
 
 ## `meta.driveLandmarks`
 
@@ -114,6 +114,9 @@ All on Wikimedia Commons (looked at in a browser, none copied into the project),
   show. I found no photograph of the wall and the gate on Pilestredet; the wall, the lodge and the shut gate are
   built as the plan describes them.
 - **St. Olavs plass's old fronts are three storeys, 15 m**, not five storeys and 19 m.
+- **The ring piece's ceiling is 600, not the plan's 420**: its two ends were plain walls and are now fronts onto
+  the streets that leave the place. To pay for them the piece lost the sill course under its top windows and one
+  of its three chimneys; the first floor's sill course carries snow all round instead.
 - **The brewery carries no lettering**: no maker's names on the models.
 - The gallery, the theatre and the brewery have depths the plan does not give (14, 24 and 12 m).
 
