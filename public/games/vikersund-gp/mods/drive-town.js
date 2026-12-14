@@ -332,7 +332,7 @@
     T.sand = [
       { s0: S(1) + PORCH + 104, s1: S(1) + PORCH + 128, d0: -8, d1: 8 }, // Slottsbakken's foot
       { s0: turnAt(3) - 32, s1: turnAt(3) + 6, d0: -8, d1: 8 }, // after ice 2
-      { s0: S(3) + 73.3 + 48 + 10, s1: S(3) + 73.3 + 48 + 26, d0: -5, d1: 5 }, // crossing 1, Kristian Augusts gate
+      { s0: S(3) + 73.3 + 48 + 22, s1: S(3) + 73.3 + 48 + 38, d0: -5, d1: 5 }, // crossing 1, Kristian Augusts gate
       { s0: S(6) + 28.8 + 14 - 4, s1: S(6) + 85, d0: -12, d1: 12 }, // Holbergs plass
     ];
     T.cobbles = [{ s0: S(1) + PORCH + 96, s1: S(1) + PORCH + 106, d0: -7, d1: 7 }];
@@ -346,13 +346,13 @@
         { s0: S(9) + 12, s1: finish + BAY, tracks: [-1.6, 1.6] }, // the upper Pilestredet
       ],
       across: [
-        { s: S(3) + 73.3 + 48 + 18, tracks: [-1.6, 1.6] }, // crossing 1, Kristian Augusts gate
+        { s: S(3) + 73.3 + 48 + 30, tracks: [-1.6, 1.6] }, // crossing 1, Kristian Augusts gate (past the National Gallery's corner)
         { s: S(6) + 28.8 + 14 + 20, tracks: [-1.6, 1.6] }, // crossing 2, Holbergs plass
       ],
       gauge: G2,
     };
     T.crossings = [
-      { n: 1, s: S(3) + 73.3 + 48 + 18, name: 'Kristian Augusts gate' },
+      { n: 1, s: S(3) + 73.3 + 48 + 30, name: 'Kristian Augusts gate' },
       { n: 2, s: S(6) + 28.8 + 14 + 20, name: 'Holbergs plass' },
     ];
 
@@ -439,6 +439,75 @@
       const x = main.x[i] + (main.x[i + 1] - main.x[i]) * t, z = main.z[i] + (main.z[i + 1] - main.z[i]) * t;
       const psi = main.psi[i] + wrap(main.psi[i + 1] - main.psi[i]) * t;
       return { x: x - Math.sin(psi) * d, z: z + Math.cos(psi) * d, psi, h: main.h[i] + (main.h[i + 1] - main.h[i]) * t, w: main.w[i], sec: main.sec[i] };
+    };
+
+    // ---------- the cross streets (7.3) ----------
+    // Each crossing is a straight street square to the route at the crossing, 10 m between the kerbs, out to a back
+    // street that runs beside the route behind the houses: there the cross traffic turns in and out of sight. In the
+    // crossing's own frame a runs along the route's heading at the crossing, b across it (+ to the right).
+    for (const c of T.crossings) {
+      const p = T.pointAt(c.s);
+      const cp = Math.cos(p.psi), sp = Math.sin(p.psi);
+      c.o = { x: p.x, z: p.z, h: p.h, psi: p.psi, w: p.w };
+      c.half = 5; // kerb to kerb, each side of its middle
+      c.walk = 4.5; // the pavement, kerb to the corner blocks' fronts
+      c.back = p.w / 2 + 4.5 + 16.3 + 1.5 + 3.5; // the back street's middle: past the corner blocks' wings and a pavement
+      c.backHalf = 3.5;
+      c.reach = 46; // the back street, each way from the cross street
+      c.at = (a, b) => ({ x: p.x + a * cp - b * sp, z: p.z + a * sp + b * cp });
+      c.frame = (x, z) => ({ a: (x - p.x) * cp + (z - p.z) * sp, b: -(x - p.x) * sp + (z - p.z) * cp });
+    }
+    /**
+     * A way through crossing c for the cross traffic: in along the back street on side `from` (±1) from its end
+     * `endIn` (±1, along a), across the route, and out along the back street on the other side to its end `endOut`,
+     * keeping `lane` metres to the right of the middle. Corners rounded (radius 8). Points { x, z, a, b }, with their
+     * distance along it in `u`, and the whole length in `len`.
+     */
+    T.crossPath = (c, from, endIn, endOut, lane = 1.6) => {
+      const B = c.back, R = 8;
+      const mid = [[endIn * c.reach, from * B], [0, from * B], [0, -from * B], [endOut * c.reach, -from * B]];
+      // round the two corners
+      const pts = [mid[0]];
+      for (let k = 1; k <= 2; k++) {
+        const [px, py] = mid[k - 1], [cx, cy] = mid[k], [nx, ny] = mid[k + 1];
+        const la = Math.hypot(cx - px, cy - py), lb = Math.hypot(nx - cx, ny - cy);
+        const ux = (cx - px) / la, uy = (cy - py) / la, vx = (nx - cx) / lb, vy = (ny - cy) / lb;
+        const turn = ux * vy - uy * vx; // + to the left in (a, b)
+        const ox = -uy * Math.sign(turn), oy = ux * Math.sign(turn); // towards the circle's middle
+        const ax = cx - ux * R, ay = cy - uy * R;
+        const mx = ax + ox * R, my = ay + oy * R;
+        const a0 = Math.atan2(ay - my, ax - mx);
+        const sweep = Math.acos(clamp(ux * vx + uy * vy, -1, 1)) * Math.sign(turn);
+        for (let q = 0; q <= 8; q++) {
+          const an = a0 + (sweep * q) / 8;
+          pts.push([mx + Math.cos(an) * R, my + Math.sin(an) * R]);
+        }
+      }
+      pts.push(mid[3]);
+      // the lane: to the right of the way it goes; the right of (da, db) is (−db, da) turned... in (a, b) with b to the
+      // right of a, the right of a heading (ua, ub) is (−ub, ua)
+      const out = [];
+      let u = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const [a, b] = pts[i];
+        const [qa, qb] = pts[Math.min(pts.length - 1, i + 1)], [ra, rb] = pts[Math.max(0, i - 1)];
+        const ta = qa - ra, tb = qb - rb, tl = Math.hypot(ta, tb) || 1;
+        const la = a + (-tb / tl) * lane, lb = b + (ta / tl) * lane;
+        if (out.length) u += Math.hypot(la - out[out.length - 1].a, lb - out[out.length - 1].b);
+        const w = c.at(la, lb);
+        out.push({ x: w.x, z: w.z, a: la, b: lb, u });
+      }
+      out.len = u;
+      return out;
+    };
+    /** where on a cross path at u: { x, z, a, b, head } (head: the heading in the world) */
+    T.pathAt = (P, u) => {
+      u = clamp(u, 0, P.len);
+      let i = 0;
+      while (i < P.length - 2 && P[i + 1].u < u) i++;
+      const A = P[i], Bq = P[i + 1];
+      const f = Bq.u > A.u ? (u - A.u) / (Bq.u - A.u) : 0;
+      return { x: A.x + (Bq.x - A.x) * f, z: A.z + (Bq.z - A.z) * f, a: A.a + (Bq.a - A.a) * f, b: A.b + (Bq.b - A.b) * f, head: Math.atan2(Bq.z - A.z, Bq.x - A.x) };
     };
 
     // ---------- the world the physics asks ----------

@@ -584,7 +584,7 @@
     }
 
     // ---------- the camera (7.2): low behind, along the velocity, swinging out in a slide ----------
-    const VIEWS = ['chase', 'close', 'bonnet'];
+    const VIEWS = ['chase', 'close', 'bonnet', 'inside'];
     function nextView() {
       if (!R) return;
       R.view = VIEWS[(VIEWS.indexOf(R.view) + 1) % VIEWS.length];
@@ -842,6 +842,8 @@
       r.camYaw += dy * Math.min(1, dt * 3.6); // it swings after the car, so a slide shows the car's side
       const yaw = r.camYaw;
       const fx = Math.cos(yaw), fz = Math.sin(yaw);
+      // the car as seen from outside, but in the driver's own view from inside it
+      r.street.car.view?.(r.phase === 'arrive' || r.phase === 'held' ? 'chase' : r.view);
       if (r.phase === 'arrive' || r.phase === 'held') {
         // the arrival (8.2): from the pavement beside the rear door, looking at it as it opens
         const cs = Math.cos(c.psi), sn = Math.sin(c.psi);
@@ -867,6 +869,27 @@
       }
       const v = r.view;
       const kmh = spd * 3.6;
+      // on the bonnet and inside: fixed to the car's body, as a camera bolted to it, no lag, no swing, no shake
+      const carD = r.street.car;
+      if ((v === 'bonnet' || v === 'inside') && carD.tilt && carD.eyes?.[v]) {
+        const e = carD.eyes[v];
+        carD.group.updateMatrixWorld(true);
+        camera.position.set(e.at[0], e.at[1], e.at[2]);
+        carD.tilt.localToWorld(camera.position);
+        // the camera looks down its −z: turned to look along the body's +x, tipped a little down
+        carD.tilt.getWorldQuaternion(camera.quaternion);
+        camera.rotateY(-Math.PI / 2);
+        camera.rotateX(-e.down);
+        const fovT = (v === 'inside' ? 68 : 66) + clamp(kmh / 150, 0, 1) * (v === 'inside' ? 8 : 12);
+        if (snap || !r.camP) r.fov = fovT;
+        r.camP = camera.position.clone();
+        r.fov += (fovT - r.fov) * Math.min(1, dt * 3);
+        camera.fov = r.fov;
+        camera.near = v === 'inside' ? 0.05 : 0.15;
+        camera.far = 1400;
+        camera.updateProjectionMatrix();
+        return;
+      }
       let back, up, ahead, fov;
       if (v === 'bonnet') {
         back = -0.6;
@@ -1068,8 +1091,37 @@
     }
 
     // ---------- every frame ----------
+    // by hand, for vikersund-gp/drive/stills.mjs and check.mjs: step the drive without waiting for frames (the frame
+    // hook then leaves it alone), and read where it stands
+    let byHand = false, kept = null;
+    V.debug = {
+      byHand: (on = true) => (byHand = !!on),
+      step: (dt) => {
+        frame(dt);
+        kept = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, near: camera.near, far: camera.far };
+      },
+      get R() {
+        return R;
+      },
+      /** the camera at p = [x, y, z] looking at t, kept there until the next step (for looking at the town) */
+      look: (p, t, fov = camera.fov) => {
+        camera.position.set(p[0], p[1], p[2]);
+        camera.lookAt(t[0], t[1], t[2]);
+        kept = { p: camera.position.clone(), q: camera.quaternion.clone(), fov, near: camera.near, far: camera.far };
+      },
+    };
     vgp.beforeRender((dt) => {
       if (!V.active) return;
+      if (byHand) {
+        // the game has moved its camera since: the drive's own, as the last step left it
+        if (kept) {
+          camera.position.copy(kept.p);
+          camera.quaternion.copy(kept.q);
+          Object.assign(camera, { fov: kept.fov, near: kept.near, far: kept.far });
+          camera.updateProjectionMatrix();
+        }
+        return;
+      }
       if (vgp.director?.busy) return film.tick(dt);
       frame(Math.min(dt, 0.1));
     });

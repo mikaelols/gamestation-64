@@ -3,6 +3,8 @@
 //   node vikersund-gp/drive/check.mjs          all of it
 //   node vikersund-gp/drive/check.mjs car      only the car alone on a flat plain (5.1)
 //   node vikersund-gp/drive/check.mjs route    only the route (5.2), with the traffic's twenty seeds
+//   node vikersund-gp/drive/check.mjs town     only the town as built (5.4): in headless Edge or Chrome, the rules of
+//                                              rules.js; skipped with a note where neither browser is there
 //
 // Prints every figure against its window and exits with an error if anything is outside it. The windows are the
 // plan's; do not widen them to pass: change the route, then the car (5.3).
@@ -372,6 +374,59 @@ if ((!only || only === 'landmarks') && Town?.landmarks) {
     report("the brewery's gateway is where its lorry backs out", sb && Math.abs(sb.s - (T.secStart[8] + 110)) < 2, sb ? `at s ${sb.s.toFixed(1)} (${(T.secStart[8] + 110).toFixed(1)})` : 'no brewery');
     console.log('');
   }
+}
+
+// 5.4: the town as the game builds it, in a browser (rules.js): the scripted paths clear of houses, landmarks, parked
+// cars and furniture; one ground; the views closed; no blank side walls
+if (!only || only === 'town') {
+  console.log('the town as built (5.4), in a headless browser');
+  const { default: path } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  let browser = null, server = null;
+  try {
+    const { chromium } = await import('playwright-core');
+    for (const channel of ['msedge', 'chrome']) {
+      browser = await chromium.launch({ channel, headless: true, args: ['--enable-unsafe-swiftshader'] }).catch(() => null);
+      if (browser) break;
+    }
+  } catch {}
+  if (!browser) console.log('      skipped: no Edge or Chrome to run the town in (the other checks stand)\n');
+  else {
+    const { serveDir } = await import('../../server/forge/runner/index.js');
+    server = await serveDir(path.join(root, 'public'));
+    const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${server.url}/games/vikersund-gp/index.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__vgp?.drive?.run && window.__vgp?.game, null, { timeout: 60000 });
+    await page.evaluate(() => {
+      const V = window.__vgp.drive;
+      V.run({ seed: 1, difficulty: 'normal', auto: true, opening: false }).catch(() => {});
+    });
+    await page.waitForFunction(() => window.__vgp.drive.current?.street, null, { timeout: 120000 });
+    await page.evaluate(() => window.__vgp.drive.debug.byHand(true));
+    const body = readFileSync(new URL('./rules.js', import.meta.url), 'utf8');
+    const o = await page.evaluate(new Function(`return (async () => {${body}})()`));
+    const T = Town.town();
+    const list = (a, n = 6) => (a.length ? `: ${a.slice(0, n).join('; ')}${a.length > n ? ` and ${a.length - n} more` : ''}` : '');
+    report('no scripted path through a house, a car or furniture', o.paths.length === 0, `${o.paths.length} faults${list(o.paths)}`);
+    report('no parked or standing thing in a house or furniture', o.stills.length === 0, `${o.stills.length} faults${list(o.stills)}`);
+    // where a shortcut leaves and joins the route its road meets the route's: those are the declared junctions
+    const joins = Object.values(T.shortcuts || {}).flatMap((c) => c.join || []);
+    const atJoin = (x) => joins.some((s) => Math.abs(+x.match(/s (\d+)/)[1] - s) < 30);
+    const overl = o.ground.overlaps.filter((x) => !atJoin(x));
+    report('one ground: no two road surfaces in one plane', overl.length === 0, `${overl.length} points of ${o.ground.points} outside the junctions (${o.ground.overlaps.length - overl.length} at the shortcuts' junctions)${list(overl)}`);
+    report('the ground lies under the roads', o.ground.groundUp.length === 0, `${o.ground.groundUp.length} points${list(o.ground.groundUp)}`);
+    // a single 10° ray between two bare crowns (each taken as a 5 m square) is a gap in the trees, not an open view
+    const wide = o.views.open.filter((x) => !/\(1 of 36/.test(x));
+    report('the views end in the town or its trees before the haze', wide.length === 0 && o.views.open.length <= 6, `${o.views.open.length} of ${o.views.points} points with a way open to ${o.views.reach} m, ${wide.length} with more than one${list(o.views.open)}`);
+    report('no house shows a blank side', o.sides.exposed.length === 0, `${o.sides.fronts} houses, ${o.sides.dressed || 0} fire walls dressed, ${o.sides.exposed.length} bare${list(o.sides.exposed)}`);
+    report('the town builds without an error', errors.length === 0, errors.length ? errors.slice(0, 3).join('; ') : 'none');
+    console.log('');
+  }
+  await browser?.close();
+  await server?.close();
 }
 
 console.log(failed ? `\n${failed} outside the window` : '\nevery figure inside its window');

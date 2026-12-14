@@ -66,11 +66,38 @@
       return loading;
     };
     D.has = (name) => !!loaded[name];
-    D.part = (name) => loaded[name] || null;
+    const nameOf = new WeakMap();
+    D.part = (name) => {
+      const pt = loaded[name] || null;
+      if (pt && !nameOf.has(pt)) nameOf.set(pt, name);
+      return pt;
+    };
+
+    // ---------- the plan: what the street put where (vikersund-gp/drive/stills.mjs draws it, check.mjs checks it) ----------
+    // every part and box a tagged builder takes: its footprint (four corners on the ground) and heights
+    let plan = null;
+    const boundsOf = new WeakMap();
+    const ptBounds = (pt) => {
+      let b = boundsOf.get(pt);
+      if (!b) {
+        const P = pt.position;
+        b = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9];
+        for (let i = 0; i < P.length; i += 3) {
+          b[0] = Math.min(b[0], P[i]);
+          b[1] = Math.max(b[1], P[i]);
+          b[2] = Math.min(b[2], P[i + 2]);
+          b[3] = Math.max(b[3], P[i + 2]);
+          b[4] = Math.min(b[4], P[i + 1]);
+          b[5] = Math.max(b[5], P[i + 1]);
+        }
+        boundsOf.set(pt, b);
+      }
+      return b;
+    };
 
     const ONE = [1, 1, 1];
     // ---------- a builder of plain shapes, merged, with colours (and uv where a picture goes on) ----------
-    function builder() {
+    function builder(tag = '') {
       const pos = [], nrm = [], col = [], uv = [], idx = [];
       const vert = (p, n, c, t) => {
         pos.push(p[0], p[1], p[2]);
@@ -86,7 +113,8 @@
           const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
           const l = Math.hypot(n[0], n[1], n[2]) || 1;
           const nn = [n[0] / l, n[1] / l, n[2] / l];
-          const i = [a, b, c, d].map((p, k) => vert(p, nn, colr, uvs && uvs[k]));
+          const per = Array.isArray(colr[0]); // a colour for each corner
+          const i = [a, b, c, d].map((p, k) => vert(p, nn, per ? colr[k] : colr, uvs && uvs[k]));
           idx.push(i[0], i[1], i[2], i[0], i[2], i[3]);
           return B;
         },
@@ -97,6 +125,7 @@
         box(x, y, z, psi, x0, x1, z0, z1, y0, y1, colr, top = colr, ux = 0, uy = 0) {
           const c = Math.cos(psi), s = Math.sin(psi);
           const P = (a, b, h) => [x + a * c - b * s, y + h, z + a * s + b * c];
+          if (tag && plan) plan.items.push({ tag, name: 'box', poly: [P(x0, z0, 0), P(x1, z0, 0), P(x1, z1, 0), P(x0, z1, 0)].map((q) => [q[0], q[2]]), y0: y + y0, y1: y + y1 });
           const sideUv = (len, h0, h1) => (ux ? [[0, h0 / uy], [len / ux, h0 / uy], [len / ux, h1 / uy], [0, h1 / uy]] : null);
           const L = x1 - x0, Wd = z1 - z0;
           // the four sides, each anticlockwise from outside
@@ -124,6 +153,11 @@
         part(pt, x, y, z, phi, paint = ONE, second = ONE, mirror = false) {
           const P = pt.position, N = pt.normal, Cc = pt.colour, Z = pt.zone, I = pt.index, U = pt.uv;
           const sp = Math.sin(phi), cp = Math.cos(phi);
+          if (tag && plan) {
+            const b = ptBounds(pt);
+            const w = (lx, lz) => [x + (mirror ? -lx : lx) * sp + lz * cp, z - (mirror ? -lx : lx) * cp + lz * sp];
+            plan.items.push({ tag, name: nameOf.get(pt) || 'part', poly: [w(b[0], b[2]), w(b[1], b[2]), w(b[1], b[3]), w(b[0], b[3])], y0: y + b[4], y1: y + b[5], x, z, phi });
+          }
           const n = P.length / 3, base = pos.length / 3;
           for (let i = 0; i < n; i++) {
             const lx = mirror ? -P[i * 3] : P[i * 3], lz = P[i * 3 + 2];
@@ -152,6 +186,7 @@
           g.setAttribute('uv', new Attribute(new Float32Array(uv), 2));
           g.setIndex(new Attribute(n > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1));
           g.computeBoundingSphere();
+          g.name = tag;
           return g;
         },
       };
@@ -163,6 +198,39 @@
       const cv = W.canvas(w, h);
       draw(cv.getContext('2d'), w, h);
       return cv;
+    }
+    /** four advertisements painted on fire walls, faded into the plaster, in a 2 by 2 atlas (u 0/0.5, v 0/0.5) */
+    function gableAds() {
+      const ADS = [
+        ['#7a2a1e', '#efe2c4', 'SJOKOLADE', 'KAKAO  ·  KONFEKT'],
+        ['#1f3b5a', '#f1e6cc', 'KAFFE', 'BRENT I OSLO'],
+        ['#e8dcbc', '#5a2418', 'SKI-SMØRING', 'FOR KALDT FØRE'],
+        ['#3d4a2a', '#efe4c8', 'SÅPE', 'REN SOM SNØ'],
+      ];
+      return paint(1024, 1024, (c, w, h) => {
+        ADS.forEach(([bg, fg, big, small], k) => {
+          const x = (k % 2) * 512, y = (k < 2 ? 0 : 512);
+          c.save();
+          c.translate(x, y);
+          c.fillStyle = bg;
+          c.fillRect(0, 0, 512, 512);
+          c.strokeStyle = fg;
+          c.lineWidth = 10;
+          c.strokeRect(22, 22, 468, 468);
+          c.fillStyle = fg;
+          c.textAlign = 'center';
+          c.font = `bold ${big.length > 8 ? 74 : 110}px Georgia, serif`;
+          c.fillText(big, 256, 250);
+          c.font = 'italic 40px Georgia, serif';
+          c.fillText(small, 256, 340);
+          // faded: plaster showing through
+          for (let i = 0; i < 2200; i++) {
+            c.fillStyle = `rgba(190,176,150,${Math.random() * 0.35})`;
+            c.fillRect(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 10, 1 + Math.random() * 4);
+          }
+          c.restore();
+        });
+      });
     }
     let pics = null;
     function pictures() {
@@ -242,6 +310,7 @@
         finish: W.texture(banner('BISLETT', true)),
         welcome: W.texture(banner('VELKOMMEN TIL OSLO')),
         welcomeKit: W.texture(banner('VELKOMMEN TIL OSLO', false, 176)), // streetBanner's cloth, 7.0 by 1.2
+        gableAds: gableAds(),
       };
       return pics;
     }
@@ -461,8 +530,68 @@
       group.add(new Mesh(sg, shadeMat));
       owned.push(shadeTex, shadeMat, sg, bodyMesh.geometry);
       const offA = (Phys.CAR.a - Phys.CAR.b) / 2; // the drawing's origin is the wheelbase's middle; the state's is the mass's
+      // ---------- the cameras on the car: the bonnet's and the driver's eye (drive.js), in the body's own frame ----------
+      bodyMesh.geometry.computeBoundingBox();
+      const bb = bodyMesh.geometry.boundingBox;
+      const seatD = L.seats?.driver || [-0.36, 0.62, -0.38];
+      const top = bb.max.y, nose = bb.max.x;
+      const eyes = {
+        // on the bonnet, a little ahead of the windscreen, low over it: the road, the bonnet's end and the mascot
+        bonnet: { at: [seatD[0] + 1.25, top - 0.38, 0], down: 0.03 },
+        // the chauffeur's eyes, on the left (the driver's side), under the roof
+        inside: { at: [seatD[0] + 0.05, Math.min(top - 0.2, seatD[1] + 0.82), seatD[2]], down: 0.06 },
+      };
+      if (eyes.bonnet.at[0] > nose - 0.6) eyes.bonnet.at[0] = nose - 0.6;
+      // the inside: the dashboard and the steering wheel (drawn here: the model has no inside), seen only from in it
+      const cabin = new Group();
+      cabin.visible = false;
+      tilt.add(cabin);
+      {
+        const B = builder();
+        const wood = lin('#5a3a22'), dark = lin('#16181c'), ivory = lin('#e8dfc8'), brass = lin('#b8964a');
+        const dx = seatD[0] + 0.78, dy = seatD[1];
+        B.box(dx, dy, 0, 0, 0, 0.22, -0.78, 0.78, 0.18, 0.5, wood, dark); // the dashboard, walnut
+        B.box(dx - 0.02, dy, 0, 0, 0, 0.04, -0.78, 0.78, 0.48, 0.52, dark); // its top edge
+        for (const z of [-0.55, -0.22]) B.box(dx - 0.012, dy, seatD[2] - 0.38 - z, 0, -0.012, 0, -0.06, 0.06, 0.3, 0.42, ivory); // two dials
+        B.box(dx - 0.02, dy, 0.1, 0, -0.01, 0, -0.08, 0.08, 0.3, 0.36, brass); // the clock
+        // the steering wheel: a ring of short pieces before the driver, leaning back; its column to the dashboard
+        const cx = seatD[0] + 0.5, cy = dy + 0.5, cz = seatD[2], R = 0.2, lean = 0.45;
+        for (let k = 0; k < 16; k++) {
+          const a0 = (k / 16) * Math.PI * 2, a1 = ((k + 1) / 16) * Math.PI * 2;
+          const p = (a) => [cx + Math.sin(a) * R * Math.sin(lean), cy + Math.sin(a) * R * Math.cos(lean), cz + Math.cos(a) * R];
+          const A = p(a0), Bp = p(a1);
+          const mx = (A[0] + Bp[0]) / 2, my = (A[1] + Bp[1]) / 2, mz = (A[2] + Bp[2]) / 2;
+          const len = Math.hypot(Bp[0] - A[0], Bp[1] - A[1], Bp[2] - A[2]);
+          // a short bar along the ring (in the plane across the car, near enough for a wheel leaning back)
+          const ang = Math.atan2(Bp[1] - A[1], Bp[2] - A[2]);
+          const c = Math.cos(ang), s = Math.sin(ang), hl = len / 2 + 0.01, r = 0.014;
+          const P = (u, v, w) => [mx + w, my + u * s + v * c, mz + u * c - v * s];
+          B.quad(P(-hl, -r, -r), P(hl, -r, -r), P(hl, r, -r), P(-hl, r, -r), dark);
+          B.quad(P(hl, -r, r), P(-hl, -r, r), P(-hl, r, r), P(hl, r, r), dark);
+          B.quad(P(-hl, r, -r), P(hl, r, -r), P(hl, r, r), P(-hl, r, r), dark);
+          B.quad(P(hl, -r, -r), P(-hl, -r, -r), P(-hl, -r, r), P(hl, -r, r), dark);
+        }
+        B.box(cx, cy - 0.015, cz, 0, 0, dx - cx, -0.02, 0.02, 0, 0.03, dark); // the column
+        B.box(cx, cy - 0.015, cz, 0, -0.01, 0.01, -R, R, 0, 0.025, dark); // a spoke across
+        const g = B.geometry();
+        const m = W.lambert({ side: 2 });
+        cabin.add(new Mesh(g, m));
+        owned.push(g, m);
+      }
       return {
         group,
+        tilt,
+        eyes,
+        /** what the car shows for the camera `view`: from inside, the body's inside faces, the dashboard and the
+         * wheel, and no chauffeur (the camera is in his head) */
+        view(v) {
+          const inside = v === 'inside';
+          if (cabin.visible === inside) return;
+          cabin.visible = inside;
+          mat.side = inside ? 2 : 0;
+          mat.needsUpdate = true;
+          if (extras.driver) extras.driver.visible = !inside;
+        },
         /** put it where the state is: x, z, psi; h the road's height; the body heels and pitches */
         set(s, h) {
           const c = Math.cos(s.psi), sn = Math.sin(s.psi);
@@ -991,6 +1120,7 @@
     // ---------- the town ----------
     D.build = (T, o = {}) => {
       pictures();
+      plan = { items: [], halls: [] };
       const group = new Group();
       group.name = 'vgpDrive';
       const owned = [];
@@ -1014,7 +1144,7 @@
       const chunks = [];
       const chunkOf = (s) => {
         const k = Math.max(0, Math.floor(s / CH));
-        while (chunks.length <= k) chunks.push({ fronts: builder(), roofs: builder(), things: builder(), models: builder(), models2: builder(), group: null });
+        while (chunks.length <= k) chunks.push({ fronts: builder('front'), roofs: builder('roof'), things: builder('thing'), models: builder('model'), models2: builder('model2'), group: null });
         return chunks[k];
       };
       /** a point d to the right of the route at s */
@@ -1025,7 +1155,7 @@
       // the cross streets (7.3): an open mouth at each crossing (the cross traffic comes out of it), and two side
       // streets shut by the bank and trestles
       const MOUTHS = T.crossings.map((c) => ({ s: c.s, half: 5, sides: [-1, 1], open: true }));
-      MOUTHS.push({ s: T.secStart[2] + 200, half: 4.5, sides: [1], open: false }, { s: T.secStart[6] + 100, half: 4.5, sides: [-1], open: false });
+      MOUTHS.push({ s: T.secStart[2] + 206, half: 4.5, sides: [1], open: false }, { s: T.secStart[6] + 100, half: 4.5, sides: [-1], open: false });
       // the Palace's porch: open to the arcade on the right, nothing on its pavements
       const PORCH = T.porch || 0;
       if (PORCH) MOUTHS.push({ s: PORCH / 2 - 6, half: PORCH / 2 + 4, sides: [1], open: true, corners: false });
@@ -1038,6 +1168,7 @@
       const wire = (B, a, b, rad = 0.012, colr = C.lamp) => {
         const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz);
         if (L < 0.05) return;
+        (plan.wires || (plan.wires = [])).push([a.x, a.y, a.z, b.x, b.y, b.z]);
         const ox = (-dz / L) * rad, oz = (dx / L) * rad;
         const A = [a.x, a.y, a.z], Bv = [b.x, b.y, b.z];
         const at = (p, x, y, z) => [p[0] + x, p[1] + y, p[2] + z];
@@ -1080,32 +1211,142 @@
         }
       }
 
-      // the streets: the road picture over every corridor, the patches on top, the banks at the edges
-      const roadB = builder(), patchB = builder(), bankB = builder();
-      for (const Cr of T.corridors) {
-        const half = (i) => Cr.w[i] / 2 + 0.6;
-        ribbon(roadB, Cr, 0, Cr.len, (i) => -half(i), (i) => half(i), 0, Cr.id === 'main' ? C.snow : lin('#f7f9fb'), 10);
-      }
-      // the ice: dark, glazed
-      const along = (list, colr, lift) => {
-        for (const p of list) ribbon(patchB, main, p.s0, p.s1, p.d0, p.d1, lift, colr, 6);
-      };
-      along(T.ice, C.ice, 0.025);
-      along(T.sand, C.sand, 0.02);
-      along(T.cobbles, C.cobbles, 0.02);
-      for (const rl of T.rails.along) for (const tc of rl.tracks) for (const sd of [-1, 1]) ribbon(patchB, main, rl.s0, rl.s1, tc + sd * T.rails.gauge - 0.04, tc + sd * T.rails.gauge + 0.04, 0.03, C.rail, 6);
-      // rails across: short strips across the street
-      for (const rl of T.rails.across) {
-        for (const tc of rl.tracks) {
-          for (const sd of [-1, 1]) {
-            const s = rl.s + tc + sd * T.rails.gauge;
-            const w = T.pointAt(s).w / 2 + 0.5;
-            ribbon(patchB, main, s - 0.05, s + 0.05, -w, w, 0.03, C.rail, 6);
+      // the streets: one surface. Each corridor's road is laid in strips across, the ice, the sand and the cobbles are
+      // colours of it (feathered over a metre and a half), never a second surface on top; a shortcut sinks under the main
+      // road where it runs into it; the rails are thin bars standing on the road
+      const roadB = builder('road'), patchB = builder('rails'), bankB = builder('bank');
+      {
+        const FE = 1.5;
+        const ramp = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
+        /** a side road's height at (x, z): its own (h), sunk out of sight under the main road, and over the last 3 m
+         * before the main road's edge brought to the main road's height, so that the two meet without a step */
+        const joinY = (x, z, h) => {
+          const m = T.locate(x, z);
+          if (!m) return h;
+          const out = Math.abs(m.d) - (main.w[Math.min(main.n - 1, Math.round(m.s / Town.STEP))] / 2 + 0.6);
+          const mh = T.pointAt(m.s).h;
+          if (out < 0) return mh - 0.12;
+          if (out < 3) return mh + (h - mh) * (out / 3) - 0.03 * (1 - out / 3);
+          return h;
+        };
+        const mixC = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+        // the packed snow keeps showing through: ice is a glaze, sand is grit on snow
+        const PAT = [
+          ...T.ice.map((q) => ({ ...q, c: C.ice, a: 0.7 })),
+          ...T.sand.map((q) => ({ ...q, c: C.sand, a: 0.55 })),
+          ...T.cobbles.map((q) => ({ ...q, c: C.cobbles, a: 0.7 })),
+        ];
+        const cover = (q, s, d) => ramp((s - q.s0) / FE + 0.5) * ramp((q.s1 - s) / FE + 0.5) * ramp((d - q.d0) / FE + 0.5) * ramp((q.d1 - d) / FE + 0.5);
+        const near = (s0, s1) => PAT.some((q) => q.s1 + FE > s0 && q.s0 - FE < s1);
+        const colourAt = (s, d) => {
+          let c = C.snow;
+          for (const q of PAT) {
+            if (s < q.s0 - FE || s > q.s1 + FE) continue;
+            const f = cover(q, s, d);
+            if (f > 0) c = mixC(c, q.c, f * q.a);
+          }
+          return c;
+        };
+        plan.ground = [];
+        for (const Cr of T.corridors) {
+          const isMain = Cr === main;
+          const base = isMain ? C.snow : Cr.surf === 'cobbles' ? mixC(C.snow, C.cobbles, 0.7) : lin('#f7f9fb');
+          const half = (i) => Cr.w[i] / 2 + 0.6;
+          const at = (k, d) => {
+            const ps = Cr.psi[k];
+            const x = Cr.x[k] - Math.sin(ps) * d, z = Cr.z[k] + Math.cos(ps) * d;
+            return [x, isMain ? Cr.h[k] : joinY(x, z, Cr.h[k]), z];
+          };
+          let i = 0;
+          while (i < Cr.n - 1) {
+            // fine where a patch's colours change, and on the side roads everywhere (they sink under the main road)
+            const fine = isMain && near(i * Town.STEP, (i + 2) * Town.STEP);
+            const j = Math.min(Cr.n - 1, i + (fine || !isMain ? 1 : 2));
+            const n = fine ? Math.max(4, Math.round((half(i) * 2) / 0.75)) : isMain ? 1 : Math.ceil((half(i) * 2) / 1.5);
+            for (let q = 0; q < n; q++) {
+              const ua = q / n, ub = (q + 1) / n;
+              const dI = (u) => -half(i) + 2 * half(i) * u, dJ = (u) => -half(j) + 2 * half(j) * u;
+              const v0 = (i * Town.STEP) / 10, v1 = (j * Town.STEP) / 10;
+              const col = isMain
+                ? [colourAt(i * Town.STEP, dI(ua)), colourAt(i * Town.STEP, dI(ub)), colourAt(j * Town.STEP, dJ(ub)), colourAt(j * Town.STEP, dJ(ua))]
+                : base;
+              roadB.quad(at(i, dI(ua)), at(i, dI(ub)), at(j, dJ(ub)), at(j, dJ(ua)), col, [[ua, v0], [ub, v0], [ub, v1], [ua, v1]]);
+            }
+            i = j;
           }
         }
+        // the rails: two thin bars a track, 7 cm wide, 3 cm proud of the road
+        const railBar = (pts) => {
+          for (let k = 0; k + 1 < pts.length; k++) {
+            const [ax, ay, az] = pts[k], [bx, by, bz] = pts[k + 1];
+            const L = Math.hypot(bx - ax, bz - az);
+            if (L < 1e-3) continue;
+            const nx = (-(bz - az) / L) * 0.035, nz = ((bx - ax) / L) * 0.035;
+            const top = 0.03;
+            patchB.quad([ax - nx, ay + top, az - nz], [ax + nx, ay + top, az + nz], [bx + nx, by + top, bz + nz], [bx - nx, by + top, bz - nz], C.rail);
+            patchB.quad([ax + nx, ay - 0.02, az + nz], [bx + nx, by - 0.02, bz + nz], [bx + nx, by + top, bz + nz], [ax + nx, ay + top, az + nz], C.rail);
+            patchB.quad([bx - nx, by - 0.02, bz - nz], [ax - nx, ay - 0.02, az - nz], [ax - nx, ay + top, az - nz], [bx - nx, by + top, bz - nz], C.rail);
+          }
+          (plan.rails || (plan.rails = [])).push(pts.map((q) => [q[0], q[2]]));
+        };
+        const onRoad = (s, d) => {
+          const q = T.pointAt(s, d);
+          return [q.x, q.h, q.z];
+        };
+        for (const rl of T.rails.along) {
+          for (const tc of rl.tracks) {
+            for (const sd of [-1, 1]) {
+              const pts = [];
+              for (let s = rl.s0; s < rl.s1; s += 2) pts.push(onRoad(s, tc + sd * T.rails.gauge));
+              pts.push(onRoad(rl.s1, tc + sd * T.rails.gauge));
+              railBar(pts);
+            }
+          }
+        }
+        // the cross streets (drive-town.js): from the main road's edge out to the back street, and the back street with
+        // its pavements, level with the route at the crossing; under the main road where they meet it
+        const crossY = (c, x, z) => joinY(x, z, c.o.h);
+        plan.cross = [];
+        for (const c of T.crossings) {
+          const q = (a, b) => {
+            const w = c.at(a, b);
+            return [w.x, crossY(c, w.x, w.z), w.z];
+          };
+          const area = (a0, a1, b0, b1, colr) => {
+            plan.cross.push([c.at(a0, b0), c.at(a1, b0), c.at(a1, b1), c.at(a0, b1)].map((w) => [w.x, w.z]));
+            for (let a = a0; a < a1 - 1e-6; a += 1.5)
+              for (let b = b0; b < b1 - 1e-6; b += 1.5) {
+                const ea = Math.min(a1, a + 1.5), eb = Math.min(b1, b + 1.5);
+                roadB.quad(q(a, b), q(a, eb), q(ea, eb), q(ea, b), colr, [[(b - b0) / 10, a / 10], [(eb - b0) / 10, a / 10], [(eb - b0) / 10, ea / 10], [(b - b0) / 10, ea / 10]]);
+              }
+          };
+          const AW = c.half + c.walk, Bi = c.back - c.backHalf, Bo = c.back + c.backHalf + 2.5;
+          for (const side of [-1, 1]) {
+            const lo = (x, y) => (side > 0 ? [x, y] : [-y, -x]);
+            // the cross street, kerb to kerb and its pavements, from the main road's edge to the back street
+            area(-AW, AW, ...lo(c.o.w / 2 + 0.6, Bi), C.snow);
+            // the back street and its far pavement, and its near pavement each side of the cross street
+            area(-c.reach - 6, c.reach + 6, ...lo(Bi, Bo), C.snow);
+            area(-c.reach - 6, -AW, ...lo(Bi - 2.5, Bi), C.snow);
+            area(AW, c.reach + 6, ...lo(Bi - 2.5, Bi), C.snow);
+          }
+          // the rails of the trams' ways through it, both tracks, on into the back streets
+          if (T.rails.across.some((rl) => Math.abs(rl.s - c.s) < 1))
+            for (const P0 of [T.crossPath(c, 1, -1, 1), T.crossPath(c, -1, 1, -1)])
+              for (const sd of [-1, 1]) {
+                const pts = P0.map((p, i) => {
+                  const nx = P0[Math.min(P0.length - 1, i + 1)], pv = P0[Math.max(0, i - 1)];
+                  const ta = nx.a - pv.a, tb = nx.b - pv.b, tl = Math.hypot(ta, tb) || 1;
+                  const w = c.at(p.a + (-tb / tl) * sd * T.rails.gauge, p.b + (ta / tl) * sd * T.rails.gauge);
+                  // on the main road the rails lie on it; off it, on the cross street
+                  const m = T.locate(w.x, w.z);
+                  const onMain = m && Math.abs(m.d) < main.w[Math.min(main.n - 1, Math.round(m.s / Town.STEP))] / 2 + 0.6;
+                  return [w.x, onMain ? T.pointAt(m.s).h : crossY(c, w.x, w.z), w.z];
+                });
+                railBar(pts);
+              }
+        }
       }
-      // the yard's cobbles and the ring's loose snow
-      if (T.shortcuts?.yard) ribbon(patchB, T.shortcuts.yard, 0, T.shortcuts.yard.len, (i) => -T.shortcuts.yard.w[i] / 2, (i) => T.shortcuts.yard.w[i] / 2, 0.015, C.cobbles, 4);
       // the banks: where nothing drivable is behind them (a gateway or a join stays open)
       for (const Cr of T.corridors) {
         for (const side of [-1, 1]) {
@@ -1135,7 +1376,7 @@
         }
       }
       const roadMat = W.lambert({ map: pics.road });
-      const patchMat = W.lambert({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      const patchMat = W.lambert();
       const bankMat = W.lambert();
       for (const [b, m] of [[roadB, roadMat], [patchB, patchMat], [bankB, bankMat]]) {
         const g = b.geometry();
@@ -1156,20 +1397,30 @@
         }
         const pad = 400, cell = 10;
         const x0 = minX - pad, z0 = minZ - pad, nx = Math.ceil((maxX - minX + 2 * pad) / cell), nz = Math.ceil((maxZ - minZ + 2 * pad) / cell);
-        const B = builder();
+        const B = builder('ground');
         const hAt = new Float32Array((nx + 1) * (nz + 1));
         for (let a = 0; a <= nx; a++) {
           for (let b = 0; b <= nz; b++) {
             const x = x0 + a * cell, z = z0 + b * cell;
-            let best = 1e18, h = main.h[0];
-            for (let i = 0; i < main.n; i += 4) {
-              const d2 = (x - main.x[i]) ** 2 + (z - main.z[i]) ** 2;
-              if (d2 < best) {
-                best = d2;
-                h = main.h[i];
+            // a smooth mean of the streets' heights round it (no steps where the nearest street changes), and never
+            // above a street within a cell and a half: the grid's flat triangles stay under every road
+            let best = 1e18, sw = 0, sh = 0, low = 1e9;
+            for (const c of T.crossings) {
+              const f = c.frame(x, z);
+              if (Math.abs(f.a) < c.reach + 25 && Math.abs(f.b) < c.back + 25 && c.o.h < low) low = c.o.h;
+            }
+            for (const Cr of T.corridors) {
+              for (let i = 0; i < Cr.n; i += 2) {
+                const d2 = (x - Cr.x[i]) ** 2 + (z - Cr.z[i]) ** 2;
+                if (d2 < best) best = d2;
+                const wgt = 1 / (d2 + 400) ** 2;
+                sw += wgt;
+                sh += wgt * Cr.h[i];
+                if (d2 < 15 * 15 && Cr.h[i] < low) low = Cr.h[i];
               }
             }
-            hAt[a * (nz + 1) + b] = h - 0.12 - Math.min(2, Math.sqrt(best) / 300);
+            const h = sh / sw;
+            hAt[a * (nz + 1) + b] = Math.min(h, low) - 0.15 - Math.min(2, Math.sqrt(best) / 300);
           }
         }
         for (let a = 0; a < nx; a++) {
@@ -1207,16 +1458,52 @@
             ch.models.part(kit('garland'), x, y + g.at[1], z, phi - (g.turn || 0) * RAD);
           }
       }
-      /** a modelled front at s on `side`: returns the length used */
-      function modelFront(s, side, sec, set, room = 1e9) {
-        const fit = FRONTS.filter((n) => KT.fronts[n].width + 0.2 <= room);
-        if (!fit.length) return room;
-        const name = fit[Math.floor(r() * fit.length)];
-        const F = KT.fronts[name];
-        const len = F.width;
-        const q = T.pointAt(s + len / 2);
+      // the feet of the buildings placed (four corners each): no house stands in another
+      const halls = [];
+      const overlaps = (A, B) => {
+        for (const Pq of [A, B])
+          for (let i = 0; i < Pq.length; i++) {
+            const [x0, z0] = Pq[i], [x1, z1] = Pq[(i + 1) % Pq.length];
+            const nx = z1 - z0, nz = x0 - x1;
+            let amin = 1e18, amax = -1e18, bmin = 1e18, bmax = -1e18;
+            for (const [x, z] of A) {
+              const v = x * nx + z * nz;
+              amin = Math.min(amin, v);
+              amax = Math.max(amax, v);
+            }
+            for (const [x, z] of B) {
+              const v = x * nx + z * nz;
+              bmin = Math.min(bmin, v);
+              bmax = Math.max(bmax, v);
+            }
+            if (amax <= bmin || bmax <= amin) return false;
+          }
+        return true;
+      };
+      const inHalls = (x, z) =>
+        halls.some((H) => {
+          let c = false;
+          for (let i = 0, j = H.length - 1; i < H.length; j = i++) {
+            const [xi, zi] = H[i], [xj, zj] = H[j];
+            if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+          }
+          return c;
+        });
+      const quadOf = (fw, a0, a1, b0, b1) => [fw(a0, b0), fw(a1, b0), fw(a1, b1), fw(a0, b1)];
+      const hallFree = (Q) => !halls.some((H) => overlaps(Q, H));
+      /** the modelled front `name` on `side` over the route from s to s + sLen (its face's length along a bend):
+       * false where it would stand in a street or a landmark */
+      function modelFront(s, side, sec, set, name, sLen) {
+        const q = T.pointAt(s + sLen / 2);
         const cx = q.x - Math.sin(q.psi) * side * set, cz = q.z + Math.cos(q.psi) * side * set;
         const phi = q.psi - side * (Math.PI / 2); // its +z to the street
+        return standFront(name, cx, cz, q.h, phi, sec, s);
+      }
+      /** the modelled front `name` with the middle of its foot at (cx, cz), its street (+z) along phi: false where it
+       * would stand in a street or a landmark */
+      function standFront(name, cx, cz, h, phi, sec, s, back = false) {
+        const F = KT.fronts[name];
+        const len = F.width;
         const fw = (lx, lz) => [cx + lx * Math.sin(phi) + lz * Math.cos(phi), cz - lx * Math.cos(phi) + lz * Math.sin(phi)];
         const pts = [];
         for (const a of [-len / 2, -len / 4, 0, len / 4, len / 2]) for (const b of [1.4, -5, -11]) pts.push([a, b]);
@@ -1224,9 +1511,14 @@
           const [x, z] = fw(a, b);
           return !insideAny(x, z, 1.5) && !blocked(x, z, 1);
         });
-        if (ok) {
+        // (on the inside of a bend the backs of two houses may meet: what must be clear is the front half)
+        if (!ok || !hallFree(quadOf(fw, -len / 2 + 0.4, len / 2 - 0.4, -5, -0.4))) return false;
+        halls.push(quadOf(fw, -len / 2, len / 2, -11, 0));
+        // for check.mjs: its foot, and its two side walls (from the street's line to the back)
+        plan.halls.push({ q: halls[halls.length - 1], ends: [[fw(-len / 2, 0), fw(-len / 2, -11)], [fw(len / 2, 0), fw(len / 2, -11)]], s, back, name, y: h - 0.3, top: F.cornice || 16 });
+        {
           const ch = chunkOf(s);
-          const y = q.h - 0.3;
+          const y = h - 0.3;
           ch.models.part(kit(name), cx, y, cz, phi, pick(KT.tints?.fronts), pick(KT.tints?.blinds));
           // shops on the ground floors of the busy streets
           if (SHOPS[sec])
@@ -1250,11 +1542,11 @@
             const cand = [-len / 2 + 1.4, len / 2 - 1.4, 0].filter((x) => (F.shops || []).every((sp) => Math.abs(sp.at[0] - x) > half) && Math.abs((F.door ?? 99) - x) > 1.4 && !(F.gate && x > F.gate.from - 0.6 && x < F.gate.to + 0.6));
             if (cand.length) {
               const [x, z] = fw(cand[Math.floor(r() * cand.length)], 0.07);
-              ch.models.part(kit('postBox'), x, q.h + (KT.postBox?.hang || 1.35), z, phi);
+              ch.models.part(kit('postBox'), x, h + (KT.postBox?.hang || 1.35), z, phi);
             }
           }
         }
-        return len + 0.2;
+        return true;
       }
       /** a villa in its garden behind a picket fence on the pavement's back line: returns the length used */
       function modelVilla(s, side, set) {
@@ -1299,51 +1591,220 @@
       }
 
       // the corner blocks (frontCorner) at both sides of every mouth, where the L of their two fronts is clear of
-      // the streets; the fronts keep out of the mouths and the corners
+      // the streets; the fronts keep out of the mouths and the corners. A row of fronts that ends without a street
+      // corner, a landmark or another row ends in one too: no house shows a blank side
       const reserved = { '-1': [], 1: [] };
+      const corners = { '-1': [], 1: [] }; // where corner blocks stand: [s0, s1]
+      const CF = KT.fronts?.frontCorner;
+      const WING = (CF?.corner?.wing || 16) - 0.5;
+      /** a corner block at sc on `side`, its street wing running from sc along dir (±1): the s it ends at, or null */
+      function cornerAt(sc, side, dir, fr = null) {
+        if (!kit('frontCorner') || !CF) return null;
+        const q = T.pointAt(sc);
+        // fr: a cross street's own frame (its corner foot o, u along the route, v away from it)
+        const o = fr ? fr.o : P(sc, side * (q.w / 2 + 4.5));
+        // its wing along the route runs on the chord of the fronts' line, so that its end meets the row's next house
+        // on a bend too; the other wing square to it, away from the route
+        let se = sc + dir * (WING + 0.5);
+        let e = P(se, side * (T.pointAt(se).w / 2 + 4.5));
+        for (let it = 0; it < 4; it++) {
+          const L = Math.hypot(e.x - o.x, e.z - o.z) || 1;
+          se = sc + ((se - sc) * (WING + 0.5)) / L;
+          e = P(se, side * (T.pointAt(se).w / 2 + 4.5));
+        }
+        const eL = Math.hypot(e.x - o.x, e.z - o.z) || 1;
+        const u = [(e.x - o.x) / eL, (e.z - o.z) / eL]; // along the route, into the row
+        const out = [-Math.sin(q.psi) * side, Math.cos(q.psi) * side];
+        const v = -u[1] * out[0] + u[0] * out[1] >= 0 ? [-u[1], u[0]] : [u[1], -u[0]]; // away from the route
+        // its +x and +z are the two fronts' runs; +z is +x turned a quarter to the right (x, z) -> (−z, x)
+        const [X, Z] = -u[1] * v[0] + u[0] * v[1] > 0 ? [u, v] : [v, u];
+        const phi = Math.atan2(Z[1], Z[0]);
+        const fw = (a, b) => [o.x + a * X[0] + b * Z[0], o.z + a * X[1] + b * Z[1]];
+        const ok = [[1.5, 1], [8, 1], [WING, 1], [WING, 10.5], [8, 10.5], [1, 8], [1, WING], [10.5, WING], [10.5, 8], [10.5, 10.5]].every(([a, b]) => {
+          const [x, z] = fw(a, b);
+          return !insideAny(x, z, 0.8) && !blocked(x, z, 1);
+        });
+        const wings = [quadOf(fw, 0, WING + 0.5, 0, 11), quadOf(fw, 0, 11, 0, WING + 0.5)];
+        if (!ok || !hallFree(quadOf(fw, 0.4, WING, 0.4, 10.6)) || !hallFree(quadOf(fw, 0.4, 10.6, 0.4, WING))) {
+          const why = [[1.5, 1], [8, 1], [WING, 1], [WING, 10.5], [8, 10.5], [1, 8], [1, WING], [10.5, WING], [10.5, 8], [10.5, 10.5]].filter(([a, b]) => {
+            const [x, z] = fw(a, b);
+            return insideAny(x, z, 0.8) || blocked(x, z, 1);
+          }).map(([a, b]) => `${X === u ? 'along' : 'away'}:${a},${b}`);
+          (plan.cornerFails || (plan.cornerFails = [])).push({ s: Math.round(sc), side, dir, why: why.join(' ') || 'hall' });
+          return null;
+        }
+        halls.push(...wings);
+        // the wing along the route must close against its row; the one away from it ends at the yards, seen from behind
+        const alongX = X === u;
+        // (far: the end of the wing away from the route, seen down the side street: dressed, not checked)
+        const ex = [[fw(WING + 0.5, 0), fw(WING + 0.5, 11)]], ez = [[fw(0, WING + 0.5), fw(11, WING + 0.5)]];
+        const cy = o.h - 0.3, ct = CF.cornice || 17;
+        plan.halls.push({ q: wings[0], ends: alongX ? ex : [], far: alongX ? [] : ex, s: sc, name: 'frontCorner', y: cy, top: ct }, { q: wings[1], ends: alongX ? [] : ez, far: alongX ? ez : [], s: sc, name: 'frontCorner', y: cy, top: ct });
+        const ch = chunkOf(sc);
+        const y = o.h - 0.3;
+        ch.models.part(kit('frontCorner'), o.x, y, o.z, phi, pick(KT.tints?.fronts), pick(KT.tints?.blinds));
+        dress(CF, fw, y, phi, sectionAt(sc), ch);
+        // where its wing along the route ends, at the line of the fronts
+        const we = T.locate(o.x + u[0] * (WING + 0.5), o.z + u[1] * (WING + 0.5));
+        const a1 = we ? we.s : sc + dir * (WING + 0.5);
+        const rg = [Math.min(sc, a1), Math.max(sc, a1)];
+        reserved[side].push(rg);
+        corners[side].push(rg);
+        return a1;
+      }
       for (const m of MOUTHS) {
         for (const side of m.sides) {
           reserved[side].push([m.s - m.half - 4.5, m.s + m.half + 4.5]);
-          const CF = KT.fronts?.frontCorner;
-          if (!kit('frontCorner') || !CF || m.corners === false) continue; // the Palace's porch: no town at the Palace
+          if (m.corners === false) continue; // the Palace's porch: no town at the Palace
+          const c = T.crossings.find((x) => Math.abs(x.s - m.s) < 0.5);
           for (const dir of [-1, 1]) {
-            const sc = m.s + dir * (m.half + 4.5);
-            const q = T.pointAt(sc);
-            const o = P(sc, side * (q.w / 2 + 4.5));
-            const u = [Math.cos(q.psi) * dir, Math.sin(q.psi) * dir]; // along the route, away from the mouth
-            const v = [-Math.sin(q.psi) * side, Math.cos(q.psi) * side]; // along the cross street, away from the route
-            // its +x and +z are the two fronts' runs; +z is +x turned a quarter to the right (x, z) -> (−z, x)
-            const [X, Z] = -u[1] * v[0] + u[0] * v[1] > 0 ? [u, v] : [v, u];
-            const phi = Math.atan2(Z[1], Z[0]);
-            const fw = (a, b) => [o.x + a * X[0] + b * Z[0], o.z + a * X[1] + b * Z[1]];
-            const wing = (CF.corner?.wing || 16) - 0.5;
-            const ok = [[1.5, 1], [8, 1], [wing, 1], [wing, 10.5], [8, 10.5], [1, 8], [1, wing], [10.5, wing], [10.5, 8], [10.5, 10.5]].every(([a, b]) => {
-              const [x, z] = fw(a, b);
-              return !insideAny(x, z, 0.8) && !blocked(x, z, 1);
-            });
-            if (!ok) continue;
-            const ch = chunkOf(sc);
-            const y = o.h - 0.3;
-            ch.models.part(kit('frontCorner'), o.x, y, o.z, phi, pick(KT.tints?.fronts), pick(KT.tints?.blinds));
-            dress(CF, fw, y, phi, sectionAt(sc), ch);
-            const a0 = sc, a1 = sc + dir * (wing + 0.8);
-            reserved[side].push([Math.min(a0, a1), Math.max(a0, a1)]);
+            // at a crossing: square to the cross street
+            const fr = c && {
+              o: Object.assign(c.at(dir * (c.half + c.walk), side * (c.o.w / 2 + 4.5)), { h: c.o.h }),
+              u: [Math.cos(c.o.psi) * dir, Math.sin(c.o.psi) * dir],
+              v: [-Math.sin(c.o.psi) * side, Math.cos(c.o.psi) * side],
+            };
+            cornerAt(m.s + dir * (m.half + 4.5), side, dir, fr);
           }
         }
       }
-
       // what stands beside each section: 'fronts', 'park' (bare trees), 'villas', 'open'
       const SIDES = {
         1: ['park', 'park'],
         2: ['fronts', 'park'], // the University on the left, Studenterlunden on the right
         3: ['fronts', 'fronts'],
         4: ['fronts', 'fronts'],
-        5: ['fronts', 'wall'],
+        5: ['fronts', 'fronts'],
         6: ['fronts', 'fronts'],
         7: ['fronts', 'fronts'],
         8: ['villas', 'villas'],
-        9: ['fronts', 'wall'], // the brewery's long wall on the right
+        9: ['fronts', 'fronts'], // the brewery on the right, the fronts closing up to it
       };
+      // the rows of modelled fronts: where a front's whole depth is clear of the streets, the landmarks and the
+      // corners, from end to end. An open end gets a corner block; the row between is filled with fronts measured
+      // along their faces (wider apart on the outside of a bend, closer on the inside), and what is left over, less
+      // than a front, is a yard wall with a gateway between two of them
+      const yard = lin('#cdbfa6');
+      /** a yard wall on `side` along the face line from s0 to s1, 3.6 m high */
+      function yardWall(s0, s1, side) {
+        for (let s = s0; s < s1 - 0.05; s += 4) {
+          const e = Math.min(s1, s + 4);
+          const a = P(s, side * (T.pointAt(s).w / 2 + 4.5)), b = P(e, side * (T.pointAt(e).w / 2 + 4.5));
+          const L = Math.hypot(b.x - a.x, b.z - a.z);
+          const ps = Math.atan2(b.z - a.z, b.x - a.x);
+          const ch = chunkOf(s);
+          ch.fronts.box((a.x + b.x) / 2, Math.min(a.h, b.h) - 0.3, (a.z + b.z) / 2, ps, -L / 2 - 0.05, L / 2 + 0.05, -0.25, 0.25, 0, 3.9, yard, C.roof);
+          plan.items[plan.items.length - 1].name = 'yardWall';
+        }
+      }
+      const faceK = (s, side) => 1 - side * (T.pointAt(s).w / 2 + 4.5) * (main.k[Math.min(main.n - 1, Math.max(0, Math.round(s / Town.STEP)))] || 0);
+      /** the s at which a face of length L starting at s ends */
+      const faceEnd = (s, side, L) => {
+        let e = s, got = 0;
+        for (;;) {
+          const k = 0.25 * Math.max(0.3, faceK(e, side));
+          if (got + k >= L) return e + (0.25 * (L - got)) / k;
+          got += k;
+          e += 0.25;
+        }
+      };
+      const faceLen = (s0, s1, side) => {
+        let got = 0;
+        for (let s = s0; s < s1; s += 0.25) got += Math.min(0.25, s1 - s) * Math.max(0.3, faceK(s, side));
+        return got;
+      };
+      const kindAt = (s, side) => SIDES[sectionAt(s)][side < 0 ? 0 : 1];
+      const clearAt = (s, side) => {
+        const set = T.pointAt(s).w / 2 + 4.5;
+        return [1.4, -5, -11].every((b) => {
+          const q = P(s, side * (set - b));
+          return !insideAny(q.x, q.z, 1.5) && !blocked(q.x, q.z, 1);
+        });
+      };
+      const shut = (s, side) => corners[side].some(([a, b]) => s >= a - 1.5 && s <= b + 1.5) || [-1, -3, -5].some((b) => {
+        const q = P(s, side * (T.pointAt(s).w / 2 + 4.5 - b));
+        return blocked(q.x, q.z, 1.5);
+      });
+      if (FRONTS.length) {
+        const widths = FRONTS.map((n) => KT.fronts[n].width);
+        const minW = Math.min(...widths);
+        for (const side of [-1, 1]) {
+          // the runs of s where a front can stand
+          const runs = [];
+          let a = null;
+          for (let s = 2; s <= T.finish + 30; s += 1) {
+            const ok = kindAt(s, side) === 'fronts' && !reserved[side].some(([x, y]) => s >= x && s <= y) && clearAt(s, side);
+            if (ok && a === null) a = s;
+            if (!ok && a !== null) {
+              runs.push([a, s - 1]);
+              a = null;
+            }
+          }
+          if (a !== null) runs.push([a, T.finish + 30]);
+          for (let [a0, a1] of runs) {
+            // a run that begins or ends at a corner block begins or ends at its wing's very end: the two touch
+            for (const [x, y] of corners[side]) {
+              if (y <= a0 + 0.01 && a0 - y < 2.5) a0 = y + 0.05;
+              if (x >= a1 - 0.01 && x - a1 < 2.5) a1 = x - 0.05;
+            }
+            if (a1 - a0 < 4) continue;
+            const sec = sectionAt((a0 + a1) / 2);
+            // its ends: closed by a corner block or a landmark beside them, else a corner block of its own
+            if (!shut(a0 - 2, side) && a1 - a0 > WING + 2) {
+              const e = cornerAt(a0, side, 1);
+              if (e !== null) a0 = e + 0.05;
+            }
+            if (!shut(a1 + 2, side) && a1 - a0 > WING + 2) {
+              const e = cornerAt(a1, side, -1);
+              if (e !== null) a1 = e - 0.05;
+            }
+            // the fronts in between: each picked so that what then remains is nothing or room for another; where none
+            // stands (a street or a house in the way), a metre on, and a yard wall over what was passed
+            let s = a0, wallFrom = null;
+            while (s < a1 - 0.5) {
+              const left = faceLen(s, a1, side);
+              if (left < minW) break;
+              let fit = FRONTS.filter((n) => {
+                const rest = left - KT.fronts[n].width - 0.05;
+                return rest >= -0.1 && (rest < 1.8 || rest >= minW);
+              });
+              if (!fit.length) fit = FRONTS.filter((n) => KT.fronts[n].width <= left);
+              // on a bend a straight front stands out of the curved line of its row by L² / 8R at its ends: keep that
+              // under 0.6 m, or take the narrowest
+              {
+                const k = Math.abs(main.k[Math.min(main.n - 1, Math.round((s + 8) / Town.STEP))] || 0) / Math.max(0.3, faceK(s + 8, side));
+                const maxL = k > 1e-4 ? Math.sqrt((8 * 0.6) / k) : 99;
+                const flat = fit.filter((n) => KT.fronts[n].width <= maxL);
+                if (flat.length) fit = flat;
+                else if (fit.length) {
+                  const w = Math.min(...fit.map((n) => KT.fronts[n].width));
+                  fit = fit.filter((n) => KT.fronts[n].width === w);
+                }
+              }
+              for (let i = fit.length - 1; i > 0; i--) {
+                const j = Math.floor(r() * (i + 1));
+                [fit[i], fit[j]] = [fit[j], fit[i]];
+              }
+              let put = false;
+              for (const n of fit) {
+                const e = faceEnd(s, side, KT.fronts[n].width);
+                if (!modelFront(s, side, sectionAt(s), T.pointAt(s).w / 2 + 4.5, n, e - s)) continue;
+                if (wallFrom !== null) yardWall(wallFrom, s, side);
+                wallFrom = null;
+                s = faceEnd(e, side, 0.05);
+                put = true;
+                break;
+              }
+              if (!put) {
+                if (wallFrom === null) wallFrom = s;
+                s += 1;
+              }
+            }
+            if (wallFrom !== null) yardWall(wallFrom, s, side);
+            if (a1 - s > 0.6) yardWall(s, a1, side);
+          }
+        }
+      }
       // the fronts: blocks of houses along each side, each 14 to 22 m wide, set back past the pavement
       for (const side of [-1, 1]) {
         let s = 2;
@@ -1361,20 +1822,32 @@
           const set = p.w / 2 + 4.5;
           // the modelled fronts, villas and trees (10.2)
           if (kind === 'fronts' && FRONTS.length) {
-            s += modelFront(s, side, sec, set, room);
+            s += 1; // the rows above
             continue;
           }
           if (kind === 'villas' && kit('villa') && KT.villas) {
-            s += modelVilla(s, side, set);
+            const used = modelVilla(s, side, set);
+            // the gardens' trees behind the villas, three deep: what the views between the villas end in
+            if (kit('treePark'))
+              for (let a = 0; a < used; a += 9)
+                for (const extra of [30, 42, 56]) {
+                  const q = T.pointAt(s + a + r() * 4);
+                  const d = set + extra + (r() - 0.5) * 5;
+                  const x = q.x - Math.sin(q.psi) * side * d, z = q.z + Math.cos(q.psi) * side * d;
+                  if (insideAny(x, z, 3) || blocked(x, z, 3) || inHalls(x, z)) continue;
+                  chunkOf(s).models2.part(kit('treePark'), x, q.h - 0.15, z, r() * Math.PI * 2);
+                }
+            s += used;
             continue;
           }
           if (kind === 'park' && kit('treeLinden')) {
             const ch = chunkOf(s);
-            for (const extra of [0, 7]) {
-              const q = T.pointAt(s + extra * 0.4);
-              const d = set + extra;
+            // the avenue's two rows at the street, and the park behind them, deep enough to close its views
+            for (const extra of [0, 7, 16, 26, 37, 49, 62, 76]) {
+              const q = T.pointAt(s + extra * 0.4 + (extra > 7 ? (r() - 0.5) * 6 : 0));
+              const d = set + extra + (extra > 7 ? (r() - 0.5) * 4 : 0);
               const x = q.x - Math.sin(q.psi) * side * d, z = q.z + Math.cos(q.psi) * side * d;
-              if (insideAny(x, z, 2) || blocked(x, z, 3)) continue;
+              if (insideAny(x, z, 2) || blocked(x, z, 3) || inHalls(x, z)) continue;
               const name = extra && sec !== 1 && kit('treePark') ? 'treePark' : 'treeLinden';
               ch.models2.part(kit(name), x, q.h - 0.15, z, r() * Math.PI * 2); // each turned its own way
             }
@@ -1427,6 +1900,126 @@
           } else s += 10;
         }
       }
+      // the back streets behind the crossings: a row of fronts on their far sides, looking back at the route; what the
+      // cross street's view ends in
+      for (const c of T.crossings) {
+        for (const side of [-1, 1]) {
+          const bf = side * (c.back + c.backHalf + 2.5); // the fronts' feet
+          const phi = c.o.psi - side * (Math.PI / 2); // their +z towards the route
+          // on past the back street's ends, so that the views along the route's side streets end in them too; where a
+          // front cannot stand (a street, a landmark, a house), the next a metre on
+          let a = -c.reach - 26;
+          while (a < c.reach + 26) {
+            const fit = FRONTS.filter((n) => a + KT.fronts[n].width <= c.reach + 28);
+            if (!fit.length) break;
+            const n = fit[Math.floor(r() * fit.length)];
+            const L = KT.fronts[n].width;
+            const m = c.at(a + L / 2, bf);
+            if (standFront(n, m.x, m.z, c.o.h, phi, sectionAt(c.s), c.s, true)) a += L + 0.2;
+            else a += 1;
+          }
+        }
+      }
+
+      // the shut side streets end, past their corner blocks, in a house across them, looking back at the route
+      for (const m of MOUTHS) {
+        if (m.open) continue;
+        for (const side of m.sides) {
+          const q = T.pointAt(m.s);
+          const set = q.w / 2 + 4.5 + WING + 1.5; // the fronts' line, beyond the corners' wings
+          const phi = q.psi - side * (Math.PI / 2);
+          for (const n of ['frontB', 'frontD', 'frontA'].filter((n) => KT.fronts?.[n] && kit(n))) {
+            const f = T.pointAt(m.s, side * set);
+            if (standFront(n, f.x, f.z, q.h, phi, sectionAt(m.s), m.s, true)) break;
+          }
+        }
+      }
+
+      // the fire walls: where a house's side wall has no neighbour against it (the end of a row, a gap of a yard, the
+      // far end of a corner block down its side street), the side wall is a plastered fire wall, weathered, and on
+      // some of them an advertisement painted on the plaster, as on the gables of Oslo
+      {
+        const all = plan.halls.map((h) => h.q);
+        const inQ = (x, z, P) => {
+          let c = false;
+          for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+            const [xi, zi] = P[i], [xj, zj] = P[j];
+            if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+          }
+          return c;
+        };
+        const LMP = (LM?.list || []).filter((p) => p.poly).map((p) => p.poly);
+        const plaster = ['#b9a98d', '#aa9c86', '#c1b192', '#a29482', '#b5a184'].map((c) => lin(c));
+        const fire = builder('gable');
+        const ads = builder('gable');
+        let nAds = 0;
+        for (const H of plan.halls) {
+          if (H.y == null) continue;
+          const [hx, hz] = [H.q.reduce((s, p) => s + p[0], 0) / 4, H.q.reduce((s, p) => s + p[1], 0) / 4];
+          for (const [ei, [a, b]] of [...H.ends, ...(H.far || [])].entries()) {
+            const ex = b[0] - a[0], ez = b[1] - a[1], el = Math.hypot(ex, ez);
+            let nx = -ez / el, nz = ex / el;
+            if (((a[0] + b[0]) / 2 - hx) * nx + ((a[1] + b[1]) / 2 - hz) * nz < 0) [nx, nz] = [-nx, -nz];
+            // how far from the street end is it bare (0.6 m out)?
+            let bare = 0;
+            for (let dd = 0.3; dd <= el; dd += 0.5) {
+              const x = a[0] + (ex / el) * dd + nx * 0.6, z = a[1] + (ez / el) * dd + nz * 0.6;
+              if (all.some((P) => P !== H.q && inQ(x, z, P)) || LMP.some((P) => inQ(x, z, P))) break;
+              bare = dd;
+            }
+            if (bare < 1.5) continue;
+            if (ei < H.ends.length) (H.dressed || (H.dressed = [])).push(ei);
+            const y0 = H.y - 0.4, y1 = H.y + H.top + 0.1, o = 0.05;
+            const A = [a[0] + nx * o, a[1] + nz * o], B = [b[0] + nx * o, b[1] + nz * o];
+            // facing out (nx, nz): its corners counter-clockwise seen from outside
+            const [P0, P1] = (B[0] - A[0]) * nz - (B[1] - A[1]) * nx > 0 ? [A, B] : [B, A];
+            const col = plaster[Math.floor(r() * plaster.length)];
+            const dark = col.map((v) => v * 0.78);
+            fire.quad([P0[0], y0, P0[1]], [P1[0], y0, P1[1]], [P1[0], y1, P1[1]], [P0[0], y1, P0[1]], [dark, dark, col, col]);
+            // the coping along its top, a little proud and darker
+            const cp = col.map((v) => v * 0.62);
+            const Q0 = [P0[0] + nx * 0.12, P0[1] + nz * 0.12], Q1 = [P1[0] + nx * 0.12, P1[1] + nz * 0.12];
+            fire.quad([Q0[0], y1 - 0.5, Q0[1]], [Q1[0], y1 - 0.5, Q1[1]], [Q1[0], y1, Q1[1]], [Q0[0], y1, Q0[1]], cp);
+            // an advertisement on each one that is bare enough to carry it, between the second and fourth floors
+            if (el > 7 && bare > 6) {
+              const k = nAds++ % 4;
+              const u0 = (k % 2) * 0.5, v0 = k < 2 ? 0.5 : 0;
+              const m0 = 1.2, m1 = el - 1.2, ya = H.y + 5.2, yb = H.y + Math.min(H.top - 2, 11.5);
+              const at = (d) => [P0[0] + ((P1[0] - P0[0]) / el) * d + nx * 0.03, P0[1] + ((P1[1] - P0[1]) / el) * d + nz * 0.03];
+              const L0 = at(m0), L1 = at(m1);
+              ads.quad([L0[0], ya, L0[1]], [L1[0], ya, L1[1]], [L1[0], yb, L1[1]], [L0[0], yb, L0[1]], [1, 1, 1], [[u0, v0], [u0 + 0.5, v0], [u0 + 0.5, v0 + 0.5], [u0, v0 + 0.5]]);
+            }
+          }
+        }
+        const fg = fire.geometry();
+        const fm = W.lambert();
+        group.add(new Mesh(fg, fm));
+        owned.push(fg, fm);
+        if (nAds) {
+          const ag = ads.geometry();
+          const am = W.lambert({ map: W.texture(pictures().gableAds) });
+          group.add(new Mesh(ag, am));
+          owned.push(ag, am);
+        }
+      }
+
+      // the gardens of the villas' quarter run on into a wood of bare trees behind them, out to where the haze takes
+      // them: what the views between the villas and over the hairpin's outside end in
+      // (its own numbers: the wood stays the same whatever is drawn before it)
+      if (kit('treePark')) {
+        const rw = rng(4471);
+        for (let s = T.secStart[7] - 10; s < T.secStart[8] + 10; s += 4)
+          for (const side of [-1, 1])
+            for (const extra of [24, 32, 40, 49, 58, 68, 79, 91, 104, 118, 133]) {
+              const q = T.pointAt(s + (rw() - 0.5) * 4);
+              const d = side * (q.w / 2 + 4.5 + extra + (rw() - 0.5) * 4);
+              const x = q.x - Math.sin(q.psi) * d, z = q.z + Math.cos(q.psi) * d;
+              if (insideAny(x, z, 3) || blocked(x, z, 2.5) || inHalls(x, z) || !free(x, z, 2.5)) continue;
+              take(x, z, 2.5);
+              chunkOf(s).models2.part(kit('treePark'), x, q.h - 0.15 - Math.min(1.5, extra / 60), z, rw() * Math.PI * 2);
+            }
+      }
+
       // lamp posts on both pavements, staggered, every 32 m
       for (let s = PORCH + 10, k = 0; s < T.finish; s += 16, k++) {
         const side = k % 2 ? 1 : -1;
@@ -1465,6 +2058,8 @@
       try {
         const tr0 = globalThis.DriveTraffic?.create(T, { seed: 1, difficulty: 'hard' });
         crossS = (tr0?.items || []).filter((it) => it.person && it.mode === 'across').map((it) => it.s);
+        // the parked and standing cars keep their places at the kerb: no pole or box in them
+        for (const it of tr0?.items || []) if (it.mode === 'still' && !it.person && it.x != null) take(it.x, it.z, (it.len || 4.4) / 2 + 0.3);
       } catch (e) {
         crossS = [];
       }
@@ -1591,7 +2186,7 @@
         }
 
       // ---------- the landmarks: stand-ins of the right size in the right place (7.3) ----------
-      const lm = builder(), lmRoof = builder();
+      const lm = builder('landmark'), lmRoof = builder();
       const mark = (s, d, len, depth, h, colr, roofColr = C.roof, along = 0) => {
         const p = T.pointAt(s + along);
         const x = p.x - Math.sin(p.psi) * d, z = p.z + Math.cos(p.psi) * d;
@@ -1622,7 +2217,7 @@
       };
       // the modelled landmarks (drive-landmarks.vgm), placed by drive-town.js's landmarks(): one mesh
       if (LM) {
-        const lmB = builder();
+        const lmB = builder('landmark');
         const tintsL = D.meta.driveLandmarks.tints || {};
         for (const pl of LM.list) {
           const pt = pl.part === 'lmPalace' && D.part('lmPalace') ? palaceMoved(D.part('lmPalace')) : D.part(pl.part);
@@ -1787,7 +2382,7 @@
         // flags, the people and the heaps before it, the outer wall, the roofs, the masts and lamps over them; the
         // crowd's sheets (they want the skating's picture), the pavilion and the town round it (skate-city.vgm: it
         // would stand on the drive's own streets) are left out
-        const sb = builder();
+        const sb = builder('stadium');
         const phiS = Math.PI / 2 - St.rotY; // the stadium's +x is the route's last heading turned about
         for (const n of STADIUM) if (D.part(n)) sb.part(D.part(n), St.x, St.y - 0.02, St.z, phiS);
         const g = sb.geometry();
@@ -1957,19 +2552,35 @@
         };
         return { g, right, left, salute, sign };
       }
+      /** within `pad` of a snow bank (his stand is not set in one) */
+      const banks = plan.items.filter((it) => /^snowBank/.test(it.name) && it.poly);
+      const nearBank = (x, z, pad) =>
+        banks.some(({ poly: P }) => {
+          let inside = false, dmin = Infinity;
+          for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+            const [xi, zi] = P[i], [xj, zj] = P[j];
+            if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+            const ex = xj - xi, ez = zj - zi, L2 = ex * ex + ez * ez || 1;
+            const u = Math.max(0, Math.min(1, ((x - xi) * ex + (z - zi) * ez) / L2));
+            dmin = Math.min(dmin, Math.hypot(xi + ex * u - x, zi + ez * u - z));
+          }
+          return inside || dmin < pad;
+        });
       // Holbergs plass (6.1): on his stand at the corner, facing the car as it comes
       const X2 = T.crossings[1]?.s;
       let copX = null;
       if (X2 != null) {
         // the corner pavement nearest the crossing that is clear of every street (the square's paving reaches wide)
-        search: for (const back of [16, 20, 12, 25, 30])
+        // (first the corner at the cross street's mouth, where the snow banks stop; then further back, clear of them)
+        search: for (const back of [6.5, 7.5, 8.5, 16, 20, 12, 25, 30])
           for (const side of [1, -1])
-            for (const out of [1.6, 2.4, 3.2, 4]) {
+            for (const out of [1.4, 1.9, 2.4, 3]) {
               const q = T.pointAt(X2 - back);
               const d = side * (q.w / 2 + out);
               const x = q.x - Math.sin(q.psi) * d, z = q.z + Math.cos(q.psi) * d;
-              if (insideAny(x, z, 0.8) || LM?.inside(x, z, 0.8)) continue;
+              if (insideAny(x, z, 0.8) || LM?.inside(x, z, 0.8) || nearBank(x, z, 1.1)) continue;
               copX = constable(x, q.h, z, q.psi + Math.PI, true);
+              plan.constable = { x, z, back, side, out };
               break search;
             }
       }
@@ -2121,6 +2732,7 @@
         arrive,
         intro,
         palaceAt,
+        plan,
         stadium: St,
         hasPrincess: !!princess,
         /** where the Princess is in the world while she walks, or null */
@@ -2130,9 +2742,10 @@
           princess.getWorldPosition(v);
           return v;
         },
-        // February midday at 60° north: the sun 15° up in the south, thin cloud, haze closing the views at 400 m
-        fog: 0.0042,
-        light: { dir: [0.18, 0.27, 0.95], sunColor: '#ffe6c4', sunInt: 4.6, hemiSky: '#b4c4dc', hemiGround: '#e2dccf', hemiInt: 1.45, top: '#8ea8c8', mid: '#c3cfdc', horizon: '#e9e4da', fog: '#dcdfe2', bg: '#dcdfe2' },
+        // February midday at 60° north: the sun 15° up in the south, thin cloud, haze closing the views by 300 m (half
+        // gone at 130 m): the ground's edge, 400 m out, is never seen; the sky meets the haze at the horizon
+        fog: 0.0064,
+        light: { dir: [0.18, 0.27, 0.95], sunColor: '#ffe6c4', sunInt: 4.6, hemiSky: '#b4c4dc', hemiGround: '#e2dccf', hemiInt: 1.45, top: '#8ea8c8', mid: '#c3cfdc', horizon: '#dcdfe2', fog: '#dcdfe2', bg: '#dcdfe2' },
         /** every frame: the car, which blocks are near, the town's clocks */
         update(dt, run) {
           const s = run.best;

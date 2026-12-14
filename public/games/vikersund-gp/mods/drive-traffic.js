@@ -74,13 +74,24 @@
       const K = KINDS[kind];
       const w = wAt(s0);
       const d = typeof lane === 'number' ? lane : lane === 'left' ? -w / 4 : w / 4;
-      items.push(Object.assign({ id: id++, kind, mode: 'along', s: s0, end: s0 + Math.sign(v || 1) * 280, d: extra.from != null ? extra.from : d, lane: d, v0: v * KMH * PACE, v: 0, vd: 0, len: K.len, wid: K.wid, m: K.m, person: !!K.person, trig, delay: jitter(), state: 'wait', paint: PAINTS[Math.floor(r() * PAINTS.length)] }, extra));
+      items.push(Object.assign({ id: id++, kind, mode: 'along', s: s0, end: s0 + Math.sign(v || 1) * 280, d: extra.from != null ? extra.from : d, lane: d, laneF: typeof lane === 'number' ? null : d / w, v0: v * KMH * PACE, v: 0, vd: 0, len: K.len, wid: K.wid, m: K.m, person: !!K.person, trig, delay: jitter(), state: 'wait', paint: PAINTS[Math.floor(r() * PAINTS.length)] }, extra));
     }
     /** across: something crossing the route at s, from d0 to d1 at v km/h */
     function across(kind, s, d0, d1, trig, v, extra = {}) {
       const K = KINDS[kind];
-      items.push(Object.assign({ id: id++, kind, mode: 'across', s, d: d0, d0, d1, v0: v * KMH * PACE, v: 0, vd: 0, len: K.len, wid: K.wid, m: K.m, person: !!K.person, trig, delay: jitter(), state: 'wait', paint: (K.person ? COATS : PAINTS)[Math.floor(r() * 8)] }, extra));
+      const it = Object.assign({ id: id++, kind, mode: 'across', s, d: d0, d0, d1, v0: v * KMH * PACE, v: 0, vd: 0, len: K.len, wid: K.wid, m: K.m, person: !!K.person, trig, delay: jitter(), state: 'wait', paint: (K.person ? COATS : PAINTS)[Math.floor(r() * 8)] }, extra);
+      if (it.path) {
+        // on a cross street's way (drive-town.js crossPath): it sets off as far from the road's edge as it did from d0
+        const w = wAt(s);
+        let uRoad = 0;
+        while (uRoad < it.path.len && Math.abs(T.pathAt(it.path, uRoad).b) > w / 2) uRoad += 0.25;
+        it.u = Math.max(0, uRoad - (Math.abs(d0) - w / 2));
+        it.d = T.pathAt(it.path, it.u).b;
+      }
+      items.push(it);
     }
+    /** the way through crossing n (1 or 2) from side `from`, in from the back street's end endIn, out to endOut */
+    const crossWay = (n, from, endIn, endOut) => T.crossPath(T.crossings[n - 1], from, endIn, endOut);
     /** a person crossing the street at s, setting off when the car is `ahead` metres away */
     function walker(s, ahead = 62, extra = {}) {
       const w = wAt(s);
@@ -101,12 +112,12 @@
     along('lorry', S(2) + 220, S(2) + 95, -26, 'left'); // crates on the back
     items.push({ id: id++, kind: 'van', mode: 'still', s: S(3) + 95, d: wAt(S(3) + 95) / 2 - 1.0, len: 4.6, wid: 1.85, m: 2200, trig: -1e9, delay: 0, state: 'go', v: 0, vd: 0, doors: true, paint: '#4a3a2a' }); // double-parked
     along('saloon', S(3) + 260, S(3) + 70, -30, 'left');
-    across('tram', X1, 45, -45, X1 - 165, 25, { tramDir: -1, model: 'new', len: 15.4 }); // crossing 1: a tram is due (the new kind)
+    across('tram', X1, 45, -45, X1 - 165, 25, { tramDir: -1, model: 'new', len: 15.4, path: crossWay(1, 1, -1, 1) }); // crossing 1: a tram is due (the new kind)
     along('small', S(4) + 20, S(4) - 90, 20, 2.2, { end: S(4) + 11 + 50 }); // round the ring ahead, slowly, and off by another street
     along('tram', S(6) - 6, S(5) - 25, -25, -1.6, { rails: true, end: S(5) + 8, trailer: true, len: 19.2 }); // the lower Pilestredet, coming, with its trailer
     // crossing 2, Holbergs plass: the constable stops these if the horn sounds 60 to 25 m before
-    across('van', X2, -32, 32, X2 - 80, 25, { constable: true });
-    across('tram', X2, 46, -46, X2 - 74, 24, { constable: true, tramDir: -1 });
+    across('van', X2, -32, 32, X2 - 80, 25, { constable: true, path: crossWay(2, -1, 1, -1) });
+    across('tram', X2, 46, -46, X2 - 74, 24, { constable: true, tramDir: -1, path: crossWay(2, 1, -1, 1) });
     along('tram', S(7) + 55, S(7) - 60, 25, 1.6, { rails: true, end: S(8) - 4, model: 'new', len: 15.4 }); // Welhavens gate: one to pass
     along('tram', S(8) - 4, S(6) - 90, -25, -1.6, { rails: true, end: S(7) + 8, trailer: true, len: 19.2 }); // and one coming, with its trailer
     along('sledge', S(7) + 150, S(7) + 35, 8, 'right');
@@ -122,7 +133,7 @@
       along('saloon', S(8) + 105, S(8) - 15, -32, 'left'); // Parkveien
     }
     // parked under snow at the kerbs: scenery that is hard if the car goes into the bank
-    for (const [s, side] of [[S(3) + 140, -1], [S(3) + 150, -1], [S(3) + 160, -1], [S(5) + 40, -1], [S(7) + 30, -1], [S(7) + 100, 1], [S(8) + 30, 1], [S(8) + 48, -1], [S(8) + 85, 1], [S(9) + 70, -1], [S(9) + 190, -1]]) parked(s, side);
+    for (const [s, side] of [[S(3) + 178, -1], [S(3) + 186, -1], [S(3) + 196, -1], [S(5) + 40, -1], [S(7) + 30, -1], [S(7) + 100, 1], [S(8) + 30, 1], [S(8) + 48, -1], [S(8) + 85, 1], [S(9) + 70, -1], [S(9) + 190, -1]]) parked(s, side);
 
     // ---------- people in the street (6.3) ----------
     const P0 = T.porch || 0; // the porch's metres before the square
@@ -131,7 +142,7 @@
     for (const s of [S(2) + 40, S(2) + 105, S(2) + 205]) walker(s);
     walker(S(2) + 150, 55, { boy: true }); // a boy chasing his cap
     for (const s of [S(3) + 60, S(3) + 150, S(3) + 250]) walker(s);
-    walker(S(4) + 28, 50);
+    walker(S(4) + 120, 50); // past the ring: on it the crescent stands at the kerb
     walker(S(5) + 60);
     walker(X2 + 14, 55);
     walker(X2 + 18, 58);
@@ -162,6 +173,14 @@
 
     // ---------- where a thing is ----------
     function place(it) {
+      if (it.path) {
+        const q = T.pathAt(it.path, it.u);
+        it.x = q.x;
+        it.z = q.z;
+        it.h = T.pointAt(it.s).h;
+        it.psi = q.head;
+        return;
+      }
       const s = it.mode === 'across' ? it.s : it.s;
       const p = T.pointAt(s, it.d);
       it.x = p.x;
@@ -303,8 +322,14 @@
             }
           }
           it.v += clamp(want - it.v, -4 * dt, 1.5 * dt);
-          it.d += dir * it.v * dt;
-          if ((dir > 0 && it.d > it.d1) || (dir < 0 && it.d < it.d1)) it.state = 'gone';
+          if (it.path) {
+            it.u += it.v * dt;
+            it.d = T.pathAt(it.path, it.u).b;
+            if (it.u >= it.path.len) it.state = 'gone';
+          } else {
+            it.d += dir * it.v * dt;
+            if ((dir > 0 && it.d > it.d1) || (dir < 0 && it.d < it.d1)) it.state = 'gone';
+          }
           place(it);
           if (it.backing) it.psi += Math.PI; // backing out: its tail first
           continue;
@@ -370,6 +395,8 @@
         }
         if (it.stop && it.stopLeft == null && (it.stop[0] - it.s) * dirS < 25 && (it.stop[0] - it.s) * dirS > 0) want = Math.sign(want) * Math.min(Math.abs(want), Math.sqrt(2 * 1.2 * Math.max(0, (it.stop[0] - it.s) * dirS)) + 0.3);
         it.v += clamp(want - it.v, -5 * dt, 1.4 * dt);
+        // a lane by name keeps its share of the street as the street narrows or widens
+        if (it.laneF != null) it.lane = it.laneF * wAt(it.s);
         if (it.from != null && it.state === 'go') it.d += clamp(it.lane - it.d, -0.9 * dt, 0.9 * dt) * (Math.abs(it.v) > 1 ? 1 : 0);
         else it.d += clamp(it.lane - it.d, -0.8 * dt, 0.8 * dt);
         it.s += it.v * dt;
@@ -404,8 +431,8 @@
       const vbx = c.u - c.r * pz, vbz = c.v + c.r * px;
       const vcx = vbx * cps - vbz * sps, vcz = vbx * sps + vbz * cps;
       const p = T.pointAt(it.s);
-      const ivx = it.mode === 'across' ? -Math.sin(p.psi) * it.v * Math.sign(it.d1 - it.d0) : Math.cos(p.psi) * it.v - Math.sin(p.psi) * it.vd;
-      const ivz = it.mode === 'across' ? Math.cos(p.psi) * it.v * Math.sign(it.d1 - it.d0) : Math.sin(p.psi) * it.v + Math.cos(p.psi) * it.vd;
+      const ivx = it.path ? Math.cos(it.psi) * it.v : it.mode === 'across' ? -Math.sin(p.psi) * it.v * Math.sign(it.d1 - it.d0) : Math.cos(p.psi) * it.v - Math.sin(p.psi) * it.vd;
+      const ivz = it.path ? Math.sin(it.psi) * it.v : it.mode === 'across' ? Math.cos(p.psi) * it.v * Math.sign(it.d1 - it.d0) : Math.sin(p.psi) * it.v + Math.cos(p.psi) * it.vd;
       const vn = (vcx - ivx) * nx + (vcz - ivz) * nz; // < 0: closing
       const mi = it.m;
       const share = isFinite(mi) ? mi / (mi + CAR.m) : 1; // how much of the push-out is the car's
@@ -440,9 +467,17 @@
           it.v = dvx * ux + dvz * uz;
           it.vd = dvx * -uz + dvz * ux;
         }
+        if (it.path) {
+          // off its way: on in the route's own frame from where it is
+          const q = T.pathAt(it.path, it.u);
+          it.s += q.a;
+          it.d = q.b;
+          it.path = null;
+        }
         it.state = 'shoved';
         it.shoveT = 1.2;
         it.lane = it.d;
+        it.laneF = null;
       }
       if (-vn > 0.5) {
         c.hits++;
