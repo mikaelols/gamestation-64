@@ -17,7 +17,11 @@
 #     pos  uint16 x 3 per corner: the position between min and max
 #     nrm  int8 x 3 + 1 unused byte per corner: the normal x 127 (left out for parts that are drawn unlit)
 #     col  uint8 x 3 colour (sRGB) + uint8 zone per corner
-#     uv   uint16 x 2 per corner: where the corner is in a picture, 0 to 1 (only parts that have a picture)
+#     uv   uint16 x 2 per corner: where the corner is in a picture, 0 to 1 (only parts that have a picture).
+#          A part with `uvMin` and `uvMax` in its header (a picture that repeats: its corners reach outside 0 to 1)
+#          stores each number between those two instead, as pos is stored between min and max:
+#          u = uvMin[0] + stored / 65535 * (uvMax[0] - uvMin[0]), and v the same with [1]. An object asks for this
+#          with the custom property 'uvFree'; no other part's bytes change.
 #     idx  uint16 x 3 per triangle
 #   `meta` is whatever else the reader needs to know (the changing room: where the number plates go).
 #
@@ -424,6 +428,7 @@ def triangles(obj, normals=True):
     corner_normals = mesh.corner_normals
     baked = mesh.color_attributes.get('baked')
     uvs = mesh.uv_layers[0] if mesh.uv_layers else None
+    free = bool(obj.get('uvFree'))  # a picture that repeats: the corners' places are not held to 0..1
     mats = [(tuple(m['srgb']), int(m['zone'])) if m else ((200, 200, 200), 0) for m in mesh.materials] or [((200, 200, 200), 0)]
     world = obj.matrix_world
     rot = world.to_3x3().inverted().transposed()
@@ -440,7 +445,10 @@ def triangles(obj, normals=True):
             if baked:
                 c = baked.data[li].color
                 rgb = tuple(int(round(linear_to_srgb(c[k]) * 255)) for k in range(3))
-            uv = tuple(round(clamp(x), 5) for x in uvs.data[li].uv) if uvs else None
+            if uvs and free:
+                uv = tuple(round(x, 5) for x in uvs.data[li].uv)
+            else:
+                uv = tuple(round(clamp(x), 5) for x in uvs.data[li].uv) if uvs else None
             key = (round(pos[0], 5), round(pos[1], 5), round(pos[2], 5),
                    round(nrm[0], 2), round(nrm[1], 2), round(nrm[2], 2), rgb, zone, uv)
             if key not in corners:
@@ -485,8 +493,16 @@ def write(path, parts, meta=None, normals=True):
             data += struct.pack('<4B', c[2][0], c[2][1], c[2][2], c[3])
         if all(c[4] is not None for c in corners):
             entry['uv'] = len(data)
-            for c in corners:
-                data += struct.pack('<2H', *[int(round(x * 65535)) for x in c[4]])
+            if obj.get('uvFree'):
+                u0 = [min(c[4][a] for c in corners) for a in range(2)]
+                u1 = [max(c[4][a] for c in corners) for a in range(2)]
+                us = [max(u1[a] - u0[a], 1e-9) for a in range(2)]
+                entry['uvMin'], entry['uvMax'] = [round(v, 6) for v in u0], [round(v, 6) for v in u1]
+                for c in corners:
+                    data += struct.pack('<2H', *[int(round((c[4][a] - u0[a]) / us[a] * 65535)) for a in range(2)])
+            else:
+                for c in corners:
+                    data += struct.pack('<2H', *[int(round(x * 65535)) for x in c[4]])
         entry['idx'] = len(data)
         for t in tris:
             data += struct.pack('<3H', *t)
