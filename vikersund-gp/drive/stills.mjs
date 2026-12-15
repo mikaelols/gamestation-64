@@ -3,9 +3,10 @@
 //
 //   node vikersund-gp/drive/stills.mjs [--out <folder>] [--what route,opening,arrival,ring,yard,top] [--every 25]
 //                                      [--sizes 1280x720,2560x1080] [--models 0] [--from 0] [--to 1e9]
-//                                      [--buildings old|new] [--public <folder>] [--seeded] [--frames]
+//                                      [--buildings old|new] [--vehicles old|new] [--public <folder>] [--seeded] [--frames]
 //
-// buildings: which town (DRIVE.md 10.6), old (the Oslo fronts, the default) or new. public: the folder served in place
+// buildings: which town (DRIVE.md 10.6), old (the Oslo fronts, the default) or new. vehicles: which traffic (10.7),
+// old (the drive's own models, the default) or new (the second kit). public: the folder served in place
 // of public/ (to take the same stills of another version, for comparing).
 // route: the chase camera every `every` metres of the scripted driver's run (seed 1, normal), the traffic running.
 // ring, yard: the same along a shortcut. opening: the three shots. arrival: the arrival at Bislett.
@@ -29,6 +30,7 @@ const SIZES = arg('sizes', '1280x720,2560x1080').split(',').map((s) => s.split('
 const MODELS = arg('models', '1') !== '0';
 const FROM = Number(arg('from', 0)), TO = Number(arg('to', 1e9));
 const BUILDINGS = arg('buildings', 'old');
+const VEHICLES = arg('vehicles', 'old');
 const SEEDED = process.argv.includes('--seeded');
 const FRAMES = process.argv.includes('--frames');
 const PUBLIC = path.resolve(arg('public', path.join(root, 'public')));
@@ -67,7 +69,7 @@ async function open(size, o) {
       };
     });
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  const q = [MODELS ? '' : 'models=0', BUILDINGS === 'new' ? 'buildings=new' : ''].filter(Boolean).join('&');
+  const q = [MODELS ? '' : 'models=0', BUILDINGS === 'new' ? 'buildings=new' : '', VEHICLES === 'new' ? 'vehicles=new' : ''].filter(Boolean).join('&');
   await page.goto(`${server.url}/games/vikersund-gp/index.html${q ? `?${q}` : ''}`, { waitUntil: 'load', timeout: 60000 });
   await page.waitForFunction(() => window.__vgp?.drive?.run && window.__vgp?.driveWorld?.build && window.__vgp?.game, null, { timeout: 60000 });
   await page.evaluate((o) => {
@@ -180,7 +182,7 @@ function drawTop(k) {
   const R = window.__vgp.drive.current, T = R.town, plan = R.street.plan;
   const Town = window.DriveTown;
   if (!window.__paths) {
-    const run = new Town.Run(T, { difficulty: 'normal', driver: {}, seed: 1 });
+    const run = new Town.Run(T, { difficulty: 'normal', driver: {}, seed: 1, vehicles: R.street.vehicles });
     const paths = new Map();
     // the whole life of every thing, every other step from its first place to where it is taken away
     for (let i = 0; i < 200 * 120 && run.state !== 'done'; i++) { // 120 steps a second (drive-physics.js DT), to the stadium's bay and on

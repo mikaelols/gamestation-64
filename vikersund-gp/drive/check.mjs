@@ -5,6 +5,8 @@
 //   node vikersund-gp/drive/check.mjs route    only the route (5.2), with the traffic's twenty seeds
 //   node vikersund-gp/drive/check.mjs town     only the town as built (5.4): in headless Edge or Chrome, the rules of
 //                                              rules.js; skipped with a note where neither browser is there
+//   ... --vehicles old|new                     one traffic kit only (DRIVE.md 10.7); both by default. TOWN=old|new
+//                                              (an environment variable) one town only; both by default
 //
 // Prints every figure against its window and exits with an error if anything is outside it. The windows are the
 // plan's; do not widen them to pass: change the route, then the car (5.3).
@@ -13,7 +15,9 @@ import { readFileSync, existsSync } from 'node:fs';
 
 const { Phys, Town, Traffic } = loadDrive();
 const { DT, RAD, SURF, CAR } = Phys;
-const only = process.argv[2];
+const only = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : undefined;
+const vi = process.argv.indexOf('--vehicles');
+const KITS = vi > 0 ? [process.argv[vi + 1]] : ['old', 'new']; // the traffic's two kits (DRIVE.md 10.7)
 let failed = 0;
 
 function report(name, ok, detail) {
@@ -322,11 +326,12 @@ if (only !== 'car' && Town) {
 
   if (Traffic) {
     // ---------- 5.2 with the traffic (section 6): twenty seeds on normal ----------
-    console.log('5.2 the route with the traffic, the scripted driver on normal, seeds 1 to 20');
+    for (const vehicles of KITS) {
+    console.log(`5.2 the route with the traffic (${vehicles === 'new' ? 'the second kit' : 'the own models'}), the scripted driver on normal, seeds 1 to 20`);
     const times = [];
     let touches = 0, people = 0, stuck = 0;
     for (let seed = 1; seed <= 20; seed++) {
-      const run = new Town.Run(T, { driver: {}, seed });
+      const run = new Town.Run(T, { driver: {}, seed, vehicles });
       while (run.state === 'run' && run.t < 240) run.step({});
       if (run.state === 'run') stuck++;
       times.push(run.t);
@@ -339,6 +344,7 @@ if (only !== 'car' && Town) {
     report('the times within 3 s of each other', hi - lo <= 3, `${(hi - lo).toFixed(2)} s`);
     report('the driver touches nothing and nobody', touches === 0 && people === 0, `${touches} touches, ${people} people`);
     console.log('');
+    }
   }
 }
 
@@ -397,12 +403,13 @@ if (!only || only === 'town') {
     server = await serveDir(path.join(root, 'public'));
   }
   // both towns (DRIVE.md 10.6): the Oslo fronts, and the new buildings (?buildings=new)
-  for (const town of browser ? (process.env.TOWN ? [process.env.TOWN] : ['old', 'new']) : []) {
-    console.log(`   the ${town === 'new' ? 'second town (new buildings)' : 'first town (Oslo fronts)'}`);
+  for (const town of browser ? (process.env.TOWN ? [process.env.TOWN] : ['old', 'new']) : [])
+  for (const vehicles of KITS) {
+    console.log(`   the ${town === 'new' ? 'second town (new buildings)' : 'first town (Oslo fronts)'}, ${vehicles === 'new' ? 'the second traffic kit (new vehicles)' : 'the own traffic models'}`);
     const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`${server.url}/games/vikersund-gp/index.html?buildings=${town}`, { waitUntil: 'load' });
+    await page.goto(`${server.url}/games/vikersund-gp/index.html?buildings=${town}&vehicles=${vehicles}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__vgp?.drive?.run && window.__vgp?.game, null, { timeout: 60000 });
     await page.evaluate(() => {
       const V = window.__vgp.drive;
@@ -417,6 +424,8 @@ if (!only || only === 'town') {
     report('no scripted path through a house, a car or furniture, at any step (seeds 1 to 5, every difficulty)', o.paths.length === 0, `${o.paths.length} faults in ${o.runs} runs, ${o.steps} steps${list(o.paths)}`);
     report('no parked or standing thing in a house or furniture', o.stills.length === 0, `${o.stills.length} faults${list(o.stills)}`);
     report('every moving thing on a drawn street, a tram on its rails, its whole life', o.offStreet.length === 0, `${o.offStreet.length} faults${list(o.offStreet)}`);
+    report('every vehicle along the route keeps its body in the street and on its side, the bus through every corner', o.fit.length === 0, `${o.fit.length} faults; the bus at ${o.fitBus.steps} steps, its body ${(-o.fitBus.worstKerb).toFixed(2)} m inside the kerb and ${(-o.fitBus.worstMiddle).toFixed(2)} m off the middle at the closest${list(o.fit)}`);
+    if (vehicles === 'new') report("the trams' pantographs meet the contact wire", o.wire.under > 0 && o.wire.worst < 0.15, `${o.wire.under} of ${o.wire.samples} places along the rails under a contact wire (the rest where the town hangs none over that track), the wire at most ${(o.wire.worst * 100).toFixed(0)} cm from the pantograph's top (under 15)${o.wire.at ? `, at ${o.wire.at}` : ''}`);
     report('no rail or wire through a house or a landmark', o.rails.length === 0, `${o.rails.length} faults${list(o.rails)}`);
     report('no tree, lamp, pole or furniture in a house or a landmark', o.standing.length === 0, `${o.standing.length} faults${list(o.standing)}`);
     // where a shortcut leaves and joins the route its road meets the route's: those are the declared junctions
@@ -435,6 +444,8 @@ if (!only || only === 'town') {
     report('no bare slab: every wall carries something', o.slabs.length === 0, `${o.slabs.length} plain walls over 3 m long and 2.5 m high${list(o.slabs)}`);
     const built = await page.evaluate(() => window.__vgp.drive.current.street.town || 'old');
     report('the town asked for is the town built', built === town, built);
+    const kit = await page.evaluate(() => window.__vgp.drive.current.street.vehicles || 'old');
+    report('the traffic asked for is the traffic drawn', kit === vehicles, kit);
     report('the town builds without an error', errors.length === 0, errors.length ? errors.slice(0, 3).join('; ') : 'none');
     await page.close();
     console.log('');

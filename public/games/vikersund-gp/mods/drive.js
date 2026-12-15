@@ -14,6 +14,9 @@
 //   vgp.drive.town()         the town chosen: 'old' (the Oslo fronts) or 'new' (the second town's buildings,
 //                            DRIVE.md 10.6); ?buildings=new|old over the card's choice (drive.v1.town)
 //   vgp.drive.setTown(t)     choose it (remembered)
+//   vgp.drive.vehicles()     the traffic chosen: 'old' (the drive's own models) or 'new' (the second kit,
+//                            drive-cars-b.vgm, DRIVE.md 10.7); ?vehicles=new|old over the card's choice
+//   vgp.drive.setVehicles(v) choose it (remembered)
 //
 // For testing: ?drive=1 goes straight into a run alone; &auto=1 lets the scripted driver drive it (&shortcut=ring or
 // yard to take one); &difficulty=easy|normal|hard. `vgp.drive.current` is the run on screen;
@@ -132,7 +135,7 @@
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     let R = null; // the run on screen
-    const R0 = { street: null, release: null, town: 'old' };
+    const R0 = { street: null, release: null, town: 'old', vehicles: 'old' };
     // the two towns (DRIVE.md 10.6): the address's ?buildings= first, then the card's choice, remembered
     V.town = () => {
       const q = params.get('buildings');
@@ -142,6 +145,17 @@
     V.setTown = (t) => {
       const all = vgp.store.get('drive.v1', {});
       all.town = t === 'new' ? 'new' : 'old';
+      vgp.store.set('drive.v1', all);
+    };
+    // the two kits of traffic (DRIVE.md 10.7): the address's ?vehicles= first, then the card's choice, remembered
+    V.vehicles = () => {
+      const q = params.get('vehicles');
+      if (q === 'new' || q === 'old') return q;
+      return vgp.store.get('drive.v1', {}).vehicles === 'new' ? 'new' : 'old';
+    };
+    V.setVehicles = (v) => {
+      const all = vgp.store.get('drive.v1', {});
+      all.vehicles = v === 'new' ? 'new' : 'old';
       vgp.store.set('drive.v1', all);
     };
 
@@ -971,21 +985,25 @@
     // ---------- a run ----------
     V.run = async (o = {}) => {
       let town = o.town || V.town();
-      await Promise.all([W.models?.(), DW.models?.(), town === 'new' ? DW.townB?.() : null]);
+      let vehicles = o.vehicles || V.vehicles();
+      await Promise.all([W.models?.(), DW.models?.(), town === 'new' ? DW.townB?.() : null, vehicles === 'new' ? DW.carsB?.() : null]);
       if (town === 'new' && !DW.metaB) town = 'old'; // its file missing: the first town
+      if (vehicles === 'new' && !DW.metaCarsB) vehicles = 'old'; // and the second kit's: the first kit's traffic
       if (R) finishRun();
       const T = Town.town();
-      if (R0.street && R0.town !== town) {
-        // the other town chosen while the street is up: the new one in its place
+      if (R0.street && (R0.town !== town || R0.vehicles !== vehicles)) {
+        // the other town or traffic chosen while the street is up: the new one in its place
         const old = R0.street;
-        R0.street = DW.build(T, { era: 1952, town });
+        R0.street = DW.build(T, { era: 1952, town, vehicles });
         R0.town = town;
+        R0.vehicles = vehicles;
         W.swap(R0.street);
         old.dispose();
       }
       if (!R0.street) {
-        R0.street = DW.build(T, { era: 1952, town });
+        R0.street = DW.build(T, { era: 1952, town, vehicles });
         R0.town = town;
+        R0.vehicles = vehicles;
         R0.release = vgp.lockInput();
         W.enter(R0.street);
         vgp.ui()?.classList.add('vgp-drv');
@@ -994,7 +1012,7 @@
       const difficulty = o.difficulty || vgp.game?.settings?.difficulty || 'normal';
       // the traffic's chance: one of the twenty seeds the check drives (5.2), so no two attempts are quite the same
       const seed = o.seed != null ? o.seed : 1 + Math.floor(Math.random() * 20);
-      const run = new Town.Run(T, { difficulty, driver: o.auto ? { shortcut: o.shortcut } : null, seed });
+      const run = new Town.Run(T, { difficulty, driver: o.auto ? { shortcut: o.shortcut } : null, seed, vehicles });
       clearKeys();
       return new Promise((resolve) => {
         R = {

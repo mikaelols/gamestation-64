@@ -113,11 +113,31 @@ for (const f of furniture) f.F = true;
 const ways = [...plan.cross, ...(LM?.list || []).filter((p) => p.gate).map((p) => p.gate)]; // the cross streets, the brewery's gateway
 const onStreet = (x, z, pad) => T.locateAll(x, z).margin > -pad || ways.some((Q) => inPoly(x, z, Q));
 out.offStreet = [];
+// a vehicle along the route keeps its whole body in the street and, once in its lane, on its own side of the middle:
+// every corner of its box, at every step (the bus through every corner of its line; DRIVE.md 10.7)
+out.fit = [];
+out.fitBus = { steps: 0, worstKerb: -1e9, worstMiddle: -1e9 };
+// the second kit's trams: the top of the raised pantograph against the contact wire over it (plan.wires), wherever a
+// tram runs along its rails
+const MBk = R.street.vehicles === 'new' ? window.__vgp.driveWorld.metaCarsB : null;
+const wireTop = (window.__vgp.driveWorld.meta.driveTown?.tramPole?.wire?.[1] ?? 6.3) - 0.03;
+out.wire = { samples: 0, under: 0, worst: 0, at: '' };
+const wireAbove = (x, z) => {
+  let best = null;
+  for (const [ax, ay, az, bx, by, bz, what] of plan.wires || []) {
+    const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz;
+    if (L2 < 1 || what !== 'contact') continue;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
+    const e = Math.hypot(ax + dx * t - x, az + dz * t - z);
+    if (e < 1.2 && (!best || e < best.e)) best = { e, y: ay + (by - ay) * t };
+  }
+  return best;
+};
 out.runs = 0;
 out.steps = 0;
 for (const seed of [1, 2, 3, 4, 5])
   for (const difficulty of ['easy', 'normal', 'hard']) {
-    const run = new Town.Run(T, { difficulty, driver: {}, seed });
+    const run = new Town.Run(T, { difficulty, driver: {}, seed, vehicles: R.street.vehicles });
     const seen = new Map();
     out.runs++;
     for (let i = 0; i < 200 * 120 && run.state !== 'done'; i++) { // 120 steps a second (drive-physics.js DT), to the stadium's bay and on
@@ -133,6 +153,40 @@ for (const seed of [1, 2, 3, 4, 5])
           out.offStreet.push(`seed ${seed} ${difficulty}: tram#${it.id} (${it.state}) at s ${it.s.toFixed(0)}, d ${it.d.toFixed(1)} off its rails`);
         }
         if (it.kind === 'tram' && it.mode === 'across' && !it.path) out.offStreet.push(`tram#${it.id} across with no rails`);
+        const CE = MBk && it.kind === 'tram' && it.mode === 'along' && out.steps % 60 === 0 ? MBk.vehicles[it.kitB] : null;
+        if (CE?.collector) {
+          const off = CE.collector.at[0] - (CE.box[0][0] + CE.box[1][0]) / 2;
+          const cx = it.x + Math.cos(it.psi) * off, cz = it.z + Math.sin(it.psi) * off;
+          const w = wireAbove(cx, cz);
+          out.wire.samples++;
+          if (w) {
+            out.wire.under++;
+            const dy = Math.abs(w.y - ((it.h || 0) + wireTop));
+            if (dy > out.wire.worst) {
+              out.wire.worst = dy;
+              out.wire.at = `${it.kitB} at s ${it.s.toFixed(0)}`;
+            }
+          }
+        }
+        if (it.mode === 'along' && !it.person && it.kind !== 'tram' && it.state !== 'wait' && it.state !== 'shoved' && it.state !== 'stopped') {
+          let kerb = -1e9, middle = -1e9;
+          const inLane = it.laneF != null && Math.abs(it.d - it.lane) < 0.2;
+          for (const [x, z] of box(it.x, it.z, it.psi, it.len / 2, it.wid / 2)) {
+            const m = T.locate(x, z);
+            if (!m) continue;
+            kerb = Math.max(kerb, Math.abs(m.d) - m.w / 2);
+            if (inLane) middle = Math.max(middle, -Math.sign(it.lane) * m.d);
+          }
+          if (it.kind === 'bus') {
+            out.fitBus.steps++;
+            out.fitBus.worstKerb = Math.max(out.fitBus.worstKerb, kerb);
+            out.fitBus.worstMiddle = Math.max(out.fitBus.worstMiddle, middle);
+          }
+          if ((kerb > 0.05 || middle > 0.05) && (seen.get('fit' + key) || 0) < 1) {
+            seen.set('fit' + key, 1);
+            out.fit.push(`seed ${seed} ${difficulty}: ${it.kind}#${it.id}${it.kitB ? ` (${it.kitB})` : ''} at s ${it.s.toFixed(0)}: ${kerb > 0.05 ? `${kerb.toFixed(2)} m past the kerb` : `${middle.toFixed(2)} m over the middle`}`);
+          }
+        }
         if (!onStreet(it.x, it.z, it.person ? 5 : 1.2)) {
           seen.set(key, (seen.get(key) || 0) + 1);
           out.offStreet.push(`seed ${seed} ${difficulty}: ${it.kind}#${it.id} (${it.state}) at s ${sOf(it.x, it.z)} off the streets`);

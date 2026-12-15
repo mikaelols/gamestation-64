@@ -861,7 +861,7 @@
       if (o.driver) this.driver = new Driver(T, typeof o.driver === 'object' ? o.driver : {});
       // the traffic and the people (drive-traffic.js), when it is there and not switched off
       const TR = typeof module !== 'undefined' && module.exports && typeof require === 'function' ? (o.traffic === false ? null : require('./drive-traffic.js')) : globalThis.DriveTraffic;
-      if (TR && o.traffic !== false) this.traffic = TR.create(T, { seed: o.seed == null ? 1 : o.seed, difficulty: o.difficulty });
+      if (TR && o.traffic !== false) this.traffic = TR.create(T, { seed: o.seed == null ? 1 : o.seed, difficulty: o.difficulty, vehicles: o.vehicles });
     }
     get clock() {
       return this.diff.clock - this.t - this.penalty;

@@ -114,6 +114,36 @@
       if (pt && !nameOf.has(pt)) nameOf.set(pt, name);
       return pt;
     };
+    // the traffic's second kit (drive-cars-b.vgm, vikersund-gp/models/DRIVE-CARS-B.md): read only when New vehicles is
+    // chosen; its parts apart from the other kits'. false when it cannot be read: the first kit's traffic then
+    const loadedC = {};
+    let loadingC = null;
+    D.carsB = () => {
+      if (loadingC) return loadingC;
+      loadingC = (async () => {
+        if (!useModels || !vgp.modelFile) return false;
+        try {
+          const file = await vgp.modelFile.load('./assets/models/drive-cars-b.vgm');
+          const M = file.meta?.driveCarsB;
+          if (!M?.vehicles) return false;
+          Object.assign(loadedC, file.parts);
+          D.metaCarsB = M;
+          // the traffic's own figures (drive-traffic.js KIT_B, for Node) against the meta's boxes
+          const KB = globalThis.DriveTraffic?.KIT_B || {};
+          for (const [n, E] of Object.entries(M.vehicles)) {
+            const k = KB[n], L = E.box[1][0] - E.box[0][0], Wd = E.box[1][2] - E.box[0][2];
+            if (!k || Math.abs(k.len - L) > 0.01 || Math.abs(k.wid - Wd) > 0.01) console.warn(`[vgp] drive-traffic.js KIT_B.${n} is not the meta's box (${L.toFixed(3)} × ${Wd.toFixed(3)})`);
+          }
+          return true;
+        } catch (err) {
+          if (!/not a model file|404/.test(String(err?.message))) console.warn('[vgp] drive-cars-b.vgm could not be read: the first kit\'s traffic instead', err);
+          loadingC = null;
+          return false;
+        }
+      })();
+      return loadingC;
+    };
+    D.partC = (name) => loadedC[name] || null;
     D.has = (name) => !!loaded[name];
     /**
      * Every point of the placed landmarks' models above their ground (their corners, and along their edges every 1.5 m),
@@ -944,6 +974,160 @@
         return v;
       }
 
+      // ---------- the second kit (drive-cars-b.vgm, DRIVE.md 10.7) ----------
+      // Each part's triangles come sorted by zone (meta groups); here they are put in the order of four materials, so a
+      // body is four draw calls: lacquer (paint, second, tail lamps: a little of the sky and the street in them),
+      // matt (frames, rubber, wood, cloth, plates, snow), chrome and lamp glass (mostly reflection), panes (tinted, a
+      // reflection, the seats behind them showing). All Lambert, as the town is: the same sun, haze and shadows.
+      const MB = tr.vehicles === 'new' ? D.metaCarsB : null;
+      const CLASS = [0, 1, 0, 2, 3, 2, 0, 1, 1, 1, 1, 1, 1]; // zone 0..12 -> lacquer 0, matt 1, chrome 2, glass 3
+      let envTex = null;
+      /** the street as a polished surface sees it: the February sky above, the houses' dark band, the snow below */
+      const streetEnv = () => {
+        if (envTex) return envTex;
+        const cv = paint(256, 128, (c) => {
+          const g = c.createLinearGradient(0, 0, 0, 128);
+          g.addColorStop(0, '#8ea8c8');
+          g.addColorStop(0.36, '#c3cfdc');
+          g.addColorStop(0.47, '#dcdfe2');
+          g.addColorStop(0.5, '#6d6863');
+          g.addColorStop(0.6, '#4b4743');
+          g.addColorStop(0.66, '#9a9890');
+          g.addColorStop(0.72, '#e4e8ec');
+          g.addColorStop(1, '#f2f5f8');
+          c.fillStyle = g;
+          c.fillRect(0, 0, 256, 128);
+          // the windows and roofs along the band
+          for (let x = 0; x < 256; x += 9) {
+            c.fillStyle = x % 27 ? '#3a3633' : '#5a5650';
+            c.fillRect(x, 54 + ((x * 7) % 5), 5, 10);
+          }
+        });
+        envTex = W.texture(cv);
+        envTex.mapping = 303; // EquirectangularReflectionMapping
+        owned.push(envTex);
+        return envTex;
+      };
+      const matsB = new Map();
+      /** the four materials of one vehicle, from its zones' roughness and metalness and its panes' opacity */
+      const materialsB = (name, E) => {
+        if (matsB.has(name)) return matsB.get(name);
+        const Z = E.zones || {};
+        const rough = (k, f) => (Z[k]?.roughness != null ? Z[k].roughness : f);
+        const env = streetEnv();
+        const lacq = 0.07 + 0.16 * (1 - (rough('paint', 0.5) + rough('second', rough('paint', 0.5))) / 2);
+        const chrome = 0.62 + 0.25 * (1 - rough('chrome', 0.4));
+        const op = Math.min(0.85, Math.max(0.5, Z.glass?.opacity != null ? 0.45 + Z.glass.opacity * 0.4 : 0.7));
+        const list = [
+          W.lambert({ envMap: env, combine: 1, reflectivity: lacq }),
+          W.lambert(),
+          W.lambert({ envMap: env, combine: 1, reflectivity: chrome }),
+          W.lambert({ envMap: env, combine: 1, reflectivity: 0.32, transparent: true, opacity: op }),
+        ];
+        owned.push(...list);
+        matsB.set(name, list);
+        return list;
+      };
+      // the trams' pantographs, raised from their folded height (4.9 m) to the contact wire the poles hold
+      const WIRE_Y = (D.meta.driveTown?.tramPole?.wire?.[1] ?? 6.3) - 0.03;
+      const raised = new Map();
+      const raisePantograph = (part, E) => {
+        const C = E.collector;
+        if (!C) return part.position;
+        if (raised.has(part)) return raised.get(part);
+        const P = part.position, n = P.length / 3, cx = C.at[0];
+        let roof = 0;
+        for (let i = 0; i < n; i++) if (Math.abs(P[i * 3] - cx) > 2.2) roof = Math.max(roof, P[i * 3 + 1]);
+        const Q = new Float32Array(P);
+        const k = (WIRE_Y - roof) / Math.max(0.1, C.top - roof);
+        for (let i = 0; i < n; i++) {
+          const y = P[i * 3 + 1];
+          if (y > roof + 0.01 && Math.abs(P[i * 3] - cx) < 1.6) Q[i * 3 + 1] = roof + (y - roof) * k;
+        }
+        raised.set(part, Q);
+        return Q;
+      };
+      const geosB = new Map();
+      /** a part of the kit tinted, its triangles in the materials' order, with its groups; null when not there */
+      const geoB = (pname, groups, E, pc = ONE, sc = ONE) => {
+        const part = D.partC(pname);
+        if (!part) return null;
+        const key = `${pname}|${pc.join()}|${sc.join()}`;
+        if (geosB.has(key)) return geosB.get(key);
+        const g = W.partGeometry(part, pc, sc);
+        if (E?.collector && pname !== E.parts?.snow) g.setAttribute('position', new Attribute(raisePantograph(part, E), 3));
+        const idx = part.index, out = new (idx.constructor)(idx.length);
+        const runs = [[], [], [], []];
+        for (const [zone, first, count] of groups || [[1, 0, idx.length / 3]]) runs[CLASS[zone] ?? 1].push([first, count]);
+        let k = 0;
+        runs.forEach((list, m) => {
+          const start = k;
+          for (const [first, count] of list) {
+            out.set(idx.subarray(first * 3, (first + count) * 3), k);
+            k += count * 3;
+          }
+          if (k > start) g.addGroup(start, k - start, m);
+        });
+        g.setIndex(new Attribute(out, 1));
+        g.computeBoundingSphere();
+        geosB.set(key, g);
+        owned.push(g);
+        return g;
+      };
+      // a few paints for each car, as such cars were sold and repainted; the two Model A-like cars never share one
+      const PAINTS_B = {
+        bSaloon36: [['#3b0605'], ['#1d2433'], ['#2c3a2e'], ['#4a463f']],
+        bSaloon33: [['#567f59', '#000000'], ['#1e2a3c', '#000000'], ['#5e1c1a', '#000000'], ['#3a3a38', '#000000']],
+        bSmall30: [['#2f532b', '#000000'], ['#243149', '#000000'], ['#1b1b1b', '#000000']],
+        bSmall30B: [['#bbb360', '#191919'], ['#7a2a24', '#191919'], ['#8d867a', '#191919']],
+        bTourer: [['#000000'], ['#1f2a3a'], ['#2e2a24']],
+        bCoupe: [['#461213'], ['#1c2430'], ['#55575b']],
+        bLimo20: [['#87afcd', '#1e2a4b'], ['#9a8a6a', '#3a2a1a'], ['#2b3540', '#15181c']],
+      };
+      const NEAR_MAX = 8; // vehicles drawn at the near level at once, the nearest; the rest at the far level
+
+      /** a vehicle of the second kit, centred on the traffic's box: a near level, a far one, its snow on both */
+      function vehicleB(it, parent) {
+        const name = it.kitB, E = MB.vehicles[name];
+        if (!E || !D.partC(E.part)) return null;
+        const tint = PAINTS_B[name];
+        const pick = tint ? tint[(it.id * 7 + (it.kind === 'parked' ? 1 : 0)) % tint.length] : null;
+        const pc = lin(pick?.[0] || E.paint || '#ffffff');
+        const sc = lin(pick?.[1] || E.second || '#ffffff');
+        const mats = materialsB(name, E);
+        const root = new Group();
+        parent.add(root);
+        root.position.x = -(E.box[0][0] + E.box[1][0]) / 2;
+        const near = new Group();
+        root.add(near);
+        const body = mesh(geoB(E.part, E.groups?.near, E, pc, sc), near, null, mats);
+        body.castShadow = true;
+        const far = mesh(geoB(E.far, E.groups?.far, E, pc, sc), root, null, mats);
+        if (far) {
+          far.castShadow = true;
+          far.visible = false;
+        }
+        const snowG = E.parts?.snow && geoB(E.parts.snow, null, null);
+        if (snowG) mesh(snowG, root, null, mats);
+        if (E.parts?.sign && D.partC(E.parts.sign)) {
+          // the kit's boards are wound to face in: drawn from both sides
+          const sm = signMat('busB', '11  BISLETT');
+          sm.side = 2;
+          mesh(geoB(E.parts.sign, null, null), near, null, sm);
+        }
+        const v = { root, wheels: [], horse: null, dist: 0, lastX: null, lastZ: 0, near, far, isNear: true };
+        const wg = E.wheel?.part && geoB(E.wheel.part, E.groups?.wheel, null, pc, sc);
+        if (wg)
+          for (const at of E.wheel.at || []) {
+            const hub = new Group();
+            hub.position.set(at[0], at[1], at[2]);
+            if (at[2] < 0) hub.rotation.y = Math.PI; // the outer face is at +z
+            near.add(hub);
+            v.wheels.push({ m: mesh(wg, hub, null, mats), r: E.wheel.radius || 0.35, sign: at[2] < 0 ? 1 : -1 });
+          }
+        return v;
+      }
+
       /** a person from drive-people.vgm (10.3): five poses, the tints of 6.3; null when the parts are not there */
       function person(it, parent) {
         const coats = PP.tints?.coats, hats = PP.tints?.hats;
@@ -993,7 +1177,7 @@
         const g = new Group();
         const tilt = new Group();
         g.add(tilt);
-        const mv = it.person ? person(it, tilt) : vehicle(it, tilt);
+        const mv = it.person ? person(it, tilt) : (MB && it.kitB && vehicleB(it, tilt)) || vehicle(it, tilt);
         if (!mv) {
           const sg = thingGeometry(it);
           owned.push(sg);
@@ -1010,12 +1194,20 @@
         group,
         tr,
         update(c, dt = 0) {
+          const cam = vgp.game?.camera?.position;
+          const levels = [];
           for (const v of views) {
             const it = v.it;
             const show = it.state !== 'gone' && Math.abs(it.x - c.x) < 260 && Math.abs(it.z - c.z) < 260;
             v.g.visible = show;
             if (!show) continue;
             v.g.position.set(it.x, it.h != null ? it.h : 0, it.z);
+            // the second kit's levels: near within farFrom of the camera (2 m either way before it changes), far beyond
+            if (v.mv?.far && cam) {
+              const d = Math.hypot(it.x - cam.x, it.z - cam.z);
+              const ff = MB.vehicles[it.kitB]?.farFrom || MB.farFrom || 40;
+              levels.push({ mv: v.mv, d, want: d < ff + (v.mv.isNear ? 2 : -2) });
+            }
             v.g.rotation.set(0, -it.psi, 0);
             const mv = v.mv;
             // how far it went this frame: the wheels turn by it, the feet step by it
@@ -1075,6 +1267,20 @@
                 mv.horse.stand.visible = !walking;
                 if (mv.horse.a) mv.horse.a.visible = walking && !k;
                 if (mv.horse.b) mv.horse.b.visible = walking && !!k;
+              }
+            }
+          }
+          if (levels.length) {
+            // no more than NEAR_MAX at the near level: the nearest
+            levels.sort((a, b) => a.d - b.d);
+            let n = 0;
+            for (const L of levels) {
+              const nearNow = L.want && n < NEAR_MAX;
+              if (nearNow) n++;
+              if (nearNow !== L.mv.isNear) {
+                L.mv.isNear = nearNow;
+                L.mv.near.visible = nearNow;
+                L.mv.far.visible = !nearNow;
               }
             }
           }
@@ -1215,6 +1421,8 @@
       const kit = (n) => D.part(n);
       // the second town (DRIVE.md 10.6): its buildings where the first stands its fronts, corner blocks and fire walls
       const TB = o.town === 'new' && !!D.metaB && !!D.partB(D.metaB.order?.[0] + 'Snow') ? D.metaB : null;
+      // the traffic's kit (DRIVE.md 10.7): the second when it is chosen and its file was read
+      const VEH = o.vehicles === 'new' && !!D.metaCarsB ? 'new' : 'old';
       const LM = D.part('lmPalace') && D.meta.driveLandmarks?.parts ? Town.landmarks(T, D.meta.driveLandmarks.parts) : null;
       const blocked = (x, z, pad = 0) => !!LM && LM.inside(x, z, pad);
       // the opening's shot (b) is taken from the apron before the porch (drive.js: at(0.5 to 2.5, 4.1, 17.5 to 16) in
@@ -1292,10 +1500,10 @@
       const free = (x, z, rad) => spots.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + rad);
       const take = (x, z, rad) => spots.push({ x, z, r: rad });
       /** a wire or a rope from a to b ({ x, y, z }): two thin strips, crossed, seen from either side */
-      const wire = (B, a, b, rad = 0.012, colr = C.lamp) => {
+      const wire = (B, a, b, rad = 0.012, colr = C.lamp, what = '') => {
         const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz);
         if (L < 0.05) return;
-        (plan.wires || (plan.wires = [])).push([a.x, a.y, a.z, b.x, b.y, b.z]);
+        (plan.wires || (plan.wires = [])).push([a.x, a.y, a.z, b.x, b.y, b.z, what]); // what: 'contact' for the trams' wire
         const ox = (-dz / L) * rad, oz = (dx / L) * rad;
         const A = [a.x, a.y, a.z], Bv = [b.x, b.y, b.z];
         const at = (p, x, y, z) => [p[0] + x, p[1] + y, p[2] + z];
@@ -2375,8 +2583,10 @@
       try {
         const tr0 = globalThis.DriveTraffic?.create(T, { seed: 1, difficulty: 'hard' });
         crossS = (tr0?.items || []).filter((it) => it.person && it.mode === 'across').map((it) => it.s);
-        // the parked and standing cars keep their places at the kerb: no pole or box in them
-        for (const it of tr0?.items || []) if (it.mode === 'still' && !it.person && it.x != null) take(it.x, it.z, (it.len || 4.4) / 2 + 0.3);
+        // the parked and standing cars keep their places at the kerb: no pole or box in them (with the second kit, its
+        // cars' places as well: a street is built for the traffic it will have)
+        const tr1 = VEH === 'new' ? globalThis.DriveTraffic?.create(T, { seed: 1, difficulty: 'hard', vehicles: 'new' }) : null;
+        for (const it of [...(tr0?.items || []), ...(tr1?.items || [])]) if (it.mode === 'still' && !it.person && it.x != null) take(it.x, it.z, (it.len || 4.4) / 2 + 0.3);
       } catch (e) {
         crossS = [];
       }
@@ -2428,7 +2638,7 @@
               const ch = chunkOf(s);
               ch.models.part(kit('tramPole'), q.x, q.h, q.z, ph);
               const hang = { x: q.x - WR[2] * -Math.cos(ph), y: q.h + WR[1], z: q.z - WR[2] * -Math.sin(ph) };
-              if (last) wire(ch.things, last, hang);
+              if (last) wire(ch.things, last, hang, undefined, undefined, 'contact');
               last = hang;
             }
           }
@@ -3102,6 +3312,7 @@
         palaceAt,
         plan,
         town: TB ? 'new' : 'old',
+        vehicles: VEH,
         stadium: St,
         hasPrincess: !!princess,
         /** where the Princess is in the world while she walks, or null */

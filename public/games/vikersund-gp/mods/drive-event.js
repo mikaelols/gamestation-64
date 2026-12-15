@@ -27,6 +27,12 @@
     townOld: { en: 'Oslo fronts', nb: 'Oslo-fasader' },
     townNew: { en: 'New buildings', nb: 'Nye bygninger' },
     credits: { en: 'The new buildings: ', nb: 'De nye bygningene: ' },
+    traffic: { en: 'Traffic', nb: 'Trafikk' },
+    trafficOld: { en: 'Own models', nb: 'Egne modeller' },
+    trafficNew: { en: 'New vehicles', nb: 'Nye kjøretøy' },
+    creditsB: { en: 'The new vehicles: ', nb: 'De nye kjøretøyene: ' },
+    by: { en: 'by', nb: 'av' },
+    author: { en: 'author', nb: 'opphav' },
     go: { en: 'Drive', nb: 'Kjør' },
     opened: {
       en: 'Bislett, 15 February 1952. Princess Ragnhild declares the VI Olympic Winter Games open.',
@@ -104,7 +110,39 @@
         });
       const kids = [el('div', 'vgp-drv-town', [el('span', '', `${t(TX.town)}:`), opt('old', TX.townOld), opt('new', TX.townNew)])];
       if (now === 'new') kids.push(credits());
+      // the traffic's two kits (DRIVE.md 10.7), with the second kit's credits from its file while it is chosen
+      if (vgp.drive.vehicles) {
+        const nowV = vgp.drive.vehicles();
+        const optV = (v, label) =>
+          el('button', `mb-btn small ${nowV === v ? 'primary' : 'ghost'}`, t(label), {
+            type: 'button',
+            'aria-pressed': String(nowV === v),
+            onclick: () => {
+              vgp.drive.setVehicles(v);
+              again();
+            },
+          });
+        kids.push(el('div', 'vgp-drv-town', [el('span', '', `${t(TX.traffic)}:`), optV('old', TX.trafficOld), optV('new', TX.trafficNew)]));
+        if (nowV === 'new') kids.push(creditsB());
+      }
       return el('div', '', kids);
+    }
+    /** the second kit's credits as meta.driveCarsB.credits has them (read when the kit is), each with its licence */
+    function creditsB() {
+      const p = el('p', 'vgp-drv-credits', [t(TX.creditsB)]);
+      const DW = vgp.driveWorld;
+      const fill = () => {
+        const C = DW?.metaCarsB?.credits;
+        if (!C) return;
+        C.forEach((c, i) => {
+          if (i) p.append('; ');
+          p.append('“', c.url ? el('a', '', c.title, { href: c.url, target: '_blank', rel: 'noopener' }) : c.title, /^not given/.test(c.author) ? `” (${t(TX.author)} ${c.author}), ` : `” ${t(TX.by)} ${c.author}, `, c.licenceUrl ? el('a', '', c.licence, { href: c.licenceUrl, target: '_blank', rel: 'noopener' }) : c.licence);
+        });
+        p.append('.');
+      };
+      if (DW?.metaCarsB) fill();
+      else DW?.carsB?.().then(fill);
+      return p;
     }
     function credits() {
       const items = [];

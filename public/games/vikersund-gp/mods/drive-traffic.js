@@ -56,6 +56,52 @@
   const PAINTS = ['#2b3a4a', '#5a1f1f', '#2f4a32', '#6b6255', '#1d1d1d', '#7a6a4a', '#3d4a6b', '#8c8c86'];
   const COATS = ['#3b2f28', '#2a3346', '#5a4a3a', '#6b2a2a', '#2f3a2f', '#4a4a52', '#7a5a3a', '#1f1f24'];
 
+  // The second kit's vehicles (drive-cars-b.vgm, vikersund-gp/models/DRIVE-CARS-B.md): length and width of each one's
+  // `box` in meta.driveCarsB (the body, without the mirrors), its wheelbase, and its mass. The traffic runs in Node
+  // without the model file, so the figures are here; drive-world.js warns if the meta ever differs from them.
+  const KIT_B = {
+    bSaloon36: { len: 5.012, wid: 1.787, wb: 3.074, m: 1350 },
+    bSaloon33: { len: 4.600, wid: 1.818, wb: 3.162, m: 1300 },
+    bSmall30: { len: 3.911, wid: 1.905, wb: 2.682, m: 1000 },
+    bSmall30B: { len: 3.912, wid: 1.954, wb: 2.772, m: 1000 },
+    bTourer: { len: 3.626, wid: 1.729, wb: 2.696, m: 950 },
+    bCoupe: { len: 4.901, wid: 1.999, wb: 3.372, m: 1600 },
+    bLimo20: { len: 5.300, wid: 2.236, wb: 3.838, m: 2300 },
+    bBus: { len: 10.031, wid: 2.551, wb: 5.792, m: 9000 },
+    bTramCream: { len: 12.882, wid: 2.560, m: Infinity },
+    bTramGrey: { len: 12.882, wid: 2.560, m: Infinity },
+    bTramWorks: { len: 13.877, wid: 2.561, m: Infinity },
+  };
+  // which of them stands in which of the first kit's places, taken by the thing's number
+  const SLOTS_B = {
+    saloon: ['bSaloon36', 'bCoupe', 'bLimo20', 'bSaloon33'],
+    small: ['bSmall30', 'bTourer', 'bSmall30B'],
+    // at the kerb under snow: the narrower cars (2 m and under), so none stands further into the street than before
+    parked: ['bSaloon33', 'bSmall30', 'bTourer', 'bSmall30B', 'bSaloon36'],
+    bus: ['bBus'],
+    tram: ['bTramCream', 'bTramGrey'],
+  };
+  function kitB(items, wAt) {
+    const n = {};
+    for (const it of items) {
+      const list = SLOTS_B[it.kind];
+      if (!list) continue;
+      const k = (n[it.kind] = (n[it.kind] || 0) + 1) - 1;
+      const name = list[k % list.length];
+      const B = KIT_B[name];
+      it.kitB = name;
+      it.trailer = false; // the new cars run alone
+      // the parked keep their inner side where the first kit's had it (0.125 m into the street), whatever their width
+      if (it.kind === 'parked') it.d = Math.sign(it.d) * (wAt(it.s) / 2 - 0.125 + B.wid / 2);
+      it.len = B.len;
+      it.wid = B.wid;
+      if (B.wb) it.wb = B.wb;
+      if (isFinite(it.m)) it.m = B.m;
+    }
+    // the works car (bTramWorks) is not stood anywhere: every rail end has a tram starting or ending on its track, a
+    // car's lane through it, or the stadium's front behind it (DRIVE.md 10.7)
+  }
+
   function create(T, o = {}) {
     const seed = o.seed == null ? 1 : o.seed;
     const r = rng(seed * 7919 + 13);
@@ -159,6 +205,10 @@
     walker(S(9) + 205, 60);
     walker(T.finish - 18, 55);
 
+    // the second traffic kit (DRIVE.md 10.7, ?vehicles=new): the saloons, small cars, parked cars, the bus and the trams
+    // are its vehicles, each with its own box; the rest keeps the first kit's
+    if (o.vehicles === 'new') kitB(items, wAt);
+
     // a tram runs on its rails to their end and stands there, its whole length on them, as at the end of its line
     for (const it of items) {
       if (it.kind !== 'tram' || it.mode !== 'along') continue;
@@ -178,7 +228,7 @@
       place(it);
     }
 
-    const tr = { items, seed, hornT: -9, hornOn: false, constableStop: false, lorryStop: false, people: 0, near: 0, t: 0 };
+    const tr = { items, seed, vehicles: o.vehicles === 'new' ? 'new' : 'old', hornT: -9, hornOn: false, constableStop: false, lorryStop: false, people: 0, near: 0, t: 0 };
 
     // ---------- where a thing is ----------
     function place(it) {
@@ -770,7 +820,7 @@
     return tr;
   }
 
-  const api = { create, KINDS };
+  const api = { create, KINDS, KIT_B };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (typeof window !== 'undefined' ? window : globalThis).DriveTraffic = api;
 })();
