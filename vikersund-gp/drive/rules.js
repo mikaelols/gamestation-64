@@ -394,4 +394,39 @@ out.standing = [];
   }
   out.houses = plan.halls.length;
 }
+// ---------- 6. no house cuts a landmark (any point of its model, not only its outline); no bare slab ----------
+{
+  out.inLandmark = [];
+  const pts = window.__vgp.driveWorld.landmarkPoints?.(LM) || [];
+  const inQ = (Q, x, z) => {
+    let c = false;
+    for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) {
+      const [xi, zi] = Q[i], [xj, zj] = Q[j];
+      if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+    }
+    return c;
+  };
+  for (const h of plan.halls) {
+    const Q = h.core || h.q;
+    const xs = Q.map((q) => q[0]), zs = Q.map((q) => q[1]);
+    const bx0 = Math.min(...xs), bx1 = Math.max(...xs), bz0 = Math.min(...zs), bz1 = Math.max(...zs);
+    for (const L of pts) {
+      if (L.x1 < bx0 || L.x0 > bx1 || L.z1 < bz0 || L.z0 > bz1) continue;
+      const n = L.pts.filter(([x, z]) => x >= bx0 && x <= bx1 && z >= bz0 && z <= bz1 && inQ(Q, x, z)).length;
+      if (n) out.inLandmark.push(`${h.name} (s ${Math.round(h.s)}) holds ${n} points of ${L.part}`);
+    }
+  }
+  out.landmarkPoints = pts.reduce((a, L) => a + L.pts.length, 0);
+  // a slab: a plain upright box of the town's own (not a modelled part) longer than 3 m along, under 1.5 m thick and
+  // over 2.5 m high: a wall with nothing on it
+  out.slabs = [];
+  for (const it of plan.items) {
+    if (!it.poly || it.poly.length !== 4 || it.tag === 'landmark' || it.tag === 'stadium' || /^model/.test(it.tag)) continue;
+    const e = [0, 1].map((i) => Math.hypot(it.poly[i + 1][0] - it.poly[i][0], it.poly[i + 1][1] - it.poly[i][1]));
+    if (Math.max(...e) > 3 && Math.min(...e) < 1.5 && it.y1 - it.y0 > 2.5) {
+      const m = T.locate(it.poly[0][0], it.poly[0][1]);
+      out.slabs.push(`${it.name} at s ${m ? Math.round(m.s) : '?'}, ${Math.max(...e).toFixed(1)} m long, ${(it.y1 - it.y0).toFixed(1)} m high`);
+    }
+  }
+}
 return out;

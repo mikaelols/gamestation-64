@@ -3,7 +3,7 @@
 //
 //   node vikersund-gp/drive/stills.mjs [--out <folder>] [--what route,opening,arrival,ring,yard,top] [--every 25]
 //                                      [--sizes 1280x720,2560x1080] [--models 0] [--from 0] [--to 1e9]
-//                                      [--buildings old|new] [--public <folder>] [--seeded]
+//                                      [--buildings old|new] [--public <folder>] [--seeded] [--frames]
 //
 // buildings: which town (DRIVE.md 10.6), old (the Oslo fronts, the default) or new. public: the folder served in place
 // of public/ (to take the same stills of another version, for comparing).
@@ -30,6 +30,7 @@ const MODELS = arg('models', '1') !== '0';
 const FROM = Number(arg('from', 0)), TO = Number(arg('to', 1e9));
 const BUILDINGS = arg('buildings', 'old');
 const SEEDED = process.argv.includes('--seeded');
+const FRAMES = process.argv.includes('--frames');
 const PUBLIC = path.resolve(arg('public', path.join(root, 'public')));
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -113,6 +114,21 @@ async function route(size, o, tag) {
 
 async function opening(size) {
   const page = await open(size, { seed: 1, difficulty: 'normal' });
+  // --frames: every frame of shots (a) and (b), stepped 1/30 s as the game runs them, to catch what pops in or out
+  if (FRAMES) {
+    for (let f = 0; ; f++) {
+      const st = await page.evaluate(() => {
+        const R = window.__vgp.drive.current;
+        return { phase: R.phase, t: R.op?.t ?? 0, b: R.op?.b ?? 0 };
+      });
+      if (st.phase !== 'opening' || st.t > 5.5 + st.b) break;
+      await frames(page, 2);
+      await page.screenshot({ path: path.join(OUT, `opframe-${size[0]}-${String(f).padStart(3, '0')}.jpg`), type: 'jpeg', quality: 85 });
+      await page.evaluate(() => window.__vgp.drive.debug.step(1 / 30));
+    }
+    await page.close();
+    return;
+  }
   for (const [k, tt] of [['a0', 0.2], ['a1', 3], ['a2', 5.3], ['b0', 6.2], ['b1', 9], ['b2', 12.5], ['b3', 14.5]]) {
     await page.evaluate((tt) => {
       const R = window.__vgp.drive.current;

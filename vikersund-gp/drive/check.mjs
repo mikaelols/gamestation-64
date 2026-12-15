@@ -431,6 +431,8 @@ if (!only || only === 'town') {
     report('no house shows a blank side', o.sides.exposed.length === 0, `${o.sides.fronts} houses, ${o.sides.dressed || 0} fire walls dressed, ${o.sides.own ? `${o.sides.own} sides whole of their own, ` : ''}${o.sides.exposed.length} bare${list(o.sides.exposed)}`);
     report('no two houses in one another', o.overlap.length === 0, `${o.houses} houses, ${o.overlap.length} faults${list(o.overlap)}`);
     report('nothing of a house past the kerb', o.kerb.length === 0, `${o.kerb.length} faults${list(o.kerb)}`);
+    report('no house cuts a landmark', o.inLandmark.length === 0, `${o.landmarkPoints} points of the landmarks' models, ${o.inLandmark.length} houses holding one${list(o.inLandmark)}`);
+    report('no bare slab: every wall carries something', o.slabs.length === 0, `${o.slabs.length} plain walls over 3 m long and 2.5 m high${list(o.slabs)}`);
     const built = await page.evaluate(() => window.__vgp.drive.current.street.town || 'old');
     report('the town asked for is the town built', built === town, built);
     report('the town builds without an error', errors.length === 0, errors.length ? errors.slice(0, 3).join('; ') : 'none');
