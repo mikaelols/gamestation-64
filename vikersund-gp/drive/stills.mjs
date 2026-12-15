@@ -3,7 +3,10 @@
 //
 //   node vikersund-gp/drive/stills.mjs [--out <folder>] [--what route,opening,arrival,ring,yard,top] [--every 25]
 //                                      [--sizes 1280x720,2560x1080] [--models 0] [--from 0] [--to 1e9]
+//                                      [--buildings old|new] [--public <folder>] [--seeded]
 //
+// buildings: which town (DRIVE.md 10.6), old (the Oslo fronts, the default) or new. public: the folder served in place
+// of public/ (to take the same stills of another version, for comparing).
 // route: the chase camera every `every` metres of the scripted driver's run (seed 1, normal), the traffic running.
 // ring, yard: the same along a shortcut. opening: the three shots. arrival: the arrival at Bislett.
 // top: a plan of each of the nine sections: the streets, rails, what stands beside them, the traffic's paths.
@@ -25,6 +28,9 @@ const EVERY = Number(arg('every', 25));
 const SIZES = arg('sizes', '1280x720,2560x1080').split(',').map((s) => s.split('x').map(Number));
 const MODELS = arg('models', '1') !== '0';
 const FROM = Number(arg('from', 0)), TO = Number(arg('to', 1e9));
+const BUILDINGS = arg('buildings', 'old');
+const SEEDED = process.argv.includes('--seeded');
+const PUBLIC = path.resolve(arg('public', path.join(root, 'public')));
 fs.mkdirSync(OUT, { recursive: true });
 
 const { chromium } = await import('playwright-core');
@@ -38,7 +44,7 @@ async function launch() {
   throw new Error('no Edge or Chrome to take the stills with');
 }
 
-const server = await serveDir(path.join(root, 'public'));
+const server = await serveDir(PUBLIC);
 const browser = await launch();
 const errors = [];
 
@@ -46,8 +52,22 @@ const errors = [];
 async function open(size, o) {
   const page = await browser.newPage({ viewport: { width: size[0], height: size[1] } });
   page.on('pageerror', (e) => errors.push(String(e.message || e)));
+  // --seeded: Math.random from a seed, so that two versions' stills can be compared pixel for pixel (the film's grain,
+  // the snowfall and the traffic's chance are drawn from it)
+  if (SEEDED)
+    await page.addInitScript(() => {
+      let a = 1952;
+      Math.random = () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    });
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto(`${server.url}/games/vikersund-gp/index.html${MODELS ? '' : '?models=0'}`, { waitUntil: 'load', timeout: 60000 });
+  const q = [MODELS ? '' : 'models=0', BUILDINGS === 'new' ? 'buildings=new' : ''].filter(Boolean).join('&');
+  await page.goto(`${server.url}/games/vikersund-gp/index.html${q ? `?${q}` : ''}`, { waitUntil: 'load', timeout: 60000 });
   await page.waitForFunction(() => window.__vgp?.drive?.run && window.__vgp?.driveWorld?.build && window.__vgp?.game, null, { timeout: 60000 });
   await page.evaluate((o) => {
     window.__vgp.drive.run(o).catch((e) => console.error('drive failed', e));

@@ -2982,3 +2982,21 @@ html.vgp-film24-on .vgp-card24 canvas {
   font-size: calc(0.75 * var(--u));
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
+
+/* the drive's card: the choice of the two towns (DRIVE.md 10.6) and the second town's credits */
+.vgp-drv-town {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(0.5 * var(--u));
+  margin-top: calc(0.5 * var(--u));
+}
+.vgp-drv-credits {
+  margin: calc(0.5 * var(--u)) 0 0;
+  font-size: 0.8em;
+  line-height: 1.4;
+  opacity: 0.75;
+}
+.vgp-drv-credits a {
+  color: inherit;
+}

@@ -65,6 +65,55 @@
       });
       return loading;
     };
+    // the second town's kit (drive-town-b.vgm and its pictures, vikersund-gp/models/DRIVE-TOWN-B.md): read only when
+    // that town is chosen; its parts apart from the first kit's
+    const loadedB = {};
+    let loadingB = null;
+    D.townB = () => {
+      if (loadingB) return loadingB;
+      loadingB = (async () => {
+        if (!useModels || !vgp.modelFile) return false;
+        try {
+          const file = await vgp.modelFile.load('./assets/models/drive-town-b.vgm');
+          const M = file.meta?.driveTownB;
+          if (!M) return false;
+          const pics = {};
+          await Promise.all(
+            Object.entries(M.pictures || {}).map(
+              ([k, p]) =>
+                new Promise((done) => {
+                  const img = new Image();
+                  img.onload = () => {
+                    const tx = new W.T.CanvasTexture(img);
+                    tx.colorSpace = 'srgb';
+                    tx.anisotropy = 8;
+                    tx.wrapS = tx.wrapT = p.wrap === 'repeat' ? 1000 : 1001; // RepeatWrapping, ClampToEdgeWrapping
+                    tx.needsUpdate = true;
+                    pics[k] = tx;
+                    done();
+                  };
+                  img.onerror = () => done();
+                  img.src = `./${p.file}`;
+                }),
+            ),
+          );
+          Object.assign(loadedB, file.parts);
+          D.metaB = M;
+          D.picsB = pics;
+          return true;
+        } catch (err) {
+          console.warn('[vgp] drive-town-b.vgm could not be read: the first town instead', err);
+          loadingB = null;
+          return false;
+        }
+      })();
+      return loadingB;
+    };
+    D.partB = (name) => {
+      const pt = loadedB[name] || null;
+      if (pt && !nameOf.has(pt)) nameOf.set(pt, name);
+      return pt;
+    };
     D.has = (name) => !!loaded[name];
     const nameOf = new WeakMap();
     D.part = (name) => {
@@ -1134,6 +1183,8 @@
       // the modelled kit (10.2) and landmarks (10.4) where their files are there, the stand-ins where not
       const KT = D.meta.driveTown || {};
       const kit = (n) => D.part(n);
+      // the second town (DRIVE.md 10.6): its buildings where the first stands its fronts, corner blocks and fire walls
+      const TB = o.town === 'new' && !!D.metaB && !!D.partB(D.metaB.order?.[0] + 'Snow') ? D.metaB : null;
       const LM = D.part('lmPalace') && D.meta.driveLandmarks?.parts ? Town.landmarks(T, D.meta.driveLandmarks.parts) : null;
       const blocked = (x, z, pad = 0) => !!LM && LM.inside(x, z, pad);
       const pick = (list, f = '#ffffff') => lin(list?.length ? list[Math.floor(r() * list.length)] : f);
@@ -1153,7 +1204,9 @@
           const nm = nameOf.get(pt) || '';
           // how far round it must be clear: a tree most of its crown (it must not come through a wall), a post 0.4 m
           const b = ptBounds(pt);
-          const rad = /^tree/.test(nm) ? Math.max(1.2, 0.88 * Math.max(-b[0], b[1], -b[2], b[3])) : 0.4;
+          // (in the second town a kiosk, a telephone box or a tram stop is kept out of the houses by its whole size: its
+          // shallow old houses leave less room behind the pavement)
+          const rad = /^tree/.test(nm) ? Math.max(1.2, 0.88 * Math.max(-b[0], b[1], -b[2], b[3])) : TB && /^(kiosk|phoneBox|sandBox|tramStop|trestle|bench)/.test(nm) ? Math.max(0.4, Math.max(-b[0], b[1], -b[2], b[3])) : 0.4;
           if (STANDING.test(nm)) deferred.push({ nm, x, z, rad, put: () => p0(pt, x, y, z, ...rest) });
           else p0(pt, x, y, z, ...rest);
           return B;
@@ -1162,7 +1215,7 @@
       };
       const chunkOf = (s) => {
         const k = Math.max(0, Math.floor(s / CH));
-        while (chunks.length <= k) chunks.push({ fronts: builder('front'), roofs: builder('roof'), things: builder('thing'), models: deferring(builder('model')), models2: deferring(builder('model2')), group: null });
+        while (chunks.length <= k) chunks.push({ fronts: builder('front'), roofs: builder('roof'), things: builder('thing'), models: deferring(builder('model')), models2: deferring(builder('model2')), tex: {}, group: null });
         return chunks[k];
       };
       /** a point d to the right of the route at s */
@@ -1465,7 +1518,10 @@
       }
 
       // the fronts of the street kit: each picked at random, placed with its foot on the pavement's back line
-      const FRONTS = ['frontA', 'frontB', 'frontC', 'frontD', 'frontE', 'frontFunkA', 'frontFunkB'].filter((n) => kit(n) && KT.fronts?.[n]);
+      const FRONTS = TB ? TB.order.filter((n) => TB.fronts[n] && (TB.fronts[n].parts || []).every((p) => D.partB(p.part))) : ['frontA', 'frontB', 'frontC', 'frontD', 'frontE', 'frontFunkA', 'frontFunkB'].filter((n) => kit(n) && KT.fronts?.[n]);
+      const KF = TB ? TB.fronts : KT.fronts || {};
+      // the length of street a front takes: the second town's buildings with what hangs past their ends, and a gap
+      const wOf = (n) => (TB ? KF[n].width + (KF[n].beside?.left || 0) + (KF[n].beside?.right || 0) + 0.3 : KF[n].width);
       const SHOPS = { 2: 1, 3: 1, 6: 1, 7: 1, 9: 1 };
       const sectionAt = (s) => main.sec[Math.min(main.n - 1, Math.max(0, Math.round(s / Town.STEP)))];
       // the Games' dressing on a front (7.3): its flags and garlands at the places its meta gives, on the busy streets
@@ -1507,8 +1563,10 @@
           }
         return true;
       };
-      const inHalls = (x, z) =>
-        halls.some((H) => {
+      // the second town's walls without what stands before them (steps, awnings): where a wire is tied
+      const wallsB = [];
+      const inHalls = (x, z, L = halls) =>
+        L.some((H) => {
           let c = false;
           for (let i = 0, j = H.length - 1; i < H.length; j = i++) {
             const [xi, zi] = H[i], [xj, zj] = H[j];
@@ -1550,6 +1608,7 @@
       /** the modelled front `name` with the middle of its foot at (cx, cz), its street (+z) along phi: false where it
        * would stand in a street or a landmark */
       function standFront(name, cx, cz, h, phi, sec, s, back = false) {
+        if (TB) return standB(name, cx, cz, h, phi, s, back);
         const F = KT.fronts[name];
         const len = F.width;
         const fw = (lx, lz) => [cx + lx * Math.sin(phi) + lz * Math.cos(phi), cz - lx * Math.cos(phi) + lz * Math.sin(phi)];
@@ -1563,7 +1622,7 @@
         if (!ok || !hallFree(quadOf(fw, -len / 2 + 0.4, len / 2 - 0.4, -5, -0.4)) || !crossFree(quadOf(fw, -len / 2 + 0.3, len / 2 - 0.3, -10.7, -0.3))) return false;
         halls.push(quadOf(fw, -len / 2, len / 2, -11, 0));
         // for check.mjs: its foot, and its two side walls (from the street's line to the back)
-        plan.halls.push({ q: halls[halls.length - 1], ends: [[fw(-len / 2, 0), fw(-len / 2, -11)], [fw(len / 2, 0), fw(len / 2, -11)]], s, back, name, y: h - 0.3, top: F.cornice || 16 });
+        plan.halls.push({ q: halls[halls.length - 1], core: quadOf(fw, -len / 2 + 0.4, len / 2 - 0.4, -5, -0.4), ends: [[fw(-len / 2, 0), fw(-len / 2, -11)], [fw(len / 2, 0), fw(len / 2, -11)]], s, back, name, y: h - 0.3, top: F.cornice || 16 });
         {
           const ch = chunkOf(s);
           const y = h - 0.3;
@@ -1594,6 +1653,66 @@
             }
           }
         }
+        return true;
+      }
+      /** the second town's building `name`, the middle of its length of street (wOf) at (cx, cz), its street (+z) along
+       * phi: its whole foot clear of the streets, the landmarks, the cross and back streets and the other houses. Its
+       * side walls are whole and fit to be seen (meta.driveTownB.sides): no fire wall, no corner block; nothing hung on
+       * it (no shops, clocks, flags, garlands or post boxes: they have no places on these fronts) */
+      // the cross traffic's ways (drive-town.js crossPath: the tram and the van at each crossing): a long tram's box
+      // swept along each, every metre from where it sets off, 0.3 m bigger all round (drive-traffic.js: the new tram at the first
+      // crossing is 15.4 m long, the old one at the second 11.5, both 2.3 wide; the van is shorter), which the second
+      // town's deep buildings keep out of (on a turn a tram's ends swing well past its rails)
+      let crossWays = null;
+      const nearWay = (Q) => {
+        if (!crossWays) {
+          crossWays = [];
+          for (const [ci, c] of T.crossings.entries())
+            for (const P0 of [T.crossPath(c, 1, -1, 1), T.crossPath(c, -1, 1, -1)]) {
+              const hl = (ci === 0 ? 15.4 : 11.5) / 2 + 0.3, hw = 2.3 / 2 + 0.3;
+              // from where the traffic sets off on it (drive-traffic.js across: at most 46 m out from the road's edge)
+              let u0 = 0;
+              while (u0 < P0.len && Math.abs(T.pathAt(P0, u0).b) > c.o.w / 2) u0 += 0.25;
+              for (let u = Math.max(0, u0 - 47); u <= P0.len; u += 1) {
+                const q = T.pathAt(P0, u);
+                const ch = Math.cos(q.head), sh = Math.sin(q.head);
+                crossWays.push([[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([a, b]) => [q.x + a * ch - b * sh, q.z + a * sh + b * ch]));
+              }
+            }
+        }
+        return crossWays.some((B) => overlaps(Q, B));
+      };
+      function standB(name, cx, cz, h, phi, s, back) {
+        const F = TB.fronts[name];
+        const bl = F.beside?.left || 0, br = F.beside?.right || 0;
+        const x0 = F.box.from[0], x1 = F.box.to[0], depth = -F.box.from[2];
+        const ox = (bl - br) / 2; // its origin from the middle of its length of street
+        const fw = (lx, lz) => [cx + (lx + ox) * Math.sin(phi) + lz * Math.cos(phi), cz - (lx + ox) * Math.cos(phi) + lz * Math.sin(phi)];
+        const pts = [];
+        for (const a of [x0, (3 * x0 + x1) / 4, (x0 + x1) / 2, (x0 + 3 * x1) / 4, x1]) for (const b of [1.4, -5, -depth / 2, -depth]) pts.push([a, b]);
+        const ok = pts.every(([a, b]) => {
+          const [x, z] = fw(a, b);
+          return !insideAny(x, z, 1.5) && !blocked(x, z, 1);
+        });
+        const fwd = F.box.to[2]; // steps, awnings, cornices and fire escapes before the wall
+        const foot = quadOf(fw, x0, x1, -depth, fwd);
+        const core = quadOf(fw, x0 + 0.4, x1 - 0.4, -depth + 0.4, -0.4);
+        if (!ok || !hallFree(core) || !crossFree(quadOf(fw, x0 + 0.3, x1 - 0.3, -depth + 0.3, fwd - 0.3)) || nearWay(foot)) return false;
+        halls.push(foot);
+        const wall = quadOf(fw, x0, x1, -depth, 0);
+        wallsB.push(wall);
+        // its side walls are its own, whole and fit to be seen (meta.driveTownB: sides): dressed, no fire wall on them
+        const hw = F.width / 2;
+        plan.halls.push({ q: foot, core, ends: [[fw(-hw, 0), fw(-hw, -depth)], [fw(hw, 0), fw(hw, -depth)]], s, back, name, y: h - 0.3, top: F.cornice || 16, dressed: [0, 1], own: true, wall });
+        const y = h - 0.3;
+        const ch = chunkOf(s);
+        const [px, pz] = fw(0, 0);
+        plan.items.push({ tag: 'front', name, poly: foot, y0: y, y1: y + (F.top || F.cornice || 16), x: px, z: pz, phi });
+        for (const p of F.parts || []) {
+          const key = p.picture + (p.masked ? '#m' : '');
+          (ch.tex[key] || (ch.tex[key] = builder())).part(D.partB(p.part), px, y, pz, phi);
+        }
+        if (F.snow && D.partB(F.snow)) ch.models.part(D.partB(F.snow), px, y, pz, phi);
         return true;
       }
       /** a villa in its garden behind a picket fence on the pavement's back line: returns the length used */
@@ -1647,7 +1766,7 @@
       const WING = (CF?.corner?.wing || 16) - 0.5;
       /** a corner block at sc on `side`, its street wing running from sc along dir (±1): the s it ends at, or null */
       function cornerAt(sc, side, dir, fr = null) {
-        if (!kit('frontCorner') || !CF) return null;
+        if (TB || !kit('frontCorner') || !CF) return null;
         const q = T.pointAt(sc);
         // fr: a cross street's own frame (its corner foot o, u along the route, v away from it)
         const o = fr ? fr.o : P(sc, side * (q.w / 2 + 4.5));
@@ -1687,7 +1806,7 @@
         // (far: the end of the wing away from the route, seen down the side street: dressed, not checked)
         const ex = [[fw(WING + 0.5, 0), fw(WING + 0.5, 11)]], ez = [[fw(0, WING + 0.5), fw(11, WING + 0.5)]];
         const cy = o.h - 0.3, ct = CF.cornice || 17;
-        plan.halls.push({ q: wings[0], ends: alongX ? ex : [], far: alongX ? [] : ex, s: sc, name: 'frontCorner', y: cy, top: ct }, { q: wings[1], ends: alongX ? [] : ez, far: alongX ? ez : [], s: sc, name: 'frontCorner', y: cy, top: ct });
+        plan.halls.push({ q: wings[0], core: quadOf(fw, 0.4, WING, 0.4, 10.6), ends: alongX ? ex : [], far: alongX ? [] : ex, s: sc, name: 'frontCorner', y: cy, top: ct }, { q: wings[1], core: quadOf(fw, 0.4, 10.6, 0.4, WING), ends: alongX ? [] : ez, far: alongX ? ez : [], s: sc, name: 'frontCorner', y: cy, top: ct });
         const ch = chunkOf(sc);
         const y = o.h - 0.3;
         ch.models.part(kit('frontCorner'), o.x, y, o.z, phi, pick(KT.tints?.fronts), pick(KT.tints?.blinds));
@@ -1774,7 +1893,7 @@
         return blocked(q.x, q.z, 1.5);
       });
       if (FRONTS.length) {
-        const widths = FRONTS.map((n) => KT.fronts[n].width);
+        const widths = FRONTS.map((n) => wOf(n));
         const minW = Math.min(...widths);
         for (const side of [-1, 1]) {
           // the runs of s where a front can stand
@@ -1813,29 +1932,39 @@
               const left = faceLen(s, a1, side);
               if (left < minW) break;
               let fit = FRONTS.filter((n) => {
-                const rest = left - KT.fronts[n].width - 0.05;
+                const rest = left - wOf(n) - 0.05;
                 return rest >= -0.1 && (rest < 1.8 || rest >= minW);
               });
-              if (!fit.length) fit = FRONTS.filter((n) => KT.fronts[n].width <= left);
+              if (!fit.length) fit = FRONTS.filter((n) => wOf(n) <= left);
+              // the second town mixed by street: the tall blocks on the wide streets, the low ones and the small
+              // houses in the narrow ones
+              const isOld = (n) => /^nbOld/.test(n);
+              if (TB) {
+                const wide = T.pointAt(s).w >= 12;
+                const pref = fit.filter((n) => (wide ? KF[n].cornice >= 15 && !isOld(n) : KF[n].cornice < 17 || KF[n].width <= 12));
+                if (pref.length) fit = pref;
+              }
               // on a bend a straight front stands out of the curved line of its row by L² / 8R at its ends: keep that
               // under 0.6 m, or take the narrowest
               {
                 const k = Math.abs(main.k[Math.min(main.n - 1, Math.round((s + 8) / Town.STEP))] || 0) / Math.max(0.3, faceK(s + 8, side));
                 const maxL = k > 1e-4 ? Math.sqrt((8 * 0.6) / k) : 99;
-                const flat = fit.filter((n) => KT.fronts[n].width <= maxL);
+                const flat = fit.filter((n) => wOf(n) <= maxL);
                 if (flat.length) fit = flat;
                 else if (fit.length) {
-                  const w = Math.min(...fit.map((n) => KT.fronts[n].width));
-                  fit = fit.filter((n) => KT.fronts[n].width === w);
+                  const w = Math.min(...fit.map((n) => wOf(n)));
+                  fit = fit.filter((n) => wOf(n) === w);
                 }
               }
               for (let i = fit.length - 1; i > 0; i--) {
                 const j = Math.floor(r() * (i + 1));
                 [fit[i], fit[j]] = [fit[j], fit[i]];
               }
+              // the three small old houses now and then, between the blocks: tried last unless their turn comes up
+              if (TB && r() > 0.25) fit = [...fit.filter((n) => !isOld(n)), ...fit.filter(isOld)];
               let put = false;
               for (const n of fit) {
-                const e = faceEnd(s, side, KT.fronts[n].width);
+                const e = faceEnd(s, side, wOf(n));
                 if (!modelFront(s, side, sectionAt(s), T.pointAt(s).w / 2 + 4.5, n, e - s)) continue;
                 if (wallFrom !== null) yardWall(wallFrom, s, side);
                 wallFrom = null;
@@ -1958,16 +2087,56 @@
           // front cannot stand (a street, a landmark, a house), the next a metre on
           let a = -c.reach - 26;
           while (a < c.reach + 26) {
-            const fit = FRONTS.filter((n) => a + KT.fronts[n].width <= c.reach + 28);
+            const fit = FRONTS.filter((n) => a + wOf(n) <= c.reach + 28);
             if (!fit.length) break;
+            if (TB) {
+              // the second town: each of its buildings tried in turn (a deep one may not fit where a shallow one does)
+              for (let i = fit.length - 1; i > 0; i--) {
+                const j = Math.floor(r() * (i + 1));
+                [fit[i], fit[j]] = [fit[j], fit[i]];
+              }
+              const n = fit.find((n) => {
+                const m = c.at(a + wOf(n) / 2, bf);
+                return standFront(n, m.x, m.z, c.o.h, phi, sectionAt(c.s), c.s, true);
+              });
+              a += n ? wOf(n) + 0.2 : 1;
+              continue;
+            }
             const n = fit[Math.floor(r() * fit.length)];
-            const L = KT.fronts[n].width;
+            const L = wOf(n);
             const m = c.at(a + L / 2, bf);
             if (standFront(n, m.x, m.z, c.o.h, phi, sectionAt(c.s), c.s, true)) a += L + 0.2;
             else a += 1;
           }
         }
       }
+
+      // the second town has no corner blocks: along each cross street, between the route's rows and the back street,
+      // its buildings face the cross street where there is room (behind a row's shallow house, beside a deep one)
+      if (TB)
+        for (const c of T.crossings) {
+          const AW = c.half + c.walk;
+          for (const side of [-1, 1])
+            for (const dir of [-1, 1]) {
+              const phi = c.o.psi + (dir > 0 ? Math.PI : 0); // its street (+z) towards the cross street's middle
+              let b = c.o.w / 2 + 4.5;
+              const end = c.back - c.backHalf - 2.5;
+              while (b < end - 4) {
+                const fit = FRONTS.filter((n) => b + wOf(n) <= end);
+                if (!fit.length) break;
+                for (let i = fit.length - 1; i > 0; i--) {
+                  const j = Math.floor(r() * (i + 1));
+                  [fit[i], fit[j]] = [fit[j], fit[i]];
+                }
+                // (its length of street runs away from the route: its left end at b when it faces back along the route)
+                const n = fit.find((n) => {
+                  const m = c.at(dir * AW, side * (b + wOf(n) / 2));
+                  return standFront(n, m.x, m.z, c.o.h, phi, sectionAt(c.s), c.s, true);
+                });
+                b += n ? wOf(n) + 0.2 : 1;
+              }
+            }
+        }
 
       // the shut side streets end, past their corner blocks, in a house across them, looking back at the route
       for (const m of MOUTHS) {
@@ -1976,7 +2145,7 @@
           const q = T.pointAt(m.s);
           const set = q.w / 2 + 4.5 + WING + 1.5; // the fronts' line, beyond the corners' wings
           const phi = q.psi - side * (Math.PI / 2);
-          for (const n of ['frontB', 'frontD', 'frontA'].filter((n) => KT.fronts?.[n] && kit(n))) {
+          for (const n of TB ? FRONTS.filter((n) => wOf(n) >= 10 && wOf(n) <= 13) : ['frontB', 'frontD', 'frontA'].filter((n) => KT.fronts?.[n] && kit(n))) {
             const f = T.pointAt(m.s, side * set);
             if (standFront(n, f.x, f.z, q.h, phi, sectionAt(m.s), m.s, true)) break;
           }
@@ -2002,7 +2171,7 @@
         const ads = builder('gable');
         let nAds = 0;
         for (const H of plan.halls) {
-          if (H.y == null) continue;
+          if (H.y == null || H.own) continue;
           const [hx, hz] = [H.q.reduce((s, p) => s + p[0], 0) / 4, H.q.reduce((s, p) => s + p[1], 0) / 4];
           for (const [ei, [a, b]] of [...H.ends, ...(H.far || [])].entries()) {
             const ex = b[0] - a[0], ez = b[1] - a[1], el = Math.hypot(ex, ez);
@@ -2174,7 +2343,7 @@
           const wallAt = (side) => {
             for (let d = q.w / 2 + 1; d < q.w / 2 + 7; d += 0.1) {
               const p = P(s, side * d);
-              if (inHalls(p.x, p.z) || blocked(p.x, p.z)) return P(s, side * (d - 0.1));
+              if ((TB ? inHalls(p.x, p.z, wallsB) : inHalls(p.x, p.z)) || blocked(p.x, p.z)) return P(s, side * (d - 0.1));
             }
             return null;
           };
@@ -2552,6 +2721,15 @@
         owned.push(g);
       }
       if (runnerAt) chunkOf(T.finish).models.part(kit('runner'), runnerAt.x, runnerAt.y, runnerAt.z, runnerAt.phi);
+      const matsB = {};
+      const matB = (key) => {
+        if (matsB[key]) return matsB[key];
+        const [pic, m] = key.split('#');
+        const masked = m === 'm';
+        const mat = W.lambert({ map: D.picsB?.[pic] || null, ...(masked ? { alphaTest: TB?.alphaTest ?? 0.5, side: 2 } : {}) });
+        owned.push(mat);
+        return (matsB[key] = mat);
+      };
       for (let k = 0; k < chunks.length; k++) {
         const ch = chunks[k];
         const g = new Group();
@@ -2560,6 +2738,17 @@
           const geo = b.geometry();
           const mesh = new Mesh(geo, m);
           mesh.castShadow = shadow;
+          mesh.receiveShadow = true;
+          g.add(mesh);
+          owned.push(geo);
+        }
+        // the second town's buildings: a mesh for each picture (DRIVE-TOWN-B.md: the picture times the corner colour
+        // times the light; the masked ones cut at half and seen from both sides)
+        for (const [key, b] of Object.entries(ch.tex)) {
+          if (!b.size()) continue;
+          const geo = b.geometry();
+          const mesh = new Mesh(geo, matB(key));
+          mesh.castShadow = true;
           mesh.receiveShadow = true;
           g.add(mesh);
           owned.push(geo);
@@ -2802,6 +2991,7 @@
         intro,
         palaceAt,
         plan,
+        town: TB ? 'new' : 'old',
         stadium: St,
         hasPrincess: !!princess,
         /** where the Princess is in the world while she walks, or null */

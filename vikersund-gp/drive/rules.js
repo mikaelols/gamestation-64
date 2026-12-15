@@ -63,7 +63,7 @@ const sOf = (x, z) => Math.round(T.locate(x, z)?.s ?? -1);
 // ---------- what stands ----------
 // the buildings: the fronts' and corner blocks' feet, the landmarks' outlines, the stadium's and the villas' boxes
 const buildings = [];
-for (const h of plan.halls) buildings.push({ P: h.q, what: h.name });
+for (const h of plan.halls) buildings.push({ P: h.q, W: h.wall, what: h.name }); // W: its walls alone, without its steps and awnings (the second town)
 for (const p of LM?.list || []) if (p.poly) buildings.push({ P: p.poly, what: p.part });
 for (const it of plan.items) if (it.tag === 'stadium' || /^villa/.test(it.name)) buildings.push({ P: it.poly, what: it.name });
 // the street's furniture and its walls: what a vehicle must not go through
@@ -183,7 +183,8 @@ out.standing = [];
       // its ends may be on a wall (a lamp's span hangs from the houses): 0.15 m in is in the wall
       const L = Math.hypot(bx - ax, bz - az) || 1, f = Math.min(1 - 0.15 / L, Math.max(0.15 / L, k / 20));
       const x = ax + (bx - ax) * f, z = az + (bz - az) * f;
-      const b = inBuilding(x, z);
+      // (a wire is tied high on the wall, above the steps and awnings that stand before it)
+      const b = cand([[x, z]]).find((o) => !o.F && inPoly(x, z, o.W || o.P));
       if (b) {
         out.rails.push(`a wire at s ${sOf(x, z)} through ${b.what}`);
         break;
@@ -333,8 +334,10 @@ out.standing = [];
     out.sides.fronts++;
     for (const [ei, [a, b]] of h.ends.entries()) {
       // a fire wall, plastered (and perhaps an advertisement painted on it): dressed, not blank
+      // (the second town's: the building's own side wall, whole and fit to be seen)
       if (h.dressed?.includes(ei)) {
-        out.sides.dressed = (out.sides.dressed || 0) + 1;
+        if (h.own) out.sides.own = (out.sides.own || 0) + 1;
+        else out.sides.dressed = (out.sides.dressed || 0) + 1;
         continue;
       }
       // 0.8 m out from the wall's middle, square to it
@@ -363,5 +366,32 @@ out.standing = [];
       else if (bare > 0.3) out.sides.slivers = (out.sides.slivers || 0) + 1;
     }
   }
+}
+// ---------- 5. no two houses in one another; nothing of a house past the kerb ----------
+{
+  out.overlap = [];
+  out.kerb = [];
+  const H = plan.halls.filter((h) => h.core);
+  for (let i = 0; i < H.length; i++)
+    for (let j = i + 1; j < H.length; j++) {
+      if (H[i].name === 'frontCorner' && H[j].name === 'frontCorner' && H[i].s === H[j].s) continue; // one corner's two wings
+      if (overlaps(H[i].core, H[j].core)) out.overlap.push(`${H[i].name} (s ${Math.round(H[i].s)}) and ${H[j].name} (s ${Math.round(H[j].s)})`);
+    }
+  // the kerb: no point of a house's foot (with what stands before its wall) on a carriageway
+  for (const h of plan.halls) {
+    const Q = h.q;
+    let worst = 0;
+    for (let k = 0; k < Q.length; k++) {
+      const [x0, z0] = Q[k], [x1, z1] = Q[(k + 1) % Q.length];
+      const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.5));
+      for (let m = 0; m <= n; m++) {
+        const x = x0 + ((x1 - x0) * m) / n, z = z0 + ((z1 - z0) * m) / n;
+        const a = T.locateAll(x, z);
+        if (a.c >= 0 && a.margin > worst) worst = a.margin;
+      }
+    }
+    if (worst > 0.05) out.kerb.push(`${h.name} (s ${Math.round(h.s)}) ${worst.toFixed(1)} m on the street`);
+  }
+  out.houses = plan.halls.length;
 }
 return out;

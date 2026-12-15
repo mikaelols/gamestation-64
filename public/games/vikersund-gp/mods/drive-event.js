@@ -23,6 +23,10 @@
       nb: 'Snø og is i gatene, trikker som aldri viker, folk som går ut i gata. Hornet (H) varsler dem; hver person du kjører på koster %1 s.',
     },
     best: { en: 'Your best: %1', nb: 'Din beste: %1' },
+    town: { en: 'Town', nb: 'Byen' },
+    townOld: { en: 'Oslo fronts', nb: 'Oslo-fasader' },
+    townNew: { en: 'New buildings', nb: 'Nye bygninger' },
+    credits: { en: 'The new buildings: ', nb: 'De nye bygningene: ' },
     go: { en: 'Drive', nb: 'Kjør' },
     opened: {
       en: 'Bislett, 15 February 1952. Princess Ragnhild declares the VI Olympic Winter Games open.',
@@ -44,7 +48,13 @@
     a.forEach((v, i) => (s = s.replace(`%${i + 1}`, v)));
     return s;
   };
-  const el = (tag, cls, kids) => vgp.el(tag, cls, kids);
+  const el = (tag, cls, kids, attrs) => vgp.el(tag, cls, kids, attrs);
+  // the two packs the second town is made from (DRIVE.md 10.6; meta.driveTownB.credits), CC BY 4.0
+  const CREDITS = [
+    { title: 'Brownstone Building Set - Low poly model', author: 'Daniel Zhabotinsky', url: 'https://sketchfab.com/3d-models/brownstone-building-set-low-poly-model-b15e6344acd844eabc823e1cc8332574' },
+    { title: 'Old Building Pack | Lowpoly', author: 'Fridqeir', url: 'https://sketchfab.com/3d-models/old-building-pack-lowpoly-081eccb97be8429c83b2e9fb407727e7' },
+  ];
+  const LICENCE = 'http://creativecommons.org/licenses/by/4.0/';
 
   vgp.ready((game) => {
     const kit = () => vgp.olympics.kit;
@@ -69,13 +79,41 @@
       k.panel({
         title: t(TX.title),
         sub: t(TX.sub),
-        body: [k.note(t(TX.errand)), k.note(t(TX.clock, vgp.drive.fmt(D.clock)), 'strong'), k.note(t(TX.hints, String(D.penalty))), best ? k.note(t(TX.best, vgp.drive.fmt(best))) : null].filter(Boolean),
+        body: [k.note(t(TX.errand)), k.note(t(TX.clock, vgp.drive.fmt(D.clock)), 'strong'), k.note(t(TX.hints, String(D.penalty))), best ? k.note(t(TX.best, vgp.drive.fmt(best))) : null, townChoice(before)].filter(Boolean),
         buttons: [
           { label: t(TX.go), fn: () => drive() },
           { label: k.t(k.T.quit), kind: 'ghost', fn: () => k.askQuit(before) },
         ],
         onEsc: () => k.askQuit(before),
       });
+    }
+
+    /** the choice of the two towns (DRIVE.md 10.6), remembered for the event, Practice and the test address; and the
+     * second town's credits while it is chosen */
+    function townChoice(again) {
+      if (!vgp.drive?.town) return null;
+      const now = vgp.drive.town();
+      const opt = (v, label) =>
+        el('button', `mb-btn small ${now === v ? 'primary' : 'ghost'}`, t(label), {
+          type: 'button',
+          'aria-pressed': String(now === v),
+          onclick: () => {
+            vgp.drive.setTown(v);
+            again();
+          },
+        });
+      const kids = [el('div', 'vgp-drv-town', [el('span', '', `${t(TX.town)}:`), opt('old', TX.townOld), opt('new', TX.townNew)])];
+      if (now === 'new') kids.push(credits());
+      return el('div', '', kids);
+    }
+    function credits() {
+      const items = [];
+      CREDITS.forEach((c, i) => {
+        if (i) items.push('; ');
+        items.push(`“`, el('a', '', c.title, { href: c.url, target: '_blank', rel: 'noopener' }), `” by ${c.author}`);
+      });
+      items.push(', ', el('a', '', 'CC BY 4.0', { href: LICENCE, target: '_blank', rel: 'noopener' }), '.');
+      return el('p', 'vgp-drv-credits', [t(TX.credits), ...items]);
     }
 
     async function drive() {

@@ -6,7 +6,7 @@ import { serveDir } from '../../server/forge/runner/index.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { chromium } = await import('playwright-core');
 const [file, w = '1280', h = '720', q = ''] = process.argv.slice(2);
-const server = await serveDir(path.join(root, 'public'));
+const server = await serveDir(process.env.VGP_PUBLIC || path.join(root, 'public')); // VGP_PUBLIC: another folder served, to compare versions
 const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: +w, height: +h } });
 page.on('pageerror', (e) => console.log('pageerror', e.message));

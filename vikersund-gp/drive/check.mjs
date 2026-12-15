@@ -395,10 +395,14 @@ if (!only || only === 'town') {
   else {
     const { serveDir } = await import('../../server/forge/runner/index.js');
     server = await serveDir(path.join(root, 'public'));
+  }
+  // both towns (DRIVE.md 10.6): the Oslo fronts, and the new buildings (?buildings=new)
+  for (const town of browser ? (process.env.TOWN ? [process.env.TOWN] : ['old', 'new']) : []) {
+    console.log(`   the ${town === 'new' ? 'second town (new buildings)' : 'first town (Oslo fronts)'}`);
     const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`${server.url}/games/vikersund-gp/index.html`, { waitUntil: 'load' });
+    await page.goto(`${server.url}/games/vikersund-gp/index.html?buildings=${town}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__vgp?.drive?.run && window.__vgp?.game, null, { timeout: 60000 });
     await page.evaluate(() => {
       const V = window.__vgp.drive;
@@ -424,8 +428,13 @@ if (!only || only === 'town') {
     // a single 10° ray between two bare crowns (each taken as a 5 m square) is a gap in the trees, not an open view
     const wide = o.views.open.filter((x) => !/\(1 of 36/.test(x));
     report('the views end in the town or its trees before the haze', wide.length === 0 && o.views.open.length <= 6, `${o.views.open.length} of ${o.views.points} points with a way open to ${o.views.reach} m, ${wide.length} with more than one${list(o.views.open)}`);
-    report('no house shows a blank side', o.sides.exposed.length === 0, `${o.sides.fronts} houses, ${o.sides.dressed || 0} fire walls dressed, ${o.sides.exposed.length} bare${list(o.sides.exposed)}`);
+    report('no house shows a blank side', o.sides.exposed.length === 0, `${o.sides.fronts} houses, ${o.sides.dressed || 0} fire walls dressed, ${o.sides.own ? `${o.sides.own} sides whole of their own, ` : ''}${o.sides.exposed.length} bare${list(o.sides.exposed)}`);
+    report('no two houses in one another', o.overlap.length === 0, `${o.houses} houses, ${o.overlap.length} faults${list(o.overlap)}`);
+    report('nothing of a house past the kerb', o.kerb.length === 0, `${o.kerb.length} faults${list(o.kerb)}`);
+    const built = await page.evaluate(() => window.__vgp.drive.current.street.town || 'old');
+    report('the town asked for is the town built', built === town, built);
     report('the town builds without an error', errors.length === 0, errors.length ? errors.slice(0, 3).join('; ') : 'none');
+    await page.close();
     console.log('');
   }
   await browser?.close();

@@ -11,6 +11,9 @@
 //   vgp.drive.leave()        out of the town at once, the jumping world back
 //   vgp.drive.active         true while the town is up
 //   vgp.drive.reference()    the scripted driver's time on normal (cached)
+//   vgp.drive.town()         the town chosen: 'old' (the Oslo fronts) or 'new' (the second town's buildings,
+//                            DRIVE.md 10.6); ?buildings=new|old over the card's choice (drive.v1.town)
+//   vgp.drive.setTown(t)     choose it (remembered)
 //
 // For testing: ?drive=1 goes straight into a run alone; &auto=1 lets the scripted driver drive it (&shortcut=ring or
 // yard to take one); &difficulty=easy|normal|hard. `vgp.drive.current` is the run on screen;
@@ -129,7 +132,18 @@
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     let R = null; // the run on screen
-    const R0 = { street: null, release: null };
+    const R0 = { street: null, release: null, town: 'old' };
+    // the two towns (DRIVE.md 10.6): the address's ?buildings= first, then the card's choice, remembered
+    V.town = () => {
+      const q = params.get('buildings');
+      if (q === 'new' || q === 'old') return q;
+      return vgp.store.get('drive.v1', {}).town === 'new' ? 'new' : 'old';
+    };
+    V.setTown = (t) => {
+      const all = vgp.store.get('drive.v1', {});
+      all.town = t === 'new' ? 'new' : 'old';
+      vgp.store.set('drive.v1', all);
+    };
 
     // ---------- keys ----------
     const held = { left: false, right: false, up: false, down: false, hand: false, horn: false };
@@ -956,11 +970,22 @@
 
     // ---------- a run ----------
     V.run = async (o = {}) => {
-      await Promise.all([W.models?.(), DW.models?.()]);
+      let town = o.town || V.town();
+      await Promise.all([W.models?.(), DW.models?.(), town === 'new' ? DW.townB?.() : null]);
+      if (town === 'new' && !DW.metaB) town = 'old'; // its file missing: the first town
       if (R) finishRun();
       const T = Town.town();
+      if (R0.street && R0.town !== town) {
+        // the other town chosen while the street is up: the new one in its place
+        const old = R0.street;
+        R0.street = DW.build(T, { era: 1952, town });
+        R0.town = town;
+        W.swap(R0.street);
+        old.dispose();
+      }
       if (!R0.street) {
-        R0.street = DW.build(T, { era: 1952 });
+        R0.street = DW.build(T, { era: 1952, town });
+        R0.town = town;
         R0.release = vgp.lockInput();
         W.enter(R0.street);
         vgp.ui()?.classList.add('vgp-drv');

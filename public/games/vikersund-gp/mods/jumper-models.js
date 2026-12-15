@@ -58,7 +58,10 @@
       const normal = nrm && new Float32Array(n * 3);
       const colour = new Float32Array(n * 3);
       const zone = new Float32Array(n);
-      const uv = uvs && Float32Array.from(uvs, (v) => v / 65535);
+      // uv between 0 and 1, or between the part's uvMin and uvMax when it has them (a picture repeated across a wall)
+      const uv = uvs && (e.uvMin
+        ? Float32Array.from(uvs, (v, i) => e.uvMin[i & 1] + (v / 65535) * (e.uvMax[i & 1] - e.uvMin[i & 1]))
+        : Float32Array.from(uvs, (v) => v / 65535));
       for (let i = 0; i < n; i++) {
         for (let a = 0; a < 3; a++) {
           position[i * 3 + a] = e.min[a] + (pos[i * 3 + a] / 65535) * (e.max[a] - e.min[a]);
