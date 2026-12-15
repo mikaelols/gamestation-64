@@ -40,6 +40,16 @@ const overlaps = (A, B) => {
     }
   return true;
 };
+// any outlines touching, convex or not: a corner of one inside the other, or two sides crossing
+const cross = (a, b, c, d) => {
+  const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+};
+const touches = (A, B) => {
+  if (A.some(([x, z]) => inPoly(x, z, B)) || B.some(([x, z]) => inPoly(x, z, A))) return true;
+  for (let i = 0; i < A.length; i++) for (let j = 0; j < B.length; j++) if (cross(A[i], A[(i + 1) % A.length], B[j], B[(j + 1) % B.length])) return true;
+  return false;
+};
 const shrink = (P, by) => {
   const cx = P.reduce((a, p) => a + p[0], 0) / P.length, cz = P.reduce((a, p) => a + p[1], 0) / P.length;
   return P.map(([x, z]) => {
@@ -69,28 +79,125 @@ const near = (list, P, pad = 0) => {
   return list.filter((o) => o.P.some(([x, z]) => Math.abs(x - cx) < 80 && Math.abs(z - cz) < 80));
 };
 
-// ---------- 1. the scripted paths: a run of the scripted driver with the traffic, its things every 0.2 s ----------
-{
-  const run = new Town.Run(T, { difficulty: 'normal', driver: {}, seed: 1 });
-  const seen = new Map();
-  for (let i = 0; i < 60 * 150 && run.state === 'run'; i++) {
-    run.step({});
-    if (i % 12) continue;
-    for (const it of run.traffic.items) {
-      if (it.state === 'wait' || it.state === 'gone' || it.state === 'free' || it.state === 'shoved' || it.state === 'down' || it.x == null) continue;
-      const key = `${it.id}`;
-      if (seen.get(key) >= 3) continue; // three faults a thing are enough to show it
-      const P = shrink(box(it.x, it.z, it.psi, (it.len || 0.6) / 2, (it.wid || 0.6) / 2), 0.15);
-      const list = it.person ? near(buildings, P) : [...near(buildings, P), ...near(furniture, P)];
-      // people step over the banks where they cross; the parked cars are in the banks
-      const hit = list.find((o) => !(o.bank && (it.person || it.kind === 'parked')) && overlaps(P, o.P));
-      // the parked and standing things against each other
-      const other = it.mode === 'still' || it.person ? null : run.traffic.items.find((q) => q !== it && q.kind === 'parked' && Math.hypot(q.x - it.x, q.z - it.z) < 8 && overlaps(P, box(q.x, q.z, q.psi, q.len / 2, q.wid / 2)));
-      if (hit || other) {
-        seen.set(key, (seen.get(key) || 0) + 1);
-        (it.mode === 'still' ? out.stills : out.paths).push(`${it.kind}#${it.id} at s ${sOf(it.x, it.z)} in ${hit ? hit.what : 'a parked car'}`);
+// ---------- 1. the paths: every thing at every step of its life, for seeds 1 to 5 on every difficulty ----------
+// Nothing is let off: a thing waiting for its trigger, behind the car, far from it, out of the camera's view, shoved
+// or knocked down is tested like any other, against every building in the town (the back rows too)
+const CELL = 24;
+const grid = new Map();
+const addTo = (o) => {
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (const [x, z] of o.P) {
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x);
+    z0 = Math.min(z0, z);
+    z1 = Math.max(z1, z);
+  }
+  for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
+    for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) {
+      const k = i + ',' + j;
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(o);
+    }
+};
+for (const b of buildings) addTo(b);
+for (const f of furniture) addTo(f);
+const cand = (P) => {
+  const set = new Set();
+  for (const [x, z] of P) for (const o of grid.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) || []) set.add(o);
+  return [...set];
+};
+const inBuilding = (x, z) => cand([[x, z]]).find((o) => !o.F && inPoly(x, z, o.P));
+for (const f of furniture) f.F = true;
+// on a drawn street: a vehicle's middle on a road (main, a shortcut, a cross street or its back street) or at its kerb,
+// a person's on the road or its pavement
+const ways = [...plan.cross, ...(LM?.list || []).filter((p) => p.gate).map((p) => p.gate)]; // the cross streets, the brewery's gateway
+const onStreet = (x, z, pad) => T.locateAll(x, z).margin > -pad || ways.some((Q) => inPoly(x, z, Q));
+out.offStreet = [];
+out.runs = 0;
+out.steps = 0;
+for (const seed of [1, 2, 3, 4, 5])
+  for (const difficulty of ['easy', 'normal', 'hard']) {
+    const run = new Town.Run(T, { difficulty, driver: {}, seed });
+    const seen = new Map();
+    out.runs++;
+    for (let i = 0; i < 200 * 120 && run.state !== 'done'; i++) { // 120 steps a second (drive-physics.js DT), to the stadium's bay and on
+      run.step({});
+      out.steps++;
+      for (const it of run.traffic.items) {
+        if (it.state === 'gone' || it.x == null) continue;
+        const key = `${it.id}`;
+        if (seen.get(key) >= 2) continue; // two faults a thing are enough to show it
+        // a tram on its rails, its whole length: along, on a track of a stretch of rails; across, on a crossing's way
+        if (it.kind === 'tram' && it.mode === 'along' && !T.rails.along.some((rl) => it.s - it.len / 2 >= rl.s0 - 0.5 && it.s + it.len / 2 <= rl.s1 + 0.5 && rl.tracks.some((tk) => Math.abs(tk - it.d) < 0.3))) {
+          seen.set(key, (seen.get(key) || 0) + 1);
+          out.offStreet.push(`seed ${seed} ${difficulty}: tram#${it.id} (${it.state}) at s ${it.s.toFixed(0)}, d ${it.d.toFixed(1)} off its rails`);
+        }
+        if (it.kind === 'tram' && it.mode === 'across' && !it.path) out.offStreet.push(`tram#${it.id} across with no rails`);
+        if (!onStreet(it.x, it.z, it.person ? 5 : 1.2)) {
+          seen.set(key, (seen.get(key) || 0) + 1);
+          out.offStreet.push(`seed ${seed} ${difficulty}: ${it.kind}#${it.id} (${it.state}) at s ${sOf(it.x, it.z)} off the streets`);
+        }
+        const P = shrink(box(it.x, it.z, it.psi, (it.len || 0.6) / 2, (it.wid || 0.6) / 2), 0.15);
+        // a building for everything; the furniture and the walls for a vehicle (people step over the banks where they
+        // cross; the parked cars are in the banks)
+        const hit = cand(P).find((o) => (!o.F || !it.person) && !(o.bank && (it.person || it.kind === 'parked')) && (o.F ? overlaps(P, o.P) : touches(P, o.P)));
+        // the parked and standing things against each other
+        const other = it.mode === 'still' || it.person ? null : run.traffic.items.find((q) => q !== it && q.kind === 'parked' && Math.abs(q.x - it.x) < 8 && Math.abs(q.z - it.z) < 8 && overlaps(P, box(q.x, q.z, q.psi, q.len / 2, q.wid / 2)));
+        if (hit || other) {
+          seen.set(key, (seen.get(key) || 0) + 1);
+          (it.mode === 'still' ? out.stills : out.paths).push(`seed ${seed} ${difficulty}: ${it.kind}#${it.id} (${it.state}) at s ${sOf(it.x, it.z)} in ${hit ? hit.what : 'a parked car'}`);
+        }
       }
     }
+  }
+
+// ---------- 1b. what stands in the street: the rails, the wires, the trees, lamps, poles and furniture ----------
+// none of it in a building's or a landmark's foot, anywhere in the town
+out.rails = [];
+out.standing = [];
+{
+  const G2 = T.rails.gauge;
+  for (const rl of T.rails.along)
+    for (let s = rl.s0; s <= rl.s1; s += 0.5)
+      for (const tk of rl.tracks)
+        for (const g of [-G2, G2]) {
+          const p = T.pointAt(s, tk + g);
+          const b = inBuilding(p.x, p.z);
+          if (b && out.rails.length < 40) out.rails.push(`the rails along at s ${Math.round(s)} in ${b.what}`);
+        }
+  for (const c of T.crossings) {
+    if (!T.rails.across.some((rl) => Math.abs(rl.s - c.s) < 1)) continue;
+    for (const P0 of [T.crossPath(c, 1, -1, 1), T.crossPath(c, -1, 1, -1)])
+      for (let i = 0; i < P0.length; i++) {
+        const nx = P0[Math.min(P0.length - 1, i + 1)], pv = P0[Math.max(0, i - 1)];
+        const ta = nx.a - pv.a, tb = nx.b - pv.b, tl = Math.hypot(ta, tb) || 1;
+        for (const sd of [-1, 1]) {
+          const w = c.at(P0[i].a + (-tb / tl) * sd * G2, P0[i].b + (ta / tl) * sd * G2);
+          const b = inBuilding(w.x, w.z);
+          if (b && out.rails.length < 40) out.rails.push(`the rails across ${c.name} (a ${P0[i].a.toFixed(0)}, b ${P0[i].b.toFixed(0)}) in ${b.what}`);
+        }
+      }
+  }
+  for (const [ax, , az, bx, , bz] of plan.wires || [])
+    for (let k = 0; k <= 20; k++) {
+      // its ends may be on a wall (a lamp's span hangs from the houses): 0.15 m in is in the wall
+      const L = Math.hypot(bx - ax, bz - az) || 1, f = Math.min(1 - 0.15 / L, Math.max(0.15 / L, k / 20));
+      const x = ax + (bx - ax) * f, z = az + (bz - az) * f;
+      const b = inBuilding(x, z);
+      if (b) {
+        out.rails.push(`a wire at s ${sOf(x, z)} through ${b.what}`);
+        break;
+      }
+    }
+  for (const it of plan.items) {
+    if (it.x == null) continue;
+    // (the runner is the carpet up to the stadium's door, on the ground)
+    const post = /^(tree|lampPost|lampGlobe|tramPole)/.test(it.name), furn = FURN.test(it.name) && !/^(gatePost|fencePicket|runner)$/.test(it.name);
+    if (!post && !furn) continue;
+    // a tree's crown, most of it (its edge may brush a wall, not come through it); a post's foot; a thing's outline
+    const P = /^tree/.test(it.name) ? it.poly.map(([x, z]) => [it.x + (x - it.x) * 0.6, it.z + (z - it.z) * 0.6]) : post ? box(it.x, it.z, 0, 0.2, 0.2) : shrink(it.poly, 0.1);
+    const b = cand(P).find((o) => !o.F && o.what !== it.name && touches(P, o.P));
+    if (b) out.standing.push(`${it.name} at s ${sOf(it.x, it.z)} in ${b.what}`);
   }
 }
 

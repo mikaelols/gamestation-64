@@ -644,15 +644,16 @@
         camLook.set(lx, ly, lz);
         camera.fov = 38;
       } else if (tb < op.b) {
-        // (b) from inside the arcade: the door, then after her through the middle arch to the car's rear door
+        // (b) from the apron before the porch, on the middle arch's line and over the car's roof: the door through the
+        // arch (no pier on that line), her walk out under it to the car, the chauffeur holding the rear door
         r.street.intro?.(tb);
         const k = clamp((tb - 0.8) / Math.max(1, op.b - 2.2), 0, 1);
         const e = k * k * (3 - 2 * k);
-        const [px, py, pz] = at(-2.6 + e * 0.8, 1.65, 1.0 + e * 1.0); // the lines of sight run through the middle arch
-        const a = at(0, 1.6, 0.4), b = at(1.5, 1.3, 9.0);
+        const [px, py, pz] = at(0.5 + e * 2.0, 4.1 - e * 0.4, 17.5 - e * 1.5);
+        const a = at(0, 1.7, 0.4), b = at(1.0, 1.2, 8.6);
         camPos.set(px, py, pz);
         camLook.set(a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e);
-        camera.fov = 56;
+        camera.fov = 44;
       } else if (tc < SHOT_C) {
         r.street.intro?.(-1);
         drawPlan(r, op.plan, clamp(tc / (SHOT_C * 0.6), 0, 1));
@@ -845,21 +846,36 @@
       // the car as seen from outside, but in the driver's own view from inside it
       r.street.car.view?.(r.phase === 'arrive' || r.phase === 'held' ? 'chase' : r.view);
       if (r.phase === 'arrive' || r.phase === 'held') {
-        // the arrival (8.2): from the pavement beside the rear door, looking at it as it opens
+        // the arrival (8.2): from the pavement ahead of the rear door and out from it, so the door, her stepping out and
+        // the chauffeur's salute are seen side on, with nobody between the lens and them
         const cs = Math.cos(c.psi), sn = Math.sin(c.psi);
         const ax = c.x - cs * 0.9, az = c.z - sn * 0.9; // the rear door
+        const rx = -sn, rz = cs; // to the right: the pavement's side
         const k2 = clamp((r.arriveT || 0) / 3, 0, 1);
-        camPos.set(ax - cs * (5.2 - k2 * 1.6) - sn * (4.6 - k2 * 1.0), h + 1.7 - k2 * 0.2, az - sn * (5.2 - k2 * 1.6) + cs * (4.6 - k2 * 1.0));
-        camLook.set(ax - sn * 0.6, h + 1.15, az + cs * 0.6);
-        // then after her, from behind and the street's side, along the runner to the door under the rings
+        const fwd = 5.6 - k2 * 1.2, out = 4.8 - k2 * 0.8;
+        camPos.set(ax + cs * fwd + rx * out, h + 1.75, az + sn * fwd + rz * out);
+        camLook.set(ax + rx * 1.2 - cs * 0.4, h + 1.2, az + rz * 1.2 - sn * 0.4);
+        // then after her, from behind and the street's side (the pavement has the crowd and the houses), high enough to
+        // see over the people: her walk along the runner and the door under the rings ahead of her
         const her = r.street.princessAt?.();
         if (her && r.arriveT > 3.3) {
-          r.herLook = (r.herLook || camLook.clone()).lerp(her.clone().setY(h + 2.2), Math.min(1, dt * 3));
-          camPos.set(her.x - cs * 6.5 + sn * 2.6, h + 2.6, her.z - sn * 6.5 - cs * 2.6);
+          // the way she goes: to the stadium's door, or on along the street without one
+          const door = r.street.stadium?.door;
+          let ux = cs, uz = sn;
+          if (door) {
+            const dx = door[0] - her.x, dz = door[1] - her.z, dl = Math.hypot(dx, dz);
+            if (dl > 2) (ux = dx / dl), (uz = dz / dl);
+          }
+          const aim = door ? new camLook.constructor(door[0], h + 4.5, door[1]) : her.clone().setY(h + 3.6).add(new camLook.constructor(ux * 14, 0, uz * 14));
+          // her and the door both in the frame: the look between them, nearer her
+          aim.lerp(her.clone().setY(h + 1.6), 0.45);
+          r.herLook = (r.herLook || camLook.clone()).lerp(aim, Math.min(1, dt * 5));
+          // behind her on her way and to the street's side of it (the left of her way: the pavement's crowd is right)
+          camPos.set(her.x - ux * 7 + uz * 2.8, h + 2.7, her.z - uz * 7 - ux * 2.8);
         }
         if (r.herLook) camLook.copy(r.herLook);
         if (!r.camP) r.camP = camPos.clone();
-        r.camP.lerp(camPos, Math.min(1, dt * 2.5));
+        r.camP.lerp(camPos, Math.min(1, dt * (r.herLook ? 5 : 2.5)));
         r.fov += (52 - r.fov) * Math.min(1, dt * 2);
         camera.position.copy(r.camP);
         camera.lookAt(camLook);

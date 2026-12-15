@@ -119,9 +119,11 @@ async function opening(size) {
 async function arrival(size) {
   const page = await open(size, { auto: true, seed: 1, difficulty: 'normal', opening: false });
   await stepUntil(page, (R) => R.phase === 'arrive' || R.phase === 'held', 200);
-  for (const k of [0, 1, 2, 3]) {
+  // the door opening, her stepping out, the salute, the walk, the door under the rings
+  for (const [k, at] of [0.8, 2.2, 3.2, 4.5, 6, 8].entries()) {
+    await page.evaluate((at) => (window.__at = at), at);
+    await stepUntil(page, (R) => (R.arriveT || 0) >= window.__at || (R.phase !== 'arrive' && R.phase !== 'held'), 20);
     await shot(page, `arrival-${size[0]}-${k}.png`);
-    await stepUntil(page, (R) => (R.__a = (R.__a || 0) + 1) > 90, 5);
   }
   await page.close();
 }
@@ -144,11 +146,12 @@ function drawTop(k) {
   if (!window.__paths) {
     const run = new Town.Run(T, { difficulty: 'normal', driver: {}, seed: 1 });
     const paths = new Map();
-    for (let i = 0; i < 60 * 140 && !run.finishT; i++) {
+    // the whole life of every thing, every other step from its first place to where it is taken away
+    for (let i = 0; i < 200 * 120 && run.state !== 'done'; i++) { // 120 steps a second (drive-physics.js DT), to the stadium's bay and on
       run.step({});
-      if (i % 6) continue;
+      if (i % 2) continue;
       for (const it of run.traffic?.items || []) {
-        if (it.state === 'wait' || it.state === 'gone' || it.x == null) continue;
+        if (it.state === 'gone' || it.x == null) continue;
         let p = paths.get(it.id);
         if (!p) paths.set(it.id, (p = { kind: it.kind, mode: it.mode, person: it.person, still: it.mode === 'still', len: it.len, wid: it.wid, pts: [] }));
         p.pts.push([it.x, it.z, it.psi]);

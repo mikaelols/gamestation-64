@@ -343,7 +343,7 @@
       along: [
         { s0: S(5) + 10, s1: S(6), tracks: [-1.6, 1.6] }, // the lower Pilestredet
         { s0: S(7) + 10, s1: S(8) - 4, tracks: [-1.6, 1.6] }, // Welhavens gate
-        { s0: S(9) + 12, s1: finish + BAY, tracks: [-1.6, 1.6] }, // the upper Pilestredet
+        { s0: S(9) + 12, s1: finish + BAY - 9, tracks: [-1.6, 1.6] }, // the upper Pilestredet, to the stadium's forecourt
       ],
       across: [
         { s: S(3) + 73.3 + 48 + 30, tracks: [-1.6, 1.6] }, // crossing 1, Kristian Augusts gate (past the National Gallery's corner)
@@ -1093,9 +1093,15 @@
       const g = L.lmBrewery.gateway?.at?.[0] ?? -6;
       const ps = search(near(S(9) + 110 + g, 6), [0, 1, 2], (s, back) => {
         const b = beside(s, 1, back);
-        return [at('lmBrewery', b.x, b.z, b.phi, false, [[-35, 2.3], [35, 2.3], [35, -12], [-25, -12], [-25, -23], [-21, -23], [-21, -12], [-35, -12]])];
+        // its outline open where the gateway goes through it (the lorry stands in the gateway till it backs out)
+        return [at('lmBrewery', b.x, b.z, b.phi, false, [[-35, 2.3], [g - 2.2, 2.3], [g - 2.2, -11.5], [g + 2.2, -11.5], [g + 2.2, 2.3], [35, 2.3], [35, -12], [-21, -12], [-21, -23], [-25, -23], [-25, -12], [-35, -12]])];
       });
-      if (ps) out.brewery = ps[0];
+      if (ps) {
+        out.brewery = ps[0];
+        // the gateway's way, where the lorry stands and backs out: a way like a street's
+        const B = ps[0];
+        B.gate = [[g - 2.2, 2.3], [g + 2.2, 2.3], [g + 2.2, -11.5], [g - 2.2, -11.5]].map(world(B.x, B.z, B.phi, B.mirror));
+      }
     }
     // St. Olavs plass: six pieces of the ring round its middle, each where no street leaves the place
     if (L.lmSquareRing) {

@@ -1142,9 +1142,27 @@
       // chunks along the route, shown near the car only (7.3)
       const CH = 60;
       const chunks = [];
+      // the free-standing things (trees, lamps, poles, kiosks, heaps, trestles, fences, people): set down when the
+      // whole town stands (flushed before the chunks are made), and not where a house, a landmark or a cross street is,
+      // whatever was placed first
+      const STANDING = /^(tree|lampPost|lampGlobe|tramPole|tramStop|kiosk|phoneBox|sandBox|snowHeap|trestle|ropePost|ped|yard|washLine|fencePicket|gatePost|bench|heap)/;
+      const deferred = [];
+      const deferring = (B) => {
+        const p0 = B.part;
+        B.part = (pt, x, y, z, ...rest) => {
+          const nm = nameOf.get(pt) || '';
+          // how far round it must be clear: a tree most of its crown (it must not come through a wall), a post 0.4 m
+          const b = ptBounds(pt);
+          const rad = /^tree/.test(nm) ? Math.max(1.2, 0.88 * Math.max(-b[0], b[1], -b[2], b[3])) : 0.4;
+          if (STANDING.test(nm)) deferred.push({ nm, x, z, rad, put: () => p0(pt, x, y, z, ...rest) });
+          else p0(pt, x, y, z, ...rest);
+          return B;
+        };
+        return B;
+      };
       const chunkOf = (s) => {
         const k = Math.max(0, Math.floor(s / CH));
-        while (chunks.length <= k) chunks.push({ fronts: builder('front'), roofs: builder('roof'), things: builder('thing'), models: builder('model'), models2: builder('model2'), group: null });
+        while (chunks.length <= k) chunks.push({ fronts: builder('front'), roofs: builder('roof'), things: builder('thing'), models: deferring(builder('model')), models2: deferring(builder('model2')), group: null });
         return chunks[k];
       };
       /** a point d to the right of the route at s */
@@ -1347,7 +1365,16 @@
               }
         }
       }
-      // the banks: where nothing drivable is behind them (a gateway or a join stays open)
+      // the banks: where nothing drivable is behind them (a gateway or a join stays open; the brewery's gateway too,
+      // where its lorry backs out)
+      // (drive-traffic.js: the lorry backs out at s S(9) + 110 on the right, 2.3 m wide)
+      const atGate = (s, side) => side > 0 && Math.abs(s - (T.secStart[8] + 110)) < 3.2;
+      // and where the cross traffic's ways cross the kerb (drive-town.js crossPath: the tram and the van at each crossing)
+      const wayPts = [];
+      for (const c of T.crossings)
+        for (const P0 of [T.crossPath(c, 1, -1, 1), T.crossPath(c, -1, 1, -1)])
+          for (let u = 0; u <= P0.len; u += 0.5) wayPts.push(T.pathAt(P0, u));
+      const onWay = (x, z) => wayPts.some((q) => Math.abs(q.x - x) < 4.5 && Math.abs(q.z - z) < 4.5 && Math.hypot(q.x - x, q.z - z) < 4.5);
       for (const Cr of T.corridors) {
         for (const side of [-1, 1]) {
           let i = 0;
@@ -1355,7 +1382,7 @@
             // a run of samples whose bank point is not inside another corridor
             const open = (k) => {
               const ps = Cr.psi[k], d = side * (Cr.w[k] / 2 + 0.7);
-              return insideAny(Cr.x[k] - Math.sin(ps) * d, Cr.z[k] + Math.cos(ps) * d, 0) || (Cr === main && MOUTHS.some((m) => m.open && m.sides.includes(side) && Math.abs(k * Town.STEP - m.s) < m.half));
+              return insideAny(Cr.x[k] - Math.sin(ps) * d, Cr.z[k] + Math.cos(ps) * d, 0) || onWay(Cr.x[k] - Math.sin(ps) * d, Cr.z[k] + Math.cos(ps) * d) || (Cr === main && (atGate(k * Town.STEP, side) || MOUTHS.some((m) => m.open && m.sides.includes(side) && Math.abs(k * Town.STEP - m.s) < m.half)));
             };
             while (i < Cr.n - 1 && open(i)) i++;
             let j = i;
@@ -1491,6 +1518,27 @@
         });
       const quadOf = (fw, a0, a1, b0, b1) => [fw(a0, b0), fw(a1, b0), fw(a1, b1), fw(a0, b1)];
       const hallFree = (Q) => !halls.some((H) => overlaps(Q, H));
+      // the cross streets and their back streets (as drawn in the road, 7.3), kerb to kerb with the cross street's
+      // pavements: no house stands in them, and nothing else does either
+      const crossQ = [];
+      for (const c of T.crossings) {
+        const AW = c.half + c.walk, Bi = c.back - c.backHalf, Bb = c.back + c.backHalf;
+        const cq = (a0, a1, b0, b1) => [c.at(a0, b0), c.at(a1, b0), c.at(a1, b1), c.at(a0, b1)].map((w) => [w.x, w.z]);
+        for (const side of [-1, 1]) {
+          const lo = (x, y) => (side > 0 ? [x, y] : [-y, -x]);
+          crossQ.push(cq(-AW, AW, ...lo(c.o.w / 2 + 0.6, Bi - 2.5)), cq(-c.reach - 6, c.reach + 6, ...lo(Bi, Bb)));
+        }
+      }
+      const crossFree = (Q) => !crossQ.some((X) => overlaps(Q, X));
+      const inQuadList = (L, x, z) =>
+        L.some((H) => {
+          let c = false;
+          for (let i = 0, j = H.length - 1; i < H.length; j = i++) {
+            const [xi, zi] = H[i], [xj, zj] = H[j];
+            if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+          }
+          return c;
+        });
       /** the modelled front `name` on `side` over the route from s to s + sLen (its face's length along a bend):
        * false where it would stand in a street or a landmark */
       function modelFront(s, side, sec, set, name, sLen) {
@@ -1512,7 +1560,7 @@
           return !insideAny(x, z, 1.5) && !blocked(x, z, 1);
         });
         // (on the inside of a bend the backs of two houses may meet: what must be clear is the front half)
-        if (!ok || !hallFree(quadOf(fw, -len / 2 + 0.4, len / 2 - 0.4, -5, -0.4))) return false;
+        if (!ok || !hallFree(quadOf(fw, -len / 2 + 0.4, len / 2 - 0.4, -5, -0.4)) || !crossFree(quadOf(fw, -len / 2 + 0.3, len / 2 - 0.3, -10.7, -0.3))) return false;
         halls.push(quadOf(fw, -len / 2, len / 2, -11, 0));
         // for check.mjs: its foot, and its two side walls (from the street's line to the back)
         plan.halls.push({ q: halls[halls.length - 1], ends: [[fw(-len / 2, 0), fw(-len / 2, -11)], [fw(len / 2, 0), fw(len / 2, -11)]], s, back, name, y: h - 0.3, top: F.cornice || 16 });
@@ -1625,7 +1673,7 @@
           return !insideAny(x, z, 0.8) && !blocked(x, z, 1);
         });
         const wings = [quadOf(fw, 0, WING + 0.5, 0, 11), quadOf(fw, 0, 11, 0, WING + 0.5)];
-        if (!ok || !hallFree(quadOf(fw, 0.4, WING, 0.4, 10.6)) || !hallFree(quadOf(fw, 0.4, 10.6, 0.4, WING))) {
+        if (!ok || !hallFree(quadOf(fw, 0.4, WING, 0.4, 10.6)) || !hallFree(quadOf(fw, 0.4, 10.6, 0.4, WING)) || !crossFree(quadOf(fw, 0.4, WING, 0.4, 10.6)) || !crossFree(quadOf(fw, 0.4, 10.6, 0.4, WING))) {
           const why = [[1.5, 1], [8, 1], [WING, 1], [WING, 10.5], [8, 10.5], [1, 8], [1, WING], [10.5, WING], [10.5, 8], [10.5, 10.5]].filter(([a, b]) => {
             const [x, z] = fw(a, b);
             return insideAny(x, z, 0.8) || blocked(x, z, 1);
@@ -2122,8 +2170,16 @@
           const sec = sectionAt(s);
           if (SIDES[sec]?.[0] !== 'fronts' || SIDES[sec]?.[1] !== 'fronts' || inMouth(s, 1, 3) || inMouth(s, -1, 3)) continue;
           const q = T.pointAt(s);
-          const a = P(s, -(q.w / 2 + 4.5)), b = P(s, q.w / 2 + 4.5);
-          if (blocked(a.x, a.z, 0.5) || blocked(b.x, b.z, 0.5)) continue;
+          // each end on the wall of the house it hangs from: the first wall out from the kerb (none within 7 m: no lamp)
+          const wallAt = (side) => {
+            for (let d = q.w / 2 + 1; d < q.w / 2 + 7; d += 0.1) {
+              const p = P(s, side * d);
+              if (inHalls(p.x, p.z) || blocked(p.x, p.z)) return P(s, side * (d - 0.1));
+            }
+            return null;
+          };
+          const a = wallAt(-1), b = wallAt(1);
+          if (!a || !b) continue;
           const ch = chunkOf(s);
           const hy = (KT.lamp?.span?.height || 7) + 0.02;
           ch.models.part(kit('lampSpan'), q.x, q.h, q.z, q.psi);
@@ -2468,6 +2524,19 @@
       };
       if (!kitBanner(T.finish, 'finishBanner', pics.finish)) bannerAt(T.finish, pics.finish, 5.8);
       for (const s of [s2 + 40, s2 + 170, T.secStart[8] + 60]) if (!kitBanner(s, 'streetBanner', pics.welcomeKit)) bannerAt(s, pics.welcome, 5.6);
+
+      // the free-standing things down, where nothing built stands (a tree with most of its crown clear of a wall, so it
+      // does not come through it; a post or a person 0.4 m)
+      plan.dropped = [];
+      const solids = plan.items.filter((it) => it.tag === 'stadium' || /^(villa|lm)/.test(it.name)).map((it) => it.poly);
+      for (const D0 of deferred) {
+        const pts = [[0, 0]];
+        for (let k = 0; k < 16; k++) pts.push([Math.cos(k * Math.PI / 8) * D0.rad, Math.sin(k * Math.PI / 8) * D0.rad], [Math.cos(k * Math.PI / 8) * D0.rad * 0.5, Math.sin(k * Math.PI / 8) * D0.rad * 0.5]);
+        for (const p of pts) (p[0] += D0.x), (p[1] += D0.z);
+        const inside = pts.some(([x, z]) => inHalls(x, z) || (LM && LM.inside(x, z, 0)) || inQuadList(solids, x, z) || (/^(tree|yard|washLine|fencePicket|gatePost)/.test(D0.nm) && inQuadList(crossQ, x, z)));
+        if (inside) plan.dropped.push(D0.nm);
+        else D0.put();
+      }
 
       // the chunks to meshes
       const thingMat = W.lambert();

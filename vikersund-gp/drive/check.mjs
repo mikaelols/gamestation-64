@@ -409,9 +409,12 @@ if (!only || only === 'town') {
     const body = readFileSync(new URL('./rules.js', import.meta.url), 'utf8');
     const o = await page.evaluate(new Function(`return (async () => {${body}})()`));
     const T = Town.town();
-    const list = (a, n = 6) => (a.length ? `: ${a.slice(0, n).join('; ')}${a.length > n ? ` and ${a.length - n} more` : ''}` : '');
-    report('no scripted path through a house, a car or furniture', o.paths.length === 0, `${o.paths.length} faults${list(o.paths)}`);
+    const list = (a, n = +(process.env.LIST || 6)) => (a.length ? `: ${a.slice(0, n).join('; ')}${a.length > n ? ` and ${a.length - n} more` : ''}` : '');
+    report('no scripted path through a house, a car or furniture, at any step (seeds 1 to 5, every difficulty)', o.paths.length === 0, `${o.paths.length} faults in ${o.runs} runs, ${o.steps} steps${list(o.paths)}`);
     report('no parked or standing thing in a house or furniture', o.stills.length === 0, `${o.stills.length} faults${list(o.stills)}`);
+    report('every moving thing on a drawn street, a tram on its rails, its whole life', o.offStreet.length === 0, `${o.offStreet.length} faults${list(o.offStreet)}`);
+    report('no rail or wire through a house or a landmark', o.rails.length === 0, `${o.rails.length} faults${list(o.rails)}`);
+    report('no tree, lamp, pole or furniture in a house or a landmark', o.standing.length === 0, `${o.standing.length} faults${list(o.standing)}`);
     // where a shortcut leaves and joins the route its road meets the route's: those are the declared junctions
     const joins = Object.values(T.shortcuts || {}).flatMap((c) => c.join || []);
     const atJoin = (x) => joins.some((s) => Math.abs(+x.match(/s (\d+)/)[1] - s) < 30);

@@ -24,6 +24,7 @@
   // plan (the scripted driver at 53 km/h on average); the open-road car is 1.4 times as fast, and so is everything it
   // meets, so that each meeting still happens where it was drawn. One number.
   const PACE = 1.4;
+  const GONE = 270; // m: where the haze (drive-world.js, exp2 0.0064) leaves 5 % of a thing: out of sight there
   const BRAKE = 6.5; // m/s² the scripted driver counts on when it follows something
   const SIDE = 3.2; // m/s: how fast it moves its line aside to pass
 
@@ -114,12 +115,12 @@
     along('saloon', S(3) + 260, S(3) + 70, -30, 'left');
     across('tram', X1, 45, -45, X1 - 165, 25, { tramDir: -1, model: 'new', len: 15.4, path: crossWay(1, 1, -1, 1) }); // crossing 1: a tram is due (the new kind)
     along('small', S(4) + 20, S(4) - 90, 20, 2.2, { end: S(4) + 11 + 50 }); // round the ring ahead, slowly, and off by another street
-    along('tram', S(6) - 6, S(5) - 25, -25, -1.6, { rails: true, end: S(5) + 8, trailer: true, len: 19.2 }); // the lower Pilestredet, coming, with its trailer
+    along('tram', S(6) - 11, S(5) - 25, -25, -1.6, { rails: true, trailer: true, len: 19.2 }); // the lower Pilestredet, coming, with its trailer
     // crossing 2, Holbergs plass: the constable stops these if the horn sounds 60 to 25 m before
     across('van', X2, -32, 32, X2 - 80, 25, { constable: true, path: crossWay(2, -1, 1, -1) });
     across('tram', X2, 46, -46, X2 - 74, 24, { constable: true, tramDir: -1, path: crossWay(2, 1, -1, 1) });
-    along('tram', S(7) + 55, S(7) - 60, 25, 1.6, { rails: true, end: S(8) - 4, model: 'new', len: 15.4 }); // Welhavens gate: one to pass
-    along('tram', S(8) - 4, S(6) - 90, -25, -1.6, { rails: true, end: S(7) + 8, trailer: true, len: 19.2 }); // and one coming, with its trailer
+    along('tram', S(7) + 55, S(7) - 60, 25, 1.6, { rails: true, model: 'new', len: 15.4 }); // Welhavens gate: one to pass
+    along('tram', S(8) - 14, S(6) - 90, -25, -1.6, { rails: true, trailer: true, len: 19.2 }); // and one coming, with its trailer
     along('sledge', S(7) + 150, S(7) + 35, 8, 'right');
     along('kicksled', S(8) + 60, S(8) - 40, 12, wAt(S(8) + 60) / 2 - 0.9);
     // the brewery's lorry backs out of its gate as the car comes; it stops if the horn sounds in time
@@ -158,6 +159,14 @@
     walker(S(9) + 205, 60);
     walker(T.finish - 18, 55);
 
+    // a tram runs on its rails to their end and stands there, its whole length on them, as at the end of its line
+    for (const it of items) {
+      if (it.kind !== 'tram' || it.mode !== 'along') continue;
+      const rl = T.rails.along.find((q) => it.s >= q.s0 && it.s <= q.s1);
+      if (!rl) continue;
+      it.end = it.v0 > 0 ? rl.s1 - it.len / 2 - 0.5 : rl.s0 + it.len / 2 + 0.5;
+      it.terminus = true;
+    }
     // easy: two thirds of the moving vehicles (3.5)
     if (diff === 'easy') {
       let k = 0;
@@ -270,12 +279,9 @@
           place(it);
           continue;
         }
-        if (it.state === 'free') {
-          const sp = Math.abs(it.v);
-          it.x += Math.cos(it.psi) * sp * dt;
-          it.z += Math.sin(it.psi) * sp * dt;
-          it.free += sp * dt;
-          if (it.free > 90) it.state = 'gone';
+        // out of sight: in the haze (a tram at the end of its line, a vehicle that has driven on along its street)
+        if (it.mode !== 'still' && !it.person && Math.hypot(it.x - c.x, it.z - c.z) > GONE && (it.passed || it.terminus === 'stood')) {
+          it.state = 'gone';
           continue;
         }
         // ----- people -----
@@ -304,12 +310,12 @@
           continue;
         }
         if (it.mode === 'across') {
-          // the constable holds the cross traffic short of the street; the lorry stops at the edge
+          // the constable holds the cross traffic short of the street till the car is through; the lorry stops at the edge
           const w = wAt(it.s);
           let want = it.v0;
           const dir = Math.sign(it.d1 - it.d0);
           it.held = false;
-          if (it.constable && tr.constableStop && Math.abs(it.d) > w / 2 + it.len / 2 + 0.5 && Math.sign(it.d) === -dir) {
+          if (it.constable && tr.constableStop && sCar < X2 + 15 && Math.abs(it.d) > w / 2 + it.len / 2 + 0.5 && Math.sign(it.d) === -dir) {
             want = 0;
             it.held = true;
           }
@@ -328,7 +334,12 @@
             if (it.u >= it.path.len) it.state = 'gone';
           } else {
             it.d += dir * it.v * dt;
-            if ((dir > 0 && it.d > it.d1) || (dir < 0 && it.d < it.d1)) it.state = 'gone';
+            if ((dir > 0 && it.d > it.d1) || (dir < 0 && it.d < it.d1)) {
+              if (it.backing) {
+                // out in the street: it drives off down it, away from Bislett, in the far lane, until the haze has it
+                Object.assign(it, { mode: 'along', backing: false, v0: -22 * KMH * PACE, v: 0, lane: -wAt(it.s) / 4, laneF: -0.25, end: -1e9, passed: true });
+              } else it.state = 'gone';
+            }
           }
           place(it);
           if (it.backing) it.psi += Math.PI; // backing out: its tail first
@@ -387,6 +398,8 @@
           it.shyT -= dt;
           want = 0;
         }
+        // a tram slows for the end of its line
+        if (it.terminus === true) want = Math.sign(want) * Math.min(Math.abs(want), Math.sqrt(2 * 1.2 * Math.max(0, (it.end - it.s) * dirS)) + 0.2);
         // a tram stops at its stop
         if (it.stop && it.stopLeft == null && Math.abs(it.s - it.stop[0]) < 1) it.stopLeft = it.stop[1];
         if (it.stopLeft > 0) {
@@ -400,13 +413,19 @@
         if (it.from != null && it.state === 'go') it.d += clamp(it.lane - it.d, -0.9 * dt, 0.9 * dt) * (Math.abs(it.v) > 1 ? 1 : 0);
         else it.d += clamp(it.lane - it.d, -0.8 * dt, 0.8 * dt);
         it.s += it.v * dt;
-        if (it.s < -20 || it.s > T.length + 10) it.state = 'gone';
-        place(it);
-        // past the end of its stretch it carries straight on, off the route, along its own street
-        if ((it.s - it.end) * dirS > 0) {
-          it.state = 'free';
-          it.free = 0;
+        // a tram at the end of its rails stands there; any other vehicle drives on along the street, and at either end
+        // of the route waits there (it would turn out of it), till the haze has it
+        if (it.terminus && (it.s - it.end) * dirS >= 0) {
+          it.s = it.end;
+          it.v = 0;
+          it.terminus = 'stood';
         }
+        if (it.s < 4 || it.s > T.length - 4) {
+          it.s = clamp(it.s, 4, T.length - 4);
+          it.v = 0;
+        }
+        if ((it.s - sCar) * dirS < -20 || (it.s - it.end) * dirS > 0) it.passed = true;
+        place(it);
       }
 
       // ----- the car against the vehicles (3.3: shoved, or hard) -----
@@ -505,8 +524,14 @@
           it.d += dir * it.v * dt;
           if ((dir > 0 && it.d > it.d1) || (dir < 0 && it.d < it.d1)) it.state = 'safe';
         } else {
+          // along the edge, to the end of their walk (the skiers: Bislett's forecourt, where they stand with the crowd)
           it.v = it.v0;
           it.s += it.v * dt;
+          const stop = Math.min(it.end, T.finish + 18);
+          if ((it.s - stop) * Math.sign(it.v0 || 1) > 0) {
+            it.s = stop;
+            it.v = 0;
+          }
         }
         // in the street and the car coming: jump for the nearest bank (6.3)
         if (Math.abs(it.d) < w / 2 + 0.2) {
@@ -590,7 +615,7 @@
       const blocks = [];
       const oncoming = [];
       for (const it of items) {
-        if (it.state === 'gone' || it.state === 'safe' || it.state === 'up' || it.state === 'free' || it.kind === 'parked') continue;
+        if (it.state === 'gone' || it.state === 'safe' || it.state === 'up' || it.kind === 'parked') continue;
         if (it.state === 'wait' && it.trig - sCar > 25) continue;
         const ahead = it.s - sCar;
         // as far ahead as the car needs to stop, and further for what comes to meet it
