@@ -5,7 +5,7 @@
 #
 # `--only` takes skis, jumper, room, alpine-gates, alpine-gear, alpine-skier, alpine-venue, alpine-1952, alpine-dh52,
 # jumper-1924, chamonix-1924, skate-skater, skate-people, skate-venue, skate-city, drive-cars, drive-town,
-# drive-people or drive-landmarks.
+# drive-people, drive-landmarks or drive-town-b.
 #
 # Writes public/games/vikersund-gp/assets/models/skis.vgm, jumper.vgm and room.vgm (the format is described in
 # vgpm.py, the reader is public/games/vikersund-gp/mods/jumper-models.js). `--render` also saves check pictures of
@@ -42,6 +42,8 @@
 #   drive_people.py   walkers in five poses, a kicksled, a constable, guardsmen, the chauffeur: drive-people.vgm
 #   drive_landmarks.py  the Palace, Karl Johan's statue, the University, the theatre, the National Gallery, the old
 #                     Rikshospitalet, the brewery, St. Olavs plass's ring: drive-landmarks.vgm
+#   drive_town_b.py   a second set of house fronts, from two downloaded packs, with pictures on them
+#                     (vikersund-gp/models/DRIVE-TOWN-B.md): drive-town-b.vgm and the pictures in drive-town-b/
 #   drive_kit.py      what the three share: a mirroring builder, the light worked into the corners, check pictures
 
 import os
@@ -100,7 +102,7 @@ def main():
                          ('skate-skater', 'skate_body'), ('skate-people', 'skate_people'), ('skate-venue', 'skate_venue'),
                          ('skate-city', 'skate_city'),
                          ('drive-cars', 'drive_cars'), ('drive-town', 'drive_town'), ('drive-people', 'drive_people'),
-                         ('drive-landmarks', 'drive_landmarks')):
+                         ('drive-landmarks', 'drive_landmarks'), ('drive-town-b', 'drive_town_b')):
         if only not in (None, name):
             continue
         if not os.path.exists(os.path.join(HERE, module + '.py')):
