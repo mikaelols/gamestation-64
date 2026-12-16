@@ -44,7 +44,11 @@
       era: 1924,
       city: 'Chamonix',
       hill: { en: 'Le Tremplin Olympique du Mont', nb: 'Le Tremplin Olympique du Mont' },
-      events: [{ id: 'cham24-k71', kind: 'ind', sport: 'jump', hill: 'mont', K: 71.5, rules: 1924, name: { en: 'Ski jumping · K-71.5', nb: 'Skihopp · K-71,5' } }],
+      events: [
+        // the four-man bobsleigh on 2 and 3 February, before the jump (bob-event.js, vikersund-gp/BOBSLEIGH.md 8.3)
+        { id: 'cham24-bob4', kind: 'bob', sport: 'bob', track: 'pelerins24', kit: 'bob1924', runs: 4, name: { en: 'Four-man bobsleigh', nb: 'Firerbob' } },
+        { id: 'cham24-k71', kind: 'ind', sport: 'jump', hill: 'mont', K: 71.5, rules: 1924, name: { en: 'Ski jumping · K-71.5', nb: 'Skihopp · K-71,5' } },
+      ],
     },
     {
       id: 'oslo52',
@@ -130,6 +134,7 @@
     quitAsk: { en: 'Leave the event? What you have jumped is lost.', nb: 'Avbryte øvelsen? Det du har hoppet, går tapt.' },
     quitYes: { en: 'Yes, leave', nb: 'Ja, avbryt' },
     quitNo: { en: 'Keep jumping', nb: 'Fortsett å hoppe' },
+    quitNoBob: { en: 'Keep going', nb: 'Fortsett' },
     left: { en: 'You left the event.', nb: 'Du avbrøt øvelsen.' },
     next: { en: 'Standings', nb: 'Resultatliste' },
     stage: {
@@ -617,6 +622,13 @@
         else abandon(false);
         return;
       }
+      if (ev.kind === 'bob') {
+        // the bobsleigh at Les Pèlerins: bob-event.js runs it, with its own opening, heats and boards
+        ui()?.classList.add('vgp-oly');
+        if (vgp.bobEvent && vgp.bob?.run) vgp.bobEvent.start(state);
+        else abandon(false);
+        return;
+      }
       if (ev.kind === 'skate') {
         // speed skating at Bislett: skate-event.js runs it, with its own intro (the outside, the weather card, the bowl)
         ui()?.classList.add('vgp-oly');
@@ -669,8 +681,21 @@
       }
     }
 
+    let dressed24 = false; // the bobsleigh's ceremony put on the 1924 film and kit
     function restoreGame() {
       vgp.drive?.leave?.();
+      vgp.bob?.leave?.();
+      if (dressed24) {
+        dressed24 = false;
+        vgp.film?.leave();
+        vgp.sound24?.leave();
+        try {
+          vgp.kit?.wear1924?.(false);
+          vgp.models?.era1924?.(false);
+        } catch (err) {
+          console.error('[vgp] the 1924 kit', err);
+        }
+      }
       vgp.skateWorld?.leave();
       vgp.alpine?.leave();
       vgp.cham24?.leave();
@@ -695,7 +720,7 @@
         title: t(T.quit),
         body: [note(t(T.quitAsk))],
         buttons: [
-          { label: t(T.quitNo), fn: reopen },
+          { label: t(state?.ev?.kind === 'bob' ? T.quitNoBob : T.quitNo), fn: reopen },
           { label: t(T.quitYes), kind: 'ghost', fn: () => abandon(true) },
         ],
         onEsc: reopen,
@@ -1019,7 +1044,7 @@
       a?.award('olympian');
       if (medal >= 0) a?.award('olympic-medal');
       if (medal === 0) a?.award('olympic-gold');
-      if (medal === 0 && games.id === 'cham24') a?.award('chamonix-gold');
+      if (medal === 0 && games.id === 'cham24' && ev.sport === 'jump') a?.award('chamonix-gold'); // the bobsleigh has its own (bob-event.js)
       if (medal === 0 && ev.sport === 'jump' && !state.calm) a?.award('darlig-vaer'); // every one of the event's jumps in heavy wind
       // Oslo's gold and then Lillehammer's first, for Norway, in one run and one sitting: both kings met
       // (Oslo's alpine events, which come between the two, do not break it)
@@ -1038,12 +1063,26 @@
       const headline = said || (medal >= 0 ? t(T.won, t(T.medal[medal])) : place >= 1 ? t(T.place, place) : t(T.unplaced));
       // the ceremonies take place at the jumping hill: after an alpine event, it is dressed as a jumping event would have it
       const dressHill = () => {
-        if (ev.kind !== 'alp') return;
+        if (ev.kind !== 'alp' && ev.kind !== 'bob') return;
         vgp.alpine?.leave();
+        vgp.bob?.leave?.();
         const main = games.events.find((e) => e.sport === 'jump' && e.hill === 'k120') || games.events.find((e) => e.sport === 'jump');
         if (!main) return;
         vgp.hills?.set(main.hill);
         vgp.venue?.enter({ id: games.id, era: games.era, city: games.city, hill: main.hill });
+        // the bobsleigh's ceremony is the 1924 one, in the film and the kit of 1924 (the jump's script does that for
+        // the jump; restoreGame() takes them off)
+        if (ev.kind === 'bob' && era === 1924) {
+          dressed24 = true;
+          vgp.film?.enter();
+          vgp.sound24?.enter();
+          try {
+            vgp.kit?.wear1924?.(true, vgp.bobEvent?.BADGE?.[nation] || '#3d4a5c');
+            vgp.models?.era1924?.(true);
+          } catch (err) {
+            console.error('[vgp] the 1924 kit', err);
+          }
+        }
       };
 
       // Oslo 1952 closes at Bislett (skate-world.js) once all of its events are done: jumping, alpine and skating.
@@ -1138,8 +1177,8 @@
       begin(o.g, o.ev, saved.run.nation, true);
     };
 
-    const venueOf = (o) => (o.ev.where ? t(o.ev.where) : o.ev.sport === 'skate' ? 'Bislett stadion' : o.ev.sport === 'alpine' ? t(globalThis.AlpineCourse?.VENUES?.[o.ev.venue]?.name || '') : t(o.g.hill));
-    const formatOf = (ev) => (ev.format ? t(ev.format) : ev.rules === 1924 ? t(T.fmt1924) : ev.kind === 'team' ? t(T.fmtTeam) : ev.kind === 'alp' ? t(T.fmtRuns, ev.runs) : ev.kind === 'skate' ? t(T.fmtSkate) : t(T.fmtInd));
+    const venueOf = (o) => (o.ev.where ? t(o.ev.where) : o.ev.sport === 'skate' ? 'Bislett stadion' : o.ev.sport === 'bob' ? 'Piste des Pèlerins' : o.ev.sport === 'alpine' ? t(globalThis.AlpineCourse?.VENUES?.[o.ev.venue]?.name || '') : t(o.g.hill));
+    const formatOf = (ev) => (ev.format ? t(ev.format) : ev.rules === 1924 ? t(T.fmt1924) : ev.kind === 'team' ? t(T.fmtTeam) : ev.kind === 'alp' || ev.kind === 'bob' ? t(T.fmtRuns, ev.runs) : ev.kind === 'skate' ? t(T.fmtSkate) : t(T.fmtInd));
     /** The medal table of a run so far: [{ nation, count: [gold, silver, bronze], rank }], best first. */
     function medalTable(run) {
       const by = new Map();

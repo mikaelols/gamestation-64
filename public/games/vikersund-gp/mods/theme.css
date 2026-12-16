@@ -668,7 +668,7 @@ button.vgp-card-next:focus-visible {
   gap: calc(0.9 * var(--u));
 }
 .vgp-editions.three {
-  grid-template-columns: 0.72fr 1fr 1.25fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .vgp-edition {
   display: flex;

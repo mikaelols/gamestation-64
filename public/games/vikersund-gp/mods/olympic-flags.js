@@ -46,6 +46,9 @@
     // in the field of the downhill of 1952 only (Antonios Miliordos, DOWNHILL.md 7.1): never picked, never in a field of
     // the jumping or the other alpine events
     { code: 'GRE', strength: 0, barred: true, fieldOnly: true, name: { en: 'Greece', nb: 'Hellas' } },
+    // in the field of the four-man bobsleigh of 1924 only (BOBSLEIGH.md 8.1): never picked, never in another field
+    { code: 'GBR', strength: 0, barred: true, fieldOnly: true, name: { en: 'Great Britain', nb: 'Storbritannia' } },
+    { code: 'BEL', strength: 0, barred: true, fieldOnly: true, name: { en: 'Belgium', nb: 'Belgia' } },
   ];
 
   // ---------- drawing ----------
@@ -369,6 +372,35 @@
       star(c, w * 0.17, h * 0.25, h * 0.15, '#ffde00');
       for (const [x, y] of [[0.33, 0.1], [0.4, 0.2], [0.4, 0.35], [0.33, 0.45]]) star(c, w * x, h * y, h * 0.05, '#ffde00', 0.4);
     },
+    GBR(c, w, h) {
+      // the Union flag: the blue field, the saltires (white, then red), the cross of St George on white
+      c.fillStyle = '#012169';
+      c.fillRect(0, 0, w, h);
+      c.lineCap = 'butt';
+      c.strokeStyle = '#fff';
+      c.lineWidth = h * 0.2;
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(w, h);
+      c.moveTo(w, 0);
+      c.lineTo(0, h);
+      c.stroke();
+      c.strokeStyle = '#c8102e';
+      c.lineWidth = h * 0.067;
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(w, h);
+      c.moveTo(w, 0);
+      c.lineTo(0, h);
+      c.stroke();
+      c.fillStyle = '#fff';
+      c.fillRect(w / 2 - h / 6, 0, h / 3, h);
+      c.fillRect(0, h / 3, w, h / 3);
+      c.fillStyle = '#c8102e';
+      c.fillRect(w / 2 - h / 10, 0, h / 5, h);
+      c.fillRect(0, h * 0.4, w, h * 0.2);
+    },
+    BEL: (c, w, h) => bandsV(c, w, h, ['#1a1a1a', '#fdda24', '#ef3340']),
     GRE(c, w, h) {
       // the flag of 1952 (as today): nine stripes, blue and white, a white cross in the blue canton
       const blue = '#0d5eaf';

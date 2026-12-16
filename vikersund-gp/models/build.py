@@ -4,7 +4,7 @@
 #       --python vikersund-gp/models/build.py -- [--only <name>] [--render <folder>]
 #
 # `--only` takes skis, jumper, room, alpine-gates, alpine-gear, alpine-skier, alpine-venue, alpine-1952, alpine-dh52,
-# jumper-1924, chamonix-1924, skate-skater, skate-people, skate-venue, skate-city, drive-cars, drive-town,
+# jumper-1924, chamonix-1924, bob-1924, skate-skater, skate-people, skate-venue, skate-city, drive-cars, drive-town,
 # drive-people, drive-landmarks, drive-town-b or drive-cars-b.
 #
 # Writes public/games/vikersund-gp/assets/models/skis.vgm, jumper.vgm and room.vgm (the format is described in
@@ -30,6 +30,8 @@
 #   jumper_1924.py    the jumper of 1924 on the game's rig, part for part: jumper-1924.vgm
 #   chamonix_1924.py  Le Mont and the medal ceremony: tower, crowd, Coubertin, the band, the Mont Blanc range:
 #                     chamonix-1924.vgm
+#   bob_1924.py       the four-man bobsleigh (vikersund-gp/BOBSLEIGH.md, section 10): the sled and its moving parts,
+#                     the crew, the starter and the officials, boards, the stand, the cableway: bob-1924.vgm
 #
 # The speed skating at Bislett, Oslo 1952 (vikersund-gp/models/SKATE-MODELS.md), has its own files, skate-*.vgm:
 #   skate_body.py     the skater of 1952 on long blades, and `meta.skateRig`: where his joints are
@@ -100,7 +102,7 @@ def main():
     # the alpine files, Chamonix 1924's two and the skating files: (name, module)
     for name, module in (('alpine-gates', 'alpine_gates'), ('alpine-gear', 'alpine_gear'), ('alpine-skier', 'alpine_body'),
                          ('alpine-venue', 'alpine_venue'), ('alpine-1952', 'alpine_1952'), ('alpine-dh52', 'alpine_dh52'),
-                         ('jumper-1924', 'jumper_1924'), ('chamonix-1924', 'chamonix_1924'),
+                         ('jumper-1924', 'jumper_1924'), ('chamonix-1924', 'chamonix_1924'), ('bob-1924', 'bob_1924'),
                          ('skate-skater', 'skate_body'), ('skate-people', 'skate_people'), ('skate-venue', 'skate_venue'),
                          ('skate-city', 'skate_city'),
                          ('drive-cars', 'drive_cars'), ('drive-town', 'drive_town'), ('drive-people', 'drive_people'),

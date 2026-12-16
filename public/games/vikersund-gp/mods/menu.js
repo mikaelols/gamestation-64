@@ -51,7 +51,7 @@
     medalsWon: { en: 'Medals', nb: 'Medaljer' },
     venue: { en: 'Venue', nb: 'Arena' },
     sports: { en: 'Sports', nb: 'Idretter' },
-    sportsList: { en: 'Ski jumping, slalom, giant slalom, downhill, speed skating', nb: 'Skihopp, slalåm, storslalåm, utfor, skøyter' },
+    sportsList: { en: 'Ski jumping, bobsleigh, slalom, giant slalom, downhill, speed skating', nb: 'Skihopp, bob, slalåm, storslalåm, utfor, skøyter' },
     editions: { en: 'Olympic editions', nb: 'Olympiske leker' },
     editionOf: { en: (r) => `${r} Olympic Winter Games`, nb: (r) => `De ${r}. olympiske vinterleker` },
     gamesTitle: { en: 'Olympic Games', nb: 'Olympiske leker' },
@@ -249,7 +249,7 @@
     { en: 'Silver', nb: 'Sølv' },
     { en: 'Bronze', nb: 'Bronse' },
   ];
-  const SPORT = { jump: { en: 'Ski jumping', nb: 'Skihopp' }, alpine: { en: 'Alpine skiing', nb: 'Alpint' }, skate: { en: 'Speed skating', nb: 'Skøyter' }, drive: { en: 'The opening', nb: 'Åpningen' } };
+  const SPORT = { jump: { en: 'Ski jumping', nb: 'Skihopp' }, alpine: { en: 'Alpine skiing', nb: 'Alpint' }, skate: { en: 'Speed skating', nb: 'Skøyter' }, bob: { en: 'Bobsleigh', nb: 'Bob' }, drive: { en: 'The opening', nb: 'Åpningen' } };
   /** the drive's best time on this difficulty (drive.js keeps it), as text, or '' */
   const driveBest = () => {
     const b = vgp.store.get('drive.v1', {}).best?.[window.__game?.settings?.difficulty || 'normal'];
@@ -333,8 +333,8 @@
       }
 
       function gamesPage(s) {
-        const venueOf = (g, ev) => (ev.where ? vgp.t(ev.where) : ev.sport === 'skate' ? 'Bislett stadion' : ev.sport === 'alpine' ? vgp.t(globalThis.AlpineCourse?.VENUES?.[ev.venue]?.name || '') : vgp.t(g.hill));
-        const formatOf = (ev) => (ev.format ? vgp.t(ev.format) : ev.kind === 'team' ? tx('fmtTeam') : ev.kind === 'alp' ? tx('fmtRuns', ev.runs) : ev.kind === 'skate' ? tx('fmtSkate') : tx('fmtInd'));
+        const venueOf = (g, ev) => (ev.where ? vgp.t(ev.where) : ev.sport === 'skate' ? 'Bislett stadion' : ev.sport === 'bob' ? 'Piste des Pèlerins' : ev.sport === 'alpine' ? vgp.t(globalThis.AlpineCourse?.VENUES?.[ev.venue]?.name || '') : vgp.t(g.hill));
+        const formatOf = (ev) => (ev.format ? vgp.t(ev.format) : ev.kind === 'team' ? tx('fmtTeam') : ev.kind === 'alp' || ev.kind === 'bob' ? tx('fmtRuns', ev.runs) : ev.kind === 'skate' ? tx('fmtSkate') : tx('fmtInd'));
         const cards = O.games.map((g) => {
           // the programme: the events in the order they are held, under their sport
           const groups = [];
@@ -471,9 +471,10 @@
                     i,
                     vgp.t(ev.name),
                     vgp.t(SPORT[ev.sport]),
-                    m ? [medalDot(m.medal), vgp.t(medalWord[m.medal])] : best && vgp.alpine ? vgp.alpine.fmt(best.time, g.era < 1960) : ev.sport === 'drive' ? driveBest() : '',
+                    m ? [medalDot(m.medal), vgp.t(medalWord[m.medal])] : ev.sport === 'bob' && vgp.bob?.store().best ? vgp.bob.fmt(vgp.bob.store().best) : best && vgp.alpine ? vgp.alpine.fmt(best.time, g.era < 1960) : ev.sport === 'drive' ? driveBest() : '',
                     [
                       alpine && vgp.alpine ? button(tx('freeRun'), () => freeRun(g, ev), 'ghost small') : null,
+                      ev.sport === 'bob' && vgp.bob ? button(tx('freeRun'), () => vgp.bob.practice().catch((err) => console.error('[vgp] practice bob failed', err)), 'ghost small') : null,
                       ev.sport === 'drive' && vgp.drive ? button(tx('freeRun'), () => vgp.drive.run({ test: true, difficulty: game?.settings?.difficulty }).catch((err) => console.error('[vgp] practice drive failed', err)), 'ghost small') : null,
                       button(tx('compete'), () => O.single(g, ev), 'small'),
                     ],

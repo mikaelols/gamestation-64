@@ -219,6 +219,18 @@
       "tier": "silver"
     },
     {
+      "id": "bob-gold-1924",
+      "title": "Les Pèlerins",
+      "text": "Win the four-man bobsleigh at Chamonix 1924.",
+      "tier": "gold"
+    },
+    {
+      "id": "bob-clean",
+      "title": "Down the Middle",
+      "text": "Finish every heat of a bobsleigh event without touching a wall.",
+      "tier": "silver"
+    },
+    {
       "id": "alpine-double",
       "title": "Hafjell Double",
       "text": "Win both alpine golds at Lillehammer: the giant slalom and the slalom.",
