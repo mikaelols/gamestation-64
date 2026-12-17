@@ -2886,7 +2886,7 @@ button.vgp-card-next:focus-visible {
   display: block;
   font-style: italic;
   font-weight: 700;
-  font-size: calc(1.12 * var(--u));
+  font-size: calc(1.05 * var(--u));
   text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
@@ -4076,5 +4076,28 @@ button.vgp-card-next:focus-visible {
   .mb-title.vgp-home-on .vgp-home-cards .vgp-card {
     gap: calc(0.2 * var(--u));
     padding-block: calc(0.5 * var(--u));
+  }
+}
+
+/* the Games page with three equal cards: a title gives way to its card's tally, and 1924's wide poster face is set smaller */
+.vgp-home[data-page='games'] .vgp-edition .ttl {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.vgp-home[data-page='games'] .vgp-edition .ttl b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: calc(1.4 * var(--u));
+}
+.vgp-home[data-page='games'] .vgp-edition.era1924 .ttl b {
+  font-size: calc(1.05 * var(--u));
+  letter-spacing: 0.02em;
+}
+@media (max-aspect-ratio: 17/10) {
+  .vgp-home[data-page='games'] .vgp-edition .ttl b {
+    font-size: calc(1.15 * var(--u));
+  }
+  .vgp-home[data-page='games'] .vgp-edition.era1924 .ttl b {
+    font-size: calc(0.86 * var(--u));
   }
 }
